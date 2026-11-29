@@ -137,6 +137,23 @@
           </div>
           <p v-if="m.scheduleError" class="kg-note is-danger" role="alert">Jadwal belum bisa dijalankan: {{ m.scheduleError }}</p>
 
+          <div v-if="m.scheduledPublishAt && d.groupUrl" class="mq-linkbox mq-linkbox-early">
+            <strong>Link grup WA wali (sudah bisa dibagikan)</strong>
+            <small>Sebelum jam tayang halaman ini hanya menampilkan jadwalnya; tepat pada jamnya berganti menampilkan santri yang lulus.</small>
+            <code>{{ d.groupUrl }}</code>
+            <div class="mq-linkbox-actions">
+              <button
+                type="button"
+                class="kg-btn kg-btn-primary kg-btn-sm"
+                @click="copy(groupScheduledMessage(d.activity.title, d.groupUrl, longTime(m.scheduledPublishAt)), 'Pesan untuk grup disalin')"
+              >
+                Salin pesan grup
+              </button>
+              <button type="button" class="kg-btn kg-btn-sm" @click="copy(d.groupUrl, 'Link disalin')">Salin link</button>
+              <a class="kg-btn kg-btn-sm" :href="d.groupUrl" target="_blank" rel="noopener">Buka</a>
+            </div>
+          </div>
+
           <div class="mq-announce-actions">
             <router-link
               v-if="rows.length && !incomplete.length"
@@ -443,7 +460,7 @@ import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
-import { RESULT_LABEL, testDaysLabel, copyText, groupMessage, personalMessage } from '@/utils/munaqosyah'
+import { RESULT_LABEL, testDaysLabel, copyText, groupMessage, groupScheduledMessage, personalMessage } from '@/utils/munaqosyah'
 import { compressGalleryPhoto } from '@/utils/galleryMedia'
 import './munaqosyah.css'
 

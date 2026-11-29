@@ -213,6 +213,7 @@
 .mq-scheduled-icon { font-size: 1.4rem; }
 .mq-scheduled div { display: grid; gap: 2px; }
 .mq-scheduled small { color: #92400e; font-size: 0.8rem; }
+.mq-linkbox-early { margin-bottom: 10px; }
 .mq-announce-actions { display: grid; gap: 8px; }
 .mq-announce-actions .kg-btn { text-decoration: none; justify-content: center; }
 .mq-announce-actions .mq-link { justify-self: center; }

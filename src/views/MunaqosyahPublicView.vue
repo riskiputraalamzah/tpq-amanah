@@ -29,8 +29,15 @@
 
         <section v-if="!d.published" class="mqp-card mqp-empty">
           <span class="mqp-big" aria-hidden="true">⏳</span>
-          <h2>Hasil belum diumumkan</h2>
-          <p>Silakan buka link ini lagi setelah pengumuman dari TPQ.</p>
+          <template v-if="d.scheduledPublishAt">
+            <h2>Hasil diumumkan</h2>
+            <p class="mqp-when">{{ whenText(d.scheduledPublishAt) }}</p>
+            <p>Halaman ini otomatis menampilkan hasilnya pada jam tersebut. Tidak perlu membuka link lain.</p>
+          </template>
+          <template v-else>
+            <h2>Hasil belum diumumkan</h2>
+            <p>Silakan buka link ini lagi setelah pengumuman dari TPQ.</p>
+          </template>
         </section>
 
         <!-- group link: only who passed -->
@@ -142,12 +149,29 @@ function levelName(id) {
 
 // a private page: keep it out of search engines
 let robots = null
+let wakeTimer = null
+const whenText = (iso) =>
+  new Date(iso).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+
+// a page left open before the time reloads itself shortly after it (the server announces on that read)
+function wakeAtSchedule() {
+  clearTimeout(wakeTimer)
+  const at = d.value && !d.value.published && d.value.scheduledPublishAt ? new Date(d.value.scheduledPublishAt).getTime() : 0
+  const wait = at - Date.now() + 20 * 1000
+  if (at && wait < 24 * 3600 * 1000) wakeTimer = setTimeout(load, Math.max(wait, 5000))
+}
+
 onMounted(async () => {
   robots = document.createElement('meta')
   robots.name = 'robots'
   robots.content = 'noindex, nofollow'
   document.head.appendChild(robots)
   if (!props.preview) document.title = props.mode === 'result' ? 'Hasil Munaqosyah · TPQ Amanah' : 'Munaqosyah · TPQ Amanah'
+  await load()
+})
+onBeforeUnmount(() => clearTimeout(wakeTimer))
+
+async function load() {
   try {
     const url = props.preview
       ? props.preview.santriId
@@ -156,12 +180,13 @@ onMounted(async () => {
       : `/munaqosyah/public/${props.mode === 'result' ? 's' : 'k'}/${props.token}`
     const { data } = await api.get(url, { cache: false })
     d.value = data
+    wakeAtSchedule()
   } catch (err) {
     error.value = err.response?.data?.error || 'Halaman belum bisa dimuat. Coba lagi sebentar.'
   } finally {
     loading.value = false
   }
-})
+}
 onBeforeUnmount(() => robots?.remove())
 </script>
 
@@ -219,6 +244,7 @@ onBeforeUnmount(() => robots?.remove())
 .mqp-result.is-pass { background: #e3f1ea; color: #0a5c40; }
 .mqp-result.is-wait { background: #fef3c7; color: #7c3a0d; }
 .mqp-rule { font-size: 0.82rem; font-weight: 700; opacity: 0.85; }
+.mqp-when { margin: 4px 0 8px !important; color: #0a5c40 !important; font-size: 1.05rem; font-weight: 800; }
 .mqp-preview {
   margin: 0;
   padding: 10px 14px;

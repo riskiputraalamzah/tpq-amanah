@@ -86,6 +86,18 @@ export function groupMessage(title, url) {
   ].join('\n')
 }
 
+// before the time: the same link, announcing when the results appear on it
+export function groupScheduledMessage(title, url, when) {
+  return [
+    `Assalamu'alaikum, Bapak/Ibu wali santri.`,
+    '',
+    `Hasil *${title}* insyaAllah diumumkan pada *${when}* di link berikut:`,
+    url,
+    '',
+    'Halaman akan menampilkan santri yang lulus tepat pada jam tersebut. Hasil lengkap setiap santri dikirim ke wali masing-masing.',
+  ].join('\n')
+}
+
 export function personalMessage(title, name, passed, url) {
   return [
     "Assalamu'alaikum, Bapak/Ibu.",
