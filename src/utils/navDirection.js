@@ -24,6 +24,7 @@ export const DEEP_PAGES = [
   [/^\/dashboard\/savings\/[^/]+$/, 'Buku Tabungan', (p, role) => (role === 'admin' ? '/dashboard/admin-savings' : '/dashboard/savings')],
   [/^\/dashboard\/kegiatan\/[^/]+$/, 'Detail Kegiatan', () => '/dashboard/kegiatan'],
   [/^\/dashboard\/munaqosyah\/[^/]+\/nilai\/[^/]+$/, 'Isi Nilai', (p) => p.replace(/\/nilai\/[^/]+$/, ''), 3],
+  [/^\/dashboard\/munaqosyah\/[^/]+\/pratinjau$/, 'Pratinjau Hasil', (p) => p.replace(/\/pratinjau$/, ''), 3],
   [/^\/dashboard\/munaqosyah\/[^/]+$/, 'Munaqosyah', () => '/dashboard/munaqosyah'],
   [/^\/dashboard\/pendaftaran\/langsung$/, 'Daftarkan Langsung', () => '/dashboard/pendaftaran'],
   [/^\/dashboard\/dokumentasi\/baru$/, 'Tambah Momen', () => '/dashboard/dokumentasi'],

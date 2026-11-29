@@ -127,9 +127,32 @@
             link rincian nilai, dan Antum mendapat link untuk grup WA wali (hanya menampilkan santri yang lulus).
           </p>
           <p v-if="rows.length && incomplete.length" class="kg-note is-warn">Lengkapi nilai dulu: {{ incomplete.join(', ') }}.</p>
-          <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !open || !rows.length || incomplete.length > 0" @click="publish">
-            Umumkan hasil
-          </button>
+          <div v-if="m.scheduledPublishAt" class="mq-scheduled">
+            <span class="mq-scheduled-icon" aria-hidden="true">⏰</span>
+            <div>
+              <strong>Dijadwalkan tayang ke wali</strong>
+              <span>{{ longTime(m.scheduledPublishAt) }}<template v-if="m.scheduledByName"> · oleh {{ m.scheduledByName }}</template></span>
+              <small>Sampai jam itu wali belum melihat apa pun. Nilai masih bisa dikoreksi; yang tayang adalah nilai terakhir.</small>
+            </div>
+          </div>
+          <p v-if="m.scheduleError" class="kg-note is-danger" role="alert">Jadwal belum bisa dijalankan: {{ m.scheduleError }}</p>
+
+          <div class="mq-announce-actions">
+            <router-link
+              v-if="rows.length && !incomplete.length"
+              :to="`${base}/${activityId}/pratinjau`"
+              class="kg-btn mq-wide"
+            >
+              👁 Pratinjau tampilan wali
+            </router-link>
+            <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !open || !rows.length || incomplete.length > 0" @click="openSchedule">
+              {{ m.scheduledPublishAt ? 'Ubah jadwal' : '⏰ Jadwalkan pengumuman' }}
+            </button>
+            <button type="button" class="kg-btn mq-wide" :disabled="busy || !open || !rows.length || incomplete.length > 0" @click="publish">
+              Umumkan sekarang
+            </button>
+            <button v-if="m.scheduledPublishAt" type="button" class="mq-link is-danger" :disabled="busy" @click="cancelSchedule">Batalkan jadwal</button>
+          </div>
         </template>
 
         <template v-else>
@@ -341,6 +364,38 @@
       </div>
     </Teleport>
 
+    <!-- sheet: schedule the announcement -->
+    <Teleport to="body">
+      <div v-if="sched" class="kg-overlay" @click.self="sched = null">
+        <form class="kg-sheet" role="dialog" aria-modal="true" aria-labelledby="mq-sched-title" @submit.prevent="saveSchedule">
+          <header class="kg-sheet-head">
+            <h3 id="mq-sched-title">Jadwalkan pengumuman</h3>
+            <button type="button" class="kg-close" aria-label="Tutup" @click="sched = null">×</button>
+          </header>
+          <div class="kg-sheet-body">
+            <div class="kg-field">
+              <label class="kg-label" for="mq-sched-at">Tayang ke wali pada</label>
+              <input id="mq-sched-at" v-model="sched.at" type="datetime-local" class="kg-input" :min="sched.min" required />
+              <span v-if="fieldErrors.at" class="kg-error">{{ fieldErrors.at }}</span>
+            </div>
+            <div class="mq-sort">
+              <button v-for="q in quickTimes" :key="q.label" type="button" class="kg-chip" @click="sched.at = q.value">{{ q.label }}</button>
+            </div>
+            <p v-if="quietWarn" class="kg-note is-warn">Jam 21.00–06.30: halaman hasil tayang tepat waktu, tetapi WA ke wali ditahan sampai pukul 06.30.</p>
+            <p class="mq-hint">
+              Setelah disimpan, Antum (dan pembuat kegiatan) langsung menerima <strong>WA pratinjau</strong> berisi ringkasan hasil dan link pratinjau.
+              Wali baru melihat hasil dan menerima WA pada jam yang dipilih.
+            </p>
+            <p v-if="formError" class="kg-note is-danger" role="alert">{{ formError }}</p>
+          </div>
+          <footer class="kg-sheet-foot">
+            <button type="button" class="kg-btn" @click="sched = null">Batal</button>
+            <button type="submit" class="kg-btn kg-btn-primary" :disabled="busy || !sched.at">{{ busy ? 'Menyimpan…' : 'Simpan jadwal' }}</button>
+          </footer>
+        </form>
+      </div>
+    </Teleport>
+
     <!-- sheet: numbers -->
     <Teleport to="body">
       <div v-if="numbers" class="kg-overlay" @click.self="numbers = null">
@@ -440,7 +495,11 @@ const steps = computed(() => {
       key: 'umumkan',
       label: 'Umumkan hasil',
       state: m.value.resultsPublishedAt ? 'done' : n && s.complete === n ? 'now' : 'todo',
-      hint: m.value.resultsPublishedAt ? 'Diumumkan' : 'Setelah nilai lengkap',
+      hint: m.value.resultsPublishedAt
+        ? 'Diumumkan'
+        : m.value.scheduledPublishAt
+          ? `Terjadwal ${new Date(m.value.scheduledPublishAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}`
+          : 'Setelah nilai lengkap',
       target: 'mq-hasil',
     },
     {
@@ -646,6 +705,58 @@ async function removeTalk(c) {
   } catch (err) {
     toast.error(err.response?.data?.error || 'Belum bisa dihapus.')
   }
+}
+
+/* ---- scheduled announcement */
+const sched = ref(null)
+// "YYYY-MM-DDTHH:mm" in WIB for <input type="datetime-local"> (the TPQ's clock, whatever the phone's zone)
+const wibInput = (d) => new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 16)
+const fromWibInput = (v) => new Date(`${v}:00+07:00`)
+const longTime = (iso) =>
+  new Date(iso).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+const quickTimes = computed(() => {
+  const today = wibInput(new Date()).slice(0, 10)
+  const tomorrow = wibInput(new Date(Date.now() + 24 * 3600 * 1000)).slice(0, 10)
+  const list = [
+    { label: 'Hari ini 16.00', value: `${today}T16:00` },
+    { label: 'Hari ini 19.30', value: `${today}T19:30` },
+    { label: 'Besok 07.00', value: `${tomorrow}T07:00` },
+    { label: 'Besok 16.00', value: `${tomorrow}T16:00` },
+  ]
+  return list.filter((q) => fromWibInput(q.value).getTime() > Date.now() + 5 * 60 * 1000)
+})
+const quietWarn = computed(() => {
+  const t = sched.value?.at?.slice(11, 16)
+  return !!t && (t >= '21:00' || t < '06:30')
+})
+
+function openSchedule() {
+  formError.value = ''
+  fieldErrors.value = {}
+  const cur = m.value.scheduledPublishAt ? wibInput(new Date(m.value.scheduledPublishAt)) : ''
+  sched.value = { at: cur || quickTimes.value[0]?.value || '', min: wibInput(new Date(Date.now() + 6 * 60 * 1000)) }
+}
+
+async function saveSchedule() {
+  busy.value = true
+  formError.value = ''
+  fieldErrors.value = {}
+  try {
+    const { data } = await api.post(`/munaqosyah/${props.activityId}/schedule`, { at: fromWibInput(sched.value.at).toISOString() })
+    d.value = data
+    sched.value = null
+    toast.success(data.previewSent ? 'Dijadwalkan. Pratinjau dikirim ke WA Antum.' : 'Dijadwalkan. (WA pratinjau tidak dikirim: nomor WA Antum belum aktif di Notifikasi WA.)')
+  } catch (err) {
+    fieldErrors.value = err.response?.data?.fields || {}
+    formError.value = err.response?.data?.error || 'Jadwal belum tersimpan.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function cancelSchedule() {
+  if (!(await ask({ title: 'Batalkan jadwal?', message: 'Hasil tidak akan tayang otomatis. Antum bisa menjadwalkan lagi atau mengumumkan sekarang.', tone: 'danger', confirmText: 'Batalkan jadwal' }))) return
+  await run(() => api.post(`/munaqosyah/${props.activityId}/schedule`, { on: false }), 'Jadwal dibatalkan')
 }
 
 /* ---- documents and follow-up */

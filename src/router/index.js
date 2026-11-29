@@ -336,6 +336,12 @@ const routes = [
         meta: { role: "admin", feature: "munaqosyah" },
       },
       {
+        path: "munaqosyah/:id/pratinjau",
+        name: "MunaqosyahPratinjau",
+        component: () => import("../views/dashboard/munaqosyah/MunaqosyahPratinjauView.vue"),
+        meta: { role: "admin", feature: "munaqosyah" },
+      },
+      {
         path: "munaqosyah/:id/nilai/:santriId",
         name: "MunaqosyahNilai",
         component: () => import("../views/dashboard/munaqosyah/MunaqosyahNilaiView.vue"),

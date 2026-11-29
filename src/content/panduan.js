@@ -254,7 +254,8 @@ const GURU = {
         'Tab Munaqosyah: isi Data tes (tanggal, tempat, penyelenggara, nomor SK).',
         'Saat panitia memberi nomor: tekan "Atur nomor", isi nomor pertama (mis. 290) dan urutannya; nomor berikutnya terisi sendiri. Tekan "Umumkan ke wali" bila sudah waktunya.',
         'Setelah tes: tekan nama santri, lalu isi tiap formulir dengan tombol + / − untuk salah Jali (×3) dan Khofi (×1). Nilai dan Lulus / Belum lulus (Program Inti ≥ 70) terhitung sendiri.',
-        'Bila semua nilai lengkap: tekan "Umumkan hasil". Wali tertaut menerima WA berisi hasil dan link rincian nilai. Salin "pesan grup" untuk grup WA wali (hanya menampilkan yang lulus), dan "Salin" per santri untuk wali yang belum tertaut.',
+        'Bila semua nilai lengkap: tekan "Pratinjau tampilan wali" untuk melihat halaman yang nanti dibuka wali, lalu "Jadwalkan pengumuman" (pilih jam tayang; Antum langsung menerima WA pratinjau, wali menunggu jamnya) atau "Umumkan sekarang".',
+        'Saat diumumkan: tekan "Umumkan sekarang" atau tunggu jadwalnya. Wali tertaut menerima WA berisi hasil dan link rincian nilai. Salin "pesan grup" untuk grup WA wali (hanya menampilkan yang lulus), dan "Salin" per santri untuk wali yang belum tertaut.',
       ],
       tips: ['Input nilai terkunci sampai tanggal tes; bila tes sudah lewat tapi tanggal belum diisi, tekan "Tes sudah selesai".', 'Nilai tersimpan otomatis dan belum terlihat wali sampai hasil diumumkan.', 'Formulir tanpa salah: tekan "Tandai sudah dinilai".'],
     },
@@ -365,7 +366,7 @@ const ADMIN = {
         'Nilai baru bisa diisi setelah tes; hasilnya belum terlihat wali.',
         'Beri guru akses khusus "Munaqosyah" di Akun Pengguna agar ia bisa mengurus semua munaqosyah.',
       ],
-      tips: ['Lulus bila Program Inti ≥ 70.', 'Umumkan hasil: status Lulus / Belum lulus ke portal wali, WA ke wali tertaut, link grup (hanya yang lulus) dan link pribadi per santri. Bisa ditarik kembali.', 'Halaman hasil bisa disukai dan dikomentari wali (dari link pribadi). Balas atau hapus di bagian Komentar & suka; balasan juga dikirim lewat WA ke wali itu.', 'Dokumen & tindak lanjut: unggah foto SK asli per santri (terlampir di PDF), naikkan yang lulus ke Marhalah sekaligus, ikutkan yang belum lulus ke munaqosyah berikutnya. Wali mengunduh PDF Laporan Hasil Munaqosyah dari link pribadinya (ditandatangani Kepala TPQ seperti rapor).'],
+      tips: ['Lulus bila Program Inti ≥ 70.', 'Pengumuman bisa dijadwalkan: guru yang menjadwalkan dan pembuat kegiatan menerima WA pratinjau, wali melihat hasil dan menerima WA tepat pada jamnya.', 'Umumkan hasil: status Lulus / Belum lulus ke portal wali, WA ke wali tertaut, link grup (hanya yang lulus) dan link pribadi per santri. Bisa ditarik kembali.', 'Halaman hasil bisa disukai dan dikomentari wali (dari link pribadi). Balas atau hapus di bagian Komentar & suka; balasan juga dikirim lewat WA ke wali itu.', 'Dokumen & tindak lanjut: unggah foto SK asli per santri (terlampir di PDF), naikkan yang lulus ke Marhalah sekaligus, ikutkan yang belum lulus ke munaqosyah berikutnya. Wali mengunduh PDF Laporan Hasil Munaqosyah dari link pribadinya (ditandatangani Kepala TPQ seperti rapor).'],
     },
     {
       id: 'rapor-admin',

@@ -208,6 +208,19 @@
 .mq-to { color: var(--emerald); font-weight: 700; }
 .mq-talk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .mq-talk-form { display: grid; gap: 6px; margin-top: 8px; }
+/* schedule */
+.mq-scheduled { display: flex; gap: 10px; padding: 12px; margin-bottom: 10px; border-radius: 14px; background: #fef3c7; color: #7c3a0d; }
+.mq-scheduled-icon { font-size: 1.4rem; }
+.mq-scheduled div { display: grid; gap: 2px; }
+.mq-scheduled small { color: #92400e; font-size: 0.8rem; }
+.mq-announce-actions { display: grid; gap: 8px; }
+.mq-announce-actions .kg-btn { text-decoration: none; justify-content: center; }
+.mq-announce-actions .mq-link { justify-self: center; }
+@media (min-width: 720px) {
+  .mq-announce-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mq-announce-actions .mq-link { grid-column: 1 / -1; }
+}
+
 /* documents and follow-up */
 .mq-follow { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #f6f5f0; }
 .mq-follow p { margin: 0; font-size: 0.9rem; }

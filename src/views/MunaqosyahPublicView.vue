@@ -8,6 +8,7 @@
     </header>
 
     <main class="mqp-main">
+      <p v-if="preview" class="mqp-preview" role="status">PRATINJAU · belum terlihat wali</p>
       <PageSkeleton v-if="loading" :rows="4" label="Memuat hasil munaqosyah" />
       <section v-else-if="error" class="mqp-card mqp-empty" role="alert">
         <h1>Link tidak ditemukan</h1>
@@ -57,7 +58,7 @@
             <span class="mqp-rule">{{ decider.label }} {{ d.result.values[decider.id] }} · lulus bila ≥ {{ d.result.passMin }}</span>
           </section>
 
-          <router-link :to="`/munaqosyah/hasil/${token}/cetak`" class="mqp-pdf">
+          <router-link v-if="!preview" :to="`/munaqosyah/hasil/${token}/cetak`" class="mqp-pdf">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
             Unduh Hasil Munaqosyah (PDF)
           </router-link>
@@ -92,7 +93,7 @@
           <p class="mqp-note">Jali = kesalahan yang jelas (dikurangi 3), Khofi = kesalahan samar (dikurangi 1).</p>
         </template>
 
-        <MunaqosyahSocial v-if="d.published" :kind="mode === 'result' ? 's' : 'k'" :token="token" />
+        <MunaqosyahSocial v-if="d.published && !preview" :kind="mode === 'result' ? 's' : 'k'" :token="token" />
       </template>
     </main>
   </div>
@@ -106,7 +107,9 @@ import MunaqosyahSocial from '@/components/munaqosyah/MunaqosyahSocial.vue'
 import { partValue, testDaysLabel } from '@/utils/munaqosyah'
 
 const props = defineProps({
-  token: { type: String, required: true },
+  token: { type: String, default: '' },
+  // staff preview before the announcement: { activityId, santriId } (santriId null = the group page)
+  preview: { type: Object, default: null },
   mode: { type: String, default: 'group' }, // group | result
 })
 
@@ -144,9 +147,14 @@ onMounted(async () => {
   robots.name = 'robots'
   robots.content = 'noindex, nofollow'
   document.head.appendChild(robots)
-  document.title = props.mode === 'result' ? 'Hasil Munaqosyah · TPQ Amanah' : 'Munaqosyah · TPQ Amanah'
+  if (!props.preview) document.title = props.mode === 'result' ? 'Hasil Munaqosyah · TPQ Amanah' : 'Munaqosyah · TPQ Amanah'
   try {
-    const { data } = await api.get(`/munaqosyah/public/${props.mode === 'result' ? 's' : 'k'}/${props.token}`, { cache: false })
+    const url = props.preview
+      ? props.preview.santriId
+        ? `/munaqosyah/${props.preview.activityId}/preview/s/${props.preview.santriId}`
+        : `/munaqosyah/${props.preview.activityId}/preview`
+      : `/munaqosyah/public/${props.mode === 'result' ? 's' : 'k'}/${props.token}`
+    const { data } = await api.get(url, { cache: false })
     d.value = data
   } catch (err) {
     error.value = err.response?.data?.error || 'Halaman belum bisa dimuat. Coba lagi sebentar.'
@@ -211,6 +219,16 @@ onBeforeUnmount(() => robots?.remove())
 .mqp-result.is-pass { background: #e3f1ea; color: #0a5c40; }
 .mqp-result.is-wait { background: #fef3c7; color: #7c3a0d; }
 .mqp-rule { font-size: 0.82rem; font-weight: 700; opacity: 0.85; }
+.mqp-preview {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #7c3a0d;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
 .mqp-pdf {
   display: flex;
   align-items: center;
