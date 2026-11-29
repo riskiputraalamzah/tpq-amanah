@@ -52,7 +52,7 @@
   z-index: 20;
   padding: 8px 16px;
   padding-top: calc(8px + env(safe-area-inset-top));
-  background: linear-gradient(135deg, #053d2c 0%, #03291d 100%);
+  background: linear-gradient(180deg, #03291d 0%, #053d2c 100%); /* top edge = the status bar's colour */
   border-bottom: 1px solid rgba(252, 211, 77, 0.16);
   color: #fff;
   box-shadow: 0 6px 18px -12px rgba(2, 28, 19, 0.55);

@@ -65,6 +65,7 @@
 .lp-emerald {
   color: #fff;
   background:
+    linear-gradient(180deg, #03291d 0, rgba(3, 41, 29, 0) 130px), /* a page that starts with this ground meets the status bar without a seam */
     radial-gradient(60rem 30rem at 50% 0%, rgba(251, 191, 36, 0.16), transparent 62%),
     radial-gradient(48rem 30rem at 50% 100%, rgba(16, 185, 129, 0.14), transparent 66%),
     linear-gradient(180deg, var(--lp-emerald-0) 0%, var(--lp-emerald-1) 48%, var(--lp-emerald-2) 100%);
@@ -75,8 +76,8 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: var(--lp-khatam-gold);
-  background-size: 64px 64px;
+  background-image: linear-gradient(180deg, #03291d 0, #03291d 4px, rgba(3, 41, 29, 0) 110px), var(--lp-khatam-gold);
+  background-size: 100% 100%, 64px 64px;
   background-position: center top;
   opacity: 0.11;
   -webkit-mask-image: radial-gradient(ellipse 62% 56% at 50% 22%, #000 0%, transparent 78%);

@@ -520,8 +520,8 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-image: var(--lp-khatam-gold);
-  background-size: 64px 64px;
+  background-image: linear-gradient(180deg, #03291d 0, #03291d 4px, rgba(3, 41, 29, 0) 110px), var(--lp-khatam-gold);
+  background-size: 100% 100%, 64px 64px;
   background-position: center top;
   opacity: 0.14;
   -webkit-mask-image: radial-gradient(ellipse 72% 80% at 50% 35%, #000 0%, transparent 78%);

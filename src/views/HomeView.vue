@@ -2766,6 +2766,7 @@ html.lenis body {
 /* Hero: ground light, khatam pattern, mihrab and the one authored entrance */
 .hero-ground {
   background:
+    linear-gradient(180deg, #03291d 0, rgba(3, 41, 29, 0) 130px), /* starts as the phone's status bar (utils/themeColor.js) */
     radial-gradient(
       60rem 38rem at 50% 6%,
       rgba(251, 191, 36, 0.2),
@@ -2780,8 +2781,8 @@ html.lenis body {
 }
 
 .hero-khatam {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23fcd34d' stroke-width='1' stroke-opacity='0.9'%3E%3Cpath d='M54.00 32.00 L32.00 54.00 L10.00 32.00 L32.00 10.00 Z'/%3E%3Cpath d='M47.56 47.56 L16.44 47.56 L16.44 16.44 L47.56 16.44 Z'/%3E%3C/g%3E%3Cg fill='%23fcd34d' fill-opacity='0.9'%3E%3Cpath d='M0 0 L4 0 L0 4Z'/%3E%3Cpath d='M64 0 L60 0 L64 4Z'/%3E%3Cpath d='M0 64 L4 64 L0 60Z'/%3E%3Cpath d='M64 64 L60 64 L64 60Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 64px 64px;
+  background-image: linear-gradient(180deg, #03291d 0, #03291d 4px, rgba(3, 41, 29, 0) 110px), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23fcd34d' stroke-width='1' stroke-opacity='0.9'%3E%3Cpath d='M54.00 32.00 L32.00 54.00 L10.00 32.00 L32.00 10.00 Z'/%3E%3Cpath d='M47.56 47.56 L16.44 47.56 L16.44 16.44 L47.56 16.44 Z'/%3E%3C/g%3E%3Cg fill='%23fcd34d' fill-opacity='0.9'%3E%3Cpath d='M0 0 L4 0 L0 4Z'/%3E%3Cpath d='M64 0 L60 0 L64 4Z'/%3E%3Cpath d='M0 64 L4 64 L0 60Z'/%3E%3Cpath d='M64 64 L60 64 L64 60Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 64px 64px;
   background-position: center top;
   opacity: 0.14;
   -webkit-mask-image: radial-gradient(

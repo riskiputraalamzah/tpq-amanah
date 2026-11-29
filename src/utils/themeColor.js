@@ -1,22 +1,24 @@
-// The colour of the browser's own bars (status bar, address bar, the installed app's title bar) follows the page, so
-// it is the same green as the app's top bar instead of a different one. Pure + one tiny DOM helper.
+// The colour of the browser's own bars (status bar, address bar, the installed app's title bar) follows the page: it
+// must be exactly the colour of the page's TOP EDGE, so the two read as one surface.
 //
-//   dashboard (admin, guru)  #03291d  = the dashboard's top bar (MobileChrome.vue) and sidebar
-//   wali portal              #043325  = its dark-green header (a gradient from #053d2c to #03291d, here its middle)
-//   munaqosyah results       #03291d  = the public result pages' top bar (MunaqosyahPublicView.vue)
-//   everything else          #166534  = the website's brand green (the landing page)
+//   dark pages   #03291d  = dashboard bar, wali header, landing / login / dokumentasi / 404 grounds, munaqosyah results.
+//                           Every dark page starts with this solid colour (a short fade on gradient grounds).
+//   tabungan     #ffffff  = the public savings page has a white header
+//   print pages  #eceae3  = the grey desk around the A4 sheet
 export const THEME = {
   dashboard: '#03291d',
-  wali: '#043325',
-  munaqosyah: '#03291d',
-  site: '#166534',
+  wali: '#03291d',
+  site: '#03291d',
+  light: '#ffffff',
+  print: '#eceae3',
 }
 
 export function themeColorFor(path = '') {
   const p = String(path).split('?')[0]
   if (p === '/dashboard' || p.startsWith('/dashboard/')) return THEME.dashboard
   if (p === '/wali' || p.startsWith('/wali/')) return THEME.wali
-  if (p.startsWith('/munaqosyah/')) return THEME.munaqosyah
+  if (p.startsWith('/tabungan/')) return THEME.light
+  if (p.startsWith('/munaqosyah/') && p.endsWith('/cetak')) return THEME.print
   return THEME.site
 }
 

@@ -58,5 +58,5 @@ test("public result pages: the phone's status bar takes the page's own top bar c
   const view = fs.readFileSync(new URL("../src/views/MunaqosyahPublicView.vue", import.meta.url), "utf8");
   for (const path of ["/munaqosyah/abc", "/munaqosyah/hasil/abc"]) assert.equal(themeColorFor(path), "#03291d");
   assert.ok(view.includes("background: #03291d;"));
-  assert.equal(themeColorFor("/"), "#166534");
+  assert.equal(themeColorFor("/"), "#03291d");
 });

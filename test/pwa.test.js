@@ -22,7 +22,8 @@ test("the browser bars take the colour of the area", () => {
   assert.equal(themeColorFor("/wali/santri/s7/rapor"), THEME.wali);
   assert.equal(themeColorFor("/"), THEME.site);
   assert.equal(themeColorFor("/login"), THEME.site);
-  assert.equal(themeColorFor("/tabungan/b1"), THEME.site);
+  assert.equal(themeColorFor("/tabungan/b1"), THEME.light, "a white header");
+  assert.equal(themeColorFor("/munaqosyah/hasil/x/cetak"), THEME.print);
   assert.equal(themeColorFor("/dashboardx"), THEME.site, "a longer name is not the dashboard");
 });
 

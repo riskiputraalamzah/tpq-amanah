@@ -33,7 +33,9 @@ import "@/styles/landing.css";
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(120% 90% at 50% 0%, var(--lp-emerald-1) 0%, var(--lp-emerald-0) 60%, var(--lp-emerald-2) 100%);
+  background:
+    linear-gradient(180deg, #03291d 0, rgba(3, 41, 29, 0) 130px),
+    radial-gradient(120% 90% at 50% 0%, var(--lp-emerald-1) 0%, var(--lp-emerald-0) 60%, var(--lp-emerald-2) 100%);
 }
 
 .not-found::before {
@@ -41,8 +43,8 @@ import "@/styles/landing.css";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: var(--lp-khatam-gold);
-  background-size: 64px 64px;
+  background-image: linear-gradient(180deg, #03291d 0, #03291d 4px, rgba(3, 41, 29, 0) 110px), var(--lp-khatam-gold);
+  background-size: 100% 100%, 64px 64px;
   background-position: center top;
   opacity: 0.07;
   -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);
