@@ -178,9 +178,56 @@
         </template>
       </section>
 
+      <!-- 5. likes and the wali's comments on the result pages -->
+      <section v-if="m.resultsPublishedAt || talk.total" id="mq-komentar" class="kg-panel mq-card">
+        <div class="kg-card-top">
+          <h2>Komentar & suka</h2>
+          <span class="mq-count">♥ {{ talk.likes }} · {{ talk.total }} komentar<template v-if="newCount"> · <strong class="mq-new">{{ newCount }} baru</strong></template></span>
+        </div>
+        <p class="mq-hint">Wali berkomentar dari link pribadi; komentar tampil di halaman grup dan halaman pribadi. Balasan Antum dikirim juga lewat WA ke wali tersebut.</p>
+        <p v-if="!talk.comments.length" class="kg-empty">Belum ada komentar.</p>
+        <ul class="mq-talk">
+          <li v-for="c in talk.comments" :key="c.id">
+            <div class="mq-talk-c" :class="{ 'is-staff': c.byStaff, 'is-new': isNew(c) }">
+              <div class="mq-talk-head">
+                <strong>{{ c.name }}</strong>
+                <span v-if="c.flagged" class="kg-pill is-danger">⚠ Perlu dicek</span>
+                <time>{{ timeLabel(c.createdAt) }}</time>
+              </div>
+              <p>{{ c.text }}</p>
+              <div class="mq-talk-actions">
+                <button type="button" class="mq-link" @click="openTalkReply(c.id)">Balas</button>
+                <button type="button" class="mq-link is-danger" @click="removeTalk(c)">Hapus</button>
+              </div>
+            </div>
+            <ul v-if="c.replies.length" class="mq-talk-replies">
+              <li v-for="r in c.replies" :key="r.id" class="mq-talk-c" :class="{ 'is-staff': r.byStaff, 'is-new': isNew(r) }">
+                <div class="mq-talk-head">
+                  <strong>{{ r.name }}</strong>
+                  <span v-if="r.flagged" class="kg-pill is-danger">⚠ Perlu dicek</span>
+                  <time>{{ timeLabel(r.createdAt) }}</time>
+                </div>
+                <p><span v-if="r.replyToName" class="mq-to">@{{ r.replyToName }}</span> {{ r.text }}</p>
+                <div class="mq-talk-actions">
+                  <button type="button" class="mq-link" @click="openTalkReply(r.id, c.id)">Balas</button>
+                  <button type="button" class="mq-link is-danger" @click="removeTalk(r)">Hapus</button>
+                </div>
+              </li>
+            </ul>
+            <form v-if="talkReply.thread === c.id" class="mq-talk-form" @submit.prevent="sendTalkReply">
+              <textarea v-model="talkReply.text" class="kg-input" rows="2" maxlength="500" aria-label="Tulis balasan" placeholder="Tulis balasan…"></textarea>
+              <div class="mq-talk-actions">
+                <button type="button" class="mq-link" @click="talkReply.thread = null">Batal</button>
+                <button type="submit" class="kg-btn kg-btn-primary kg-btn-sm" :disabled="busy || talkReply.text.trim().length < 2">Kirim balasan</button>
+              </div>
+            </form>
+          </li>
+        </ul>
+      </section>
+
       <section class="kg-panel mq-card mq-soon">
         <h2>Berikutnya</h2>
-        <p class="mq-hint">Komentar & suka di halaman hasil, unduh PDF hasil munaqosyah, dan naik ke Marhalah / ikut gelombang berikutnya. Segera hadir.</p>
+        <p class="mq-hint">Unduh PDF hasil munaqosyah, dan naik ke Marhalah / ikut gelombang berikutnya. Segera hadir.</p>
       </section>
     </template>
 
@@ -485,6 +532,53 @@ async function renewGroup() {
   if (ok) await run(() => api.post(`/munaqosyah/${props.activityId}/links/renew`, {}), 'Link grup diganti')
 }
 
-onMounted(load)
-defineExpose({ reload: load })
+/* ---- likes and comments */
+const talk = ref({ likes: 0, total: 0, comments: [] })
+const talkReply = ref({ thread: null, target: null, text: '' })
+const SEEN_KEY = () => `tpq.munaqosyah.commentsSeen.${props.activityId}`
+const seenAt = ref(Number(localStorage.getItem(SEEN_KEY()) || 0))
+const isNew = (c) => !c.byStaff && new Date(c.createdAt).getTime() > seenAt.value
+const newCount = computed(() => talk.value.comments.flatMap((c) => [c, ...c.replies]).filter(isNew).length)
+
+async function loadTalk() {
+  try {
+    const { data } = await api.get(`/munaqosyah/${props.activityId}/comments`, { cache: false })
+    talk.value = data
+    // what is on screen now counts as read next time
+    localStorage.setItem(SEEN_KEY(), String(Date.now()))
+  } catch {
+    /* the panel still works without it */
+  }
+}
+function openTalkReply(targetId, threadId = targetId) {
+  talkReply.value = { thread: threadId, target: targetId, text: '' }
+}
+async function sendTalkReply() {
+  busy.value = true
+  try {
+    const { data } = await api.post(`/munaqosyah/${props.activityId}/comments/${talkReply.value.target}/replies`, { text: talkReply.value.text })
+    talk.value = data
+    talkReply.value = { thread: null, target: null, text: '' }
+    toast.success(data.notified ? 'Balasan terkirim, wali juga diberi tahu lewat WA.' : 'Balasan terkirim.')
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Balasan belum terkirim.')
+  } finally {
+    busy.value = false
+  }
+}
+async function removeTalk(c) {
+  if (!(await ask({ title: 'Hapus komentar ini?', message: 'Balasan di bawahnya ikut terhapus.', tone: 'danger', confirmText: 'Hapus' }))) return
+  try {
+    const { data } = await api.delete(`/munaqosyah/${props.activityId}/comments/${c.id}`)
+    talk.value = data
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Belum bisa dihapus.')
+  }
+}
+
+onMounted(() => {
+  load()
+  loadTalk()
+})
+defineExpose({ reload: () => Promise.all([load(), loadTalk()]) })
 </script>

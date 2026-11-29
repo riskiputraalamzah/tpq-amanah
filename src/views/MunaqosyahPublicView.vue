@@ -86,6 +86,8 @@
           </section>
           <p class="mqp-note">Jali = kesalahan yang jelas (dikurangi 3), Khofi = kesalahan samar (dikurangi 1).</p>
         </template>
+
+        <MunaqosyahSocial v-if="d.published" :kind="mode === 'result' ? 's' : 'k'" :token="token" />
       </template>
     </main>
   </div>
@@ -95,6 +97,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
+import MunaqosyahSocial from '@/components/munaqosyah/MunaqosyahSocial.vue'
 import { partValue, testDaysLabel } from '@/utils/munaqosyah'
 
 const props = defineProps({

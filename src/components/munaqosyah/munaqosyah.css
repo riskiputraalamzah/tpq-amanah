@@ -193,6 +193,21 @@
 .mq-after { display: grid; gap: 4px; margin-top: 12px; justify-items: start; }
 .mq-after .kg-btn { width: 100%; min-height: 46px; }
 .mq-link.is-danger { color: #8e1b12; }
+/* comments */
+.mq-new { color: var(--gold); }
+.mq-talk,
+.mq-talk-replies { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mq-talk-replies { margin: 8px 0 0 14px; padding-left: 10px; border-left: 2px solid #e3f1ea; }
+.mq-talk-c { padding: 10px 12px; border-radius: 14px; background: #f6f5f0; }
+.mq-talk-c.is-staff { background: #e3f1ea; }
+.mq-talk-c.is-new { box-shadow: inset 3px 0 0 var(--gold); }
+.mq-talk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.mq-talk-head strong { font-size: 0.9rem; }
+.mq-talk-head time { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+.mq-talk-c p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.mq-to { color: var(--emerald); font-weight: 700; }
+.mq-talk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.mq-talk-form { display: grid; gap: 6px; margin-top: 8px; }
 .mq-soon h2 { margin: 0 0 6px; font-size: 1rem; }
 .mq-soon .mq-hint { margin: 0; }
 
