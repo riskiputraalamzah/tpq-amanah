@@ -36,6 +36,19 @@ const routes = [
     name: "PublicSavings",
     component: () => import("../views/PublicSavingsView.vue"),
   },
+  // Munaqosyah results without login: a santri's private link, and the group link (only who passed)
+  {
+    path: "/munaqosyah/hasil/:token",
+    name: "MunaqosyahHasil",
+    component: () => import("../views/MunaqosyahPublicView.vue"),
+    props: (r) => ({ token: String(r.params.token), mode: "result" }),
+  },
+  {
+    path: "/munaqosyah/:token",
+    name: "MunaqosyahPublik",
+    component: () => import("../views/MunaqosyahPublicView.vue"),
+    props: (r) => ({ token: String(r.params.token), mode: "group" }),
+  },
   {
     path: "/p/tabungan/:bookId",
     redirect: (to) => `/tabungan/${to.params.bookId}`,

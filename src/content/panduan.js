@@ -11,12 +11,12 @@ export const RELEASES = [
   {
     id: '2026-11-munaqosyah',
     date: '2026-11-29',
-    title: 'Munaqosyah: nomor peserta & input nilai',
+    title: 'Munaqosyah: nomor peserta, input nilai, umumkan hasil',
     roles: ['admin', 'guru'],
     topics: { admin: 'munaqosyah-admin', guru: 'munaqosyah-guru' },
     points: {
-      admin: ['Menu Munaqosyah dengan tahapan dari persiapan sampai input nilai', 'Akses khusus baru "Munaqosyah" untuk guru pengurus'],
-      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes'],
+      admin: ['Menu Munaqosyah dengan tahapan dari persiapan sampai umumkan hasil', 'Link grup WA (hanya yang lulus) dan link pribadi rincian nilai per santri, tanpa login', 'Akses khusus baru "Munaqosyah" untuk guru pengurus'],
+      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes', 'Umumkan hasil: WA otomatis ke wali tertaut + link grup untuk dibagikan'],
     },
   },
   {
@@ -254,6 +254,7 @@ const GURU = {
         'Tab Munaqosyah: isi Data tes (tanggal, tempat, penyelenggara, nomor SK).',
         'Saat panitia memberi nomor: tekan "Atur nomor", isi nomor pertama (mis. 290) dan urutannya; nomor berikutnya terisi sendiri. Tekan "Umumkan ke wali" bila sudah waktunya.',
         'Setelah tes: tekan nama santri, lalu isi tiap formulir dengan tombol + / − untuk salah Jali (×3) dan Khofi (×1). Nilai dan Lulus / Belum lulus (Program Inti ≥ 70) terhitung sendiri.',
+        'Bila semua nilai lengkap: tekan "Umumkan hasil". Wali tertaut menerima WA berisi hasil dan link rincian nilai. Salin "pesan grup" untuk grup WA wali (hanya menampilkan yang lulus), dan "Salin" per santri untuk wali yang belum tertaut.',
       ],
       tips: ['Input nilai terkunci sampai tanggal tes; bila tes sudah lewat tapi tanggal belum diisi, tekan "Tes sudah selesai".', 'Nilai tersimpan otomatis dan belum terlihat wali sampai hasil diumumkan.', 'Formulir tanpa salah: tekan "Tandai sudah dinilai".'],
     },
@@ -364,7 +365,7 @@ const ADMIN = {
         'Nilai baru bisa diisi setelah tes; hasilnya belum terlihat wali.',
         'Beri guru akses khusus "Munaqosyah" di Akun Pengguna agar ia bisa mengurus semua munaqosyah.',
       ],
-      tips: ['Lulus bila Program Inti ≥ 70.', 'Umumkan hasil, PDF hasil, dan naik ke Marhalah menyusul.'],
+      tips: ['Lulus bila Program Inti ≥ 70.', 'Umumkan hasil: status Lulus / Belum lulus ke portal wali, WA ke wali tertaut, link grup (hanya yang lulus) dan link pribadi per santri. Bisa ditarik kembali.', 'PDF hasil dan naik ke Marhalah menyusul.'],
     },
     {
       id: 'rapor-admin',

@@ -32,6 +32,7 @@
         </div>
         <p v-if="k.description" class="k-desc">{{ k.description }}</p>
         <p v-if="k.pesertaNo != null" class="k-number">Nomor peserta <strong>{{ k.pesertaNo }}</strong></p>
+        <router-link v-if="k.resultToken" :to="`/munaqosyah/hasil/${k.resultToken}`" class="k-result-link">Lihat rincian hasil munaqosyah ›</router-link>
 
         <div v-if="k.payment.state !== 'gratis'" class="k-block">
           <div class="k-bar">
@@ -202,6 +203,19 @@ const shortDay = (iso) => (iso ? dayLabel(new Date(new Date(iso).getTime() + 7 *
   background: #e3f1ea;
   color: #0a5c40;
   font-size: 0.9rem;
+}
+
+.k-result-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #0a5c40;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .k-number strong {

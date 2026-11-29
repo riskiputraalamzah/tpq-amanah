@@ -161,6 +161,38 @@
 .mq-score-side { display: grid; justify-items: end; gap: 2px; flex: none; }
 .mq-score-side strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .mq-todo { color: var(--gold); font-weight: 700; font-size: 0.85rem; }
+/* announce */
+.mq-wide { width: 100%; min-height: 48px; }
+.mq-sub { margin: 16px 0 4px; font-size: 0.95rem; }
+.mq-linkbox {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #e3f1ea;
+}
+.mq-linkbox small { color: var(--body); }
+.mq-linkbox code {
+  display: block;
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.mq-linkbox-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mq-linkbox-actions .kg-btn { min-height: 40px; text-decoration: none; }
+.mq-private { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mq-private li { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.mq-private-main { flex: 1; min-width: 0; display: grid; }
+.mq-private-main strong { overflow-wrap: anywhere; font-size: 0.92rem; }
+.mq-private-main small { color: var(--muted); font-size: 0.76rem; }
+.mq-private-main small.is-warn { color: var(--gold); font-weight: 700; }
+.mq-private .kg-btn { min-height: 40px; flex: none; }
+.mq-after { display: grid; gap: 4px; margin-top: 12px; justify-items: start; }
+.mq-after .kg-btn { width: 100%; min-height: 46px; }
+.mq-link.is-danger { color: #8e1b12; }
 .mq-soon h2 { margin: 0 0 6px; font-size: 1rem; }
 .mq-soon .mq-hint { margin: 0; }
 

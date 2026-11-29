@@ -49,6 +49,53 @@ export function blankEntry(form) {
 
 export const RESULT_LABEL = { true: 'Lulus', false: 'Belum lulus' }
 
+// Copy text (link or a ready WhatsApp message); falls back to a hidden textarea on older phones
+export async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    /* fallback below */
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+// Ready-made messages the teacher copies into WhatsApp
+export function groupMessage(title, url) {
+  return [
+    `Alhamdulillah, hasil *${title}* sudah diumumkan.`,
+    'Selamat kepada santri yang lulus 🎉',
+    url,
+    '',
+    'Hasil lengkap setiap santri dikirim ke wali masing-masing.',
+  ].join('\n')
+}
+
+export function personalMessage(title, name, passed, url) {
+  return [
+    "Assalamu'alaikum, Bapak/Ibu.",
+    '',
+    `Hasil *${title}* ananda *${name}*: ${passed ? '*LULUS* 🎉' : '*belum lulus*'}.`,
+    `Rincian nilai: ${url}`,
+    ...(passed ? [] : ['', 'InsyaAllah bisa mengikuti munaqosyah berikutnya. Tetap semangat belajar 🤲']),
+  ].join('\n')
+}
+
 // "28–29 November 2026" / "28 November 2026"
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 export function testDaysLabel(from, to) {

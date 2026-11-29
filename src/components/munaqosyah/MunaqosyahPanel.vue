@@ -114,9 +114,73 @@
         </template>
       </section>
 
+      <!-- 4. announce the results -->
+      <section id="mq-hasil" class="kg-panel mq-card">
+        <div class="kg-card-top">
+          <h2>Umumkan hasil</h2>
+          <span v-if="m.resultsPublishedAt" class="kg-pill is-ok">Diumumkan</span>
+        </div>
+
+        <template v-if="!m.resultsPublishedAt">
+          <p class="mq-hint">
+            Setelah diumumkan: status santri menjadi <strong>Lulus / Belum lulus</strong> di portal wali, wali yang tertaut menerima WA berisi hasil dan
+            link rincian nilai, dan Antum mendapat link untuk grup WA wali (hanya menampilkan santri yang lulus).
+          </p>
+          <p v-if="rows.length && incomplete.length" class="kg-note is-warn">Lengkapi nilai dulu: {{ incomplete.join(', ') }}.</p>
+          <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !open || !rows.length || incomplete.length > 0" @click="publish">
+            Umumkan hasil
+          </button>
+        </template>
+
+        <template v-else>
+          <p class="mq-hint">Diumumkan {{ timeLabel(m.resultsPublishedAt) }}. Nilai yang diubah sekarang langsung terlihat wali.</p>
+
+          <div class="mq-linkbox">
+            <strong>Link untuk grup WA wali</strong>
+            <small>Hanya menampilkan santri yang lulus. Tanpa login.</small>
+            <code>{{ d.groupUrl }}</code>
+            <div class="mq-linkbox-actions">
+              <button type="button" class="kg-btn kg-btn-primary kg-btn-sm" @click="copy(groupMessage(d.activity.title, d.groupUrl), 'Pesan untuk grup disalin')">Salin pesan grup</button>
+              <button type="button" class="kg-btn kg-btn-sm" @click="copy(d.groupUrl, 'Link disalin')">Salin link</button>
+              <a class="kg-btn kg-btn-sm" :href="d.groupUrl" target="_blank" rel="noopener">Buka</a>
+            </div>
+          </div>
+
+          <h3 class="mq-sub">Link pribadi per santri</h3>
+          <p class="mq-hint">Berisi rincian nilai lengkap. Untuk wali yang belum tertaut, salin pesannya lalu kirim manual.</p>
+          <ul class="mq-private">
+            <li v-for="r in rows" :key="r.santriId">
+              <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
+              <span class="mq-private-main">
+                <strong>{{ r.name }}</strong>
+                <small :class="{ 'is-warn': !r.waliCount || !r.resultToken }">{{ waLine(r) }}</small>
+              </span>
+              <span v-if="r.passed != null" class="kg-pill" :class="r.passed ? 'is-ok' : 'is-warn'">{{ RESULT_LABEL[r.passed] }}</span>
+              <button
+                v-if="r.resultToken"
+                type="button"
+                class="kg-btn kg-btn-sm"
+                :aria-label="`Salin pesan untuk wali ${r.name}`"
+                @click="copy(personalMessage(d.activity.title, r.name, r.passed, privateUrl(r)), `Pesan untuk wali ${r.name} disalin`)"
+              >
+                Salin
+              </button>
+            </li>
+          </ul>
+
+          <div class="mq-after">
+            <button v-if="pendingCount" type="button" class="kg-btn kg-btn-primary" :disabled="busy || incomplete.length > 0" @click="publish">
+              Umumkan untuk {{ pendingCount }} santri yang belum
+            </button>
+            <button type="button" class="mq-link" :disabled="busy" @click="renewGroup">Ganti link grup</button>
+            <button type="button" class="mq-link is-danger" :disabled="busy" @click="unpublish">Tarik pengumuman</button>
+          </div>
+        </template>
+      </section>
+
       <section class="kg-panel mq-card mq-soon">
         <h2>Berikutnya</h2>
-        <p class="mq-hint">Umumkan hasil ke wali (link hasil + WA), unduh PDF hasil munaqosyah, dan naik ke Marhalah / ikut gelombang berikutnya. Segera hadir.</p>
+        <p class="mq-hint">Komentar & suka di halaman hasil, unduh PDF hasil munaqosyah, dan naik ke Marhalah / ikut gelombang berikutnya. Segera hadir.</p>
       </section>
     </template>
 
@@ -212,7 +276,7 @@ import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
-import { RESULT_LABEL, testDaysLabel } from '@/utils/munaqosyah'
+import { RESULT_LABEL, testDaysLabel, copyText, groupMessage, personalMessage } from '@/utils/munaqosyah'
 import './munaqosyah.css'
 
 const props = defineProps({
@@ -259,7 +323,13 @@ const steps = computed(() => {
       hint: !scoring ? 'Terkunci sampai tes' : `${s.complete}/${n} lengkap`,
       target: 'mq-nilai',
     },
-    { key: 'umumkan', label: 'Umumkan hasil', state: 'soon', hint: 'Segera hadir', target: null },
+    {
+      key: 'umumkan',
+      label: 'Umumkan hasil',
+      state: m.value.resultsPublishedAt ? 'done' : n && s.complete === n ? 'now' : 'todo',
+      hint: m.value.resultsPublishedAt ? 'Diumumkan' : 'Setelah nilai lengkap',
+      target: 'mq-hasil',
+    },
     { key: 'lanjut', label: 'Tindak lanjut', state: 'soon', hint: 'Segera hadir', target: null },
   ]
 })
@@ -356,6 +426,63 @@ async function announce(on) {
 async function testDone(on) {
   if (on && !(await ask({ title: 'Tes sudah selesai?', message: 'Input nilai dibuka sekarang, sebelum tanggal tes.', confirmText: 'Ya, buka input nilai' }))) return
   await run(() => api.post(`/munaqosyah/${props.activityId}/test-done`, { on }), on ? 'Input nilai dibuka' : '')
+}
+
+/* ---- announce the results */
+const incomplete = computed(() => rows.value.filter((r) => !r.complete).map((r) => r.name))
+// santri still to be announced: added later (no link yet) or a wali linked after the WhatsApp went out
+const pendingCount = computed(() => rows.value.filter((r) => !r.resultToken || (r.waliCount && !r.notifiedAt)).length)
+const privateUrl = (r) => `${d.value.siteUrl}/munaqosyah/hasil/${r.resultToken}`
+
+function waLine(r) {
+  if (!r.resultToken) return 'Belum diumumkan'
+  if (!r.waliCount) return 'Wali belum tertaut: salin & kirim manual'
+  if (!r.notifiedAt) return 'Wali baru tertaut: belum dikirim WA'
+  return `WA ke ${r.waliCount} nomor wali`
+}
+
+async function copy(text, okText) {
+  if (await copyText(text)) toast.success(okText)
+  else toast.error('Gagal menyalin.')
+}
+
+async function publish() {
+  const target = rows.value.filter((r) => !r.notifiedAt)
+  const linked = target.filter((r) => r.waliCount).length
+  const ok = await ask({
+    title: m.value.resultsPublishedAt ? 'Umumkan untuk santri yang belum?' : 'Umumkan hasil munaqosyah?',
+    message:
+      `${linked} santri punya wali tertaut dan akan dikirimi WA (2 menit lagi; pukul 21.00–06.30 ditahan sampai pagi).` +
+      (target.length - linked ? ` ${target.length - linked} santri belum tertaut: salin pesannya nanti.` : '') +
+      ' Pengumuman bisa ditarik kembali.',
+    confirmText: 'Umumkan',
+  })
+  if (!ok) return
+  busy.value = true
+  try {
+    const { data } = await api.post(`/munaqosyah/${props.activityId}/publish`, {})
+    d.value = data
+    toast.success(data.wa?.queued ? `Hasil diumumkan. ${data.wa.queued} pesan WA diantrekan.` : 'Hasil diumumkan.')
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Belum bisa diumumkan.')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function unpublish() {
+  const ok = await ask({
+    title: 'Tarik pengumuman?',
+    message: 'Status santri kembali "Terdaftar", halaman hasil menampilkan "belum diumumkan", dan WA yang belum terkirim dibatalkan. WA yang sudah terkirim tidak bisa ditarik.',
+    tone: 'danger',
+    confirmText: 'Tarik',
+  })
+  if (ok) await run(() => api.post(`/munaqosyah/${props.activityId}/unpublish`), 'Pengumuman ditarik')
+}
+
+async function renewGroup() {
+  const ok = await ask({ title: 'Ganti link grup?', message: 'Link lama berhenti berfungsi. Bagikan link yang baru ke grup.', confirmText: 'Ganti link' })
+  if (ok) await run(() => api.post(`/munaqosyah/${props.activityId}/links/renew`, {}), 'Link grup diganti')
 }
 
 onMounted(load)

@@ -22,6 +22,8 @@
         {{ d.activity.status === 'closed' ? 'Kegiatan sudah ditutup, nilai hanya bisa dilihat.' : d.scoring.reason }}
       </p>
 
+      <p v-if="editable && d.munaq.resultsPublishedAt" class="kg-note is-warn" role="status">Hasil sudah diumumkan: perubahan nilai langsung terlihat wali.</p>
+
       <!-- the result so far, always in view -->
       <div class="mqn-summary">
         <div class="mqn-sum-main">
