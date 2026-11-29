@@ -1,5 +1,5 @@
 <template>
-  <div class="mqp">
+  <div class="mqp" :class="{ 'is-waiting': waiting }">
     <header class="mqp-top">
       <router-link to="/" class="mqp-brand">
         <img :src="logoUrl" alt="" width="36" height="36" />
@@ -16,7 +16,19 @@
       </section>
 
       <template v-else-if="d">
-        <section class="mqp-hero">
+        <!-- before the announcement -->
+        <MunaqosyahCountdown
+          v-if="waiting"
+          :heading="mode === 'result' ? d.santri.name : d.title"
+          :sub="waitSub"
+          :meta="waitMeta"
+          :target="d.scheduledPublishAt || ''"
+          :offset="clockOffset"
+          @due="load"
+        />
+        <MunaqosyahBurst v-if="celebrate" />
+
+        <section v-if="!waiting" class="mqp-hero">
           <span class="mqp-kicker">Hasil Munaqosyah<template v-if="d.levelLabel"> · {{ d.levelLabel }}</template></span>
           <h1 v-if="mode === 'result'">{{ d.santri.name }}</h1>
           <h1 v-else>{{ d.title }}</h1>
@@ -27,21 +39,8 @@
           <p v-if="d.organizer" class="mqp-org">{{ d.organizer }}</p>
         </section>
 
-        <section v-if="!d.published" class="mqp-card mqp-empty">
-          <span class="mqp-big" aria-hidden="true">⏳</span>
-          <template v-if="d.scheduledPublishAt">
-            <h2>Hasil diumumkan</h2>
-            <p class="mqp-when">{{ whenText(d.scheduledPublishAt) }}</p>
-            <p>Halaman ini otomatis menampilkan hasilnya pada jam tersebut. Tidak perlu membuka link lain.</p>
-          </template>
-          <template v-else>
-            <h2>Hasil belum diumumkan</h2>
-            <p>Silakan buka link ini lagi setelah pengumuman dari TPQ.</p>
-          </template>
-        </section>
-
         <!-- group link: only who passed -->
-        <template v-else-if="mode === 'group'">
+        <template v-if="!waiting && mode === 'group'">
           <section class="mqp-card">
             <h2>Selamat kepada santri yang lulus 🎉</h2>
             <p v-if="!d.passed.length" class="mqp-muted">Belum ada santri yang lulus pada munaqosyah ini.</p>
@@ -56,7 +55,7 @@
         </template>
 
         <!-- private link: the whole sheet -->
-        <template v-else>
+        <template v-else-if="!waiting">
           <section class="mqp-result" :class="d.result.passed ? 'is-pass' : 'is-wait'">
             <span class="mqp-big" aria-hidden="true">{{ d.result.passed ? '🎉' : '🤲' }}</span>
             <strong>{{ d.result.passed ? 'LULUS' : 'Belum lulus' }}</strong>
@@ -111,6 +110,8 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import MunaqosyahSocial from '@/components/munaqosyah/MunaqosyahSocial.vue'
+import MunaqosyahCountdown from '@/components/munaqosyah/MunaqosyahCountdown.vue'
+import MunaqosyahBurst from '@/components/munaqosyah/MunaqosyahBurst.vue'
 import { partValue, testDaysLabel } from '@/utils/munaqosyah'
 
 const props = defineProps({
@@ -126,6 +127,14 @@ const error = ref('')
 const d = ref(null)
 
 const days = computed(() => testDaysLabel(d.value?.testFrom, d.value?.testTo))
+const waiting = computed(() => !!d.value && !d.value.published)
+const waitSub = computed(() => {
+  const level = d.value?.levelLabel ? ` · ${d.value.levelLabel}` : ''
+  return props.mode === 'result' ? `${d.value?.title}${d.value?.santri?.no != null ? ` · No. peserta ${d.value.santri.no}` : ''}` : `Hasil Munaqosyah${level}`
+})
+const waitMeta = computed(() => [days.value, d.value?.place, d.value?.organizer].filter(Boolean).join(' · '))
+const clockOffset = ref(0) // server clock minus this phone's, so the countdown ends on time
+const celebrate = ref(false)
 const decider = computed(() => d.value.template.forms.find((f) => f.id === d.value.template.pass.formId))
 const tiles = computed(() => {
   const forms = d.value.template.forms
@@ -149,17 +158,6 @@ function levelName(id) {
 
 // a private page: keep it out of search engines
 let robots = null
-let wakeTimer = null
-const whenText = (iso) =>
-  new Date(iso).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
-
-// a page left open before the time reloads itself shortly after it (the server announces on that read)
-function wakeAtSchedule() {
-  clearTimeout(wakeTimer)
-  const at = d.value && !d.value.published && d.value.scheduledPublishAt ? new Date(d.value.scheduledPublishAt).getTime() : 0
-  const wait = at - Date.now() + 20 * 1000
-  if (at && wait < 24 * 3600 * 1000) wakeTimer = setTimeout(load, Math.max(wait, 5000))
-}
 
 onMounted(async () => {
   robots = document.createElement('meta')
@@ -169,7 +167,6 @@ onMounted(async () => {
   if (!props.preview) document.title = props.mode === 'result' ? 'Hasil Munaqosyah · TPQ Amanah' : 'Munaqosyah · TPQ Amanah'
   await load()
 })
-onBeforeUnmount(() => clearTimeout(wakeTimer))
 
 async function load() {
   try {
@@ -179,10 +176,15 @@ async function load() {
         : `/munaqosyah/${props.preview.activityId}/preview`
       : `/munaqosyah/public/${props.mode === 'result' ? 's' : 'k'}/${props.token}`
     const { data } = await api.get(url, { cache: false })
+    const wasWaiting = waiting.value
+    if (data.now) clockOffset.value = new Date(data.now).getTime() - Date.now()
     d.value = data
-    wakeAtSchedule()
+    error.value = ''
+    // the results arrived while the page was open: celebrate, but never over a "belum lulus"
+    if (wasWaiting && data.published && (props.mode === 'group' ? data.passed?.length : data.result?.passed)) celebrate.value = true
   } catch (err) {
-    error.value = err.response?.data?.error || 'Halaman belum bisa dimuat. Coba lagi sebentar.'
+    // a failed retry keeps the waiting page; the next try follows
+    if (!d.value) error.value = err.response?.data?.error || 'Halaman belum bisa dimuat. Coba lagi sebentar.'
   } finally {
     loading.value = false
   }
@@ -244,7 +246,15 @@ onBeforeUnmount(() => robots?.remove())
 .mqp-result.is-pass { background: #e3f1ea; color: #0a5c40; }
 .mqp-result.is-wait { background: #fef3c7; color: #7c3a0d; }
 .mqp-rule { font-size: 0.82rem; font-weight: 700; opacity: 0.85; }
-.mqp-when { margin: 4px 0 8px !important; color: #0a5c40 !important; font-size: 1.05rem; font-weight: 800; }
+/* before the announcement: one deep green stage with a quiet eight-point lattice */
+.mqp.is-waiting {
+  background-color: #053d2c;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23fcd34d' stroke-opacity='.09'%3E%3Cpath d='M22 22h28v28H22zM36 16.2 55.8 36 36 55.8 16.2 36zM0 36h16.2M55.8 36H72M36 0v16.2M36 55.8V72'/%3E%3C/svg%3E"),
+    radial-gradient(120% 70% at 50% 12%, #0d6b4b 0%, #053d2c 55%, #022418 100%);
+}
+.is-waiting .mqp-top { background: rgba(2, 36, 24, 0.92); }
+.mqp ::selection { background: #fcd34d; color: #053d2c; }
 .mqp-preview {
   margin: 0;
   padding: 10px 14px;
