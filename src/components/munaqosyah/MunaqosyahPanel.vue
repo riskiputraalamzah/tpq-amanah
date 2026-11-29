@@ -173,7 +173,7 @@
               Umumkan untuk {{ pendingCount }} santri yang belum
             </button>
             <button type="button" class="mq-link" :disabled="busy" @click="renewGroup">Ganti link grup</button>
-            <button type="button" class="mq-link is-danger" :disabled="busy" @click="unpublish">Tarik pengumuman</button>
+            <button v-if="!rows.some((r) => r.followUp)" type="button" class="mq-link is-danger" :disabled="busy" @click="unpublish">Tarik pengumuman</button>
           </div>
         </template>
       </section>
@@ -225,10 +225,75 @@
         </ul>
       </section>
 
-      <section class="kg-panel mq-card mq-soon">
-        <h2>Berikutnya</h2>
-        <p class="mq-hint">Unduh PDF hasil munaqosyah, dan naik ke Marhalah / ikut gelombang berikutnya. Segera hadir.</p>
+      <!-- 6. documents and what happens next -->
+      <section v-if="m.resultsPublishedAt" id="mq-lanjut" class="kg-panel mq-card">
+        <div class="kg-card-top">
+          <h2>Dokumen & tindak lanjut</h2>
+        </div>
+
+        <div class="mq-follow">
+          <template v-if="toPromote.length">
+            <p>{{ toPromote.length }} santri lulus belum dinaikkan.</p>
+            <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy" @click="promote">Naikkan {{ toPromote.length }} santri ke Marhalah</button>
+          </template>
+          <p v-else-if="passedCount" class="mq-done">✓ Semua santri yang lulus sudah naik ke Marhalah.</p>
+
+          <template v-if="toRetake.length">
+            <p>{{ toRetake.length }} santri belum lulus: ikutkan ke munaqosyah berikutnya.</p>
+            <template v-if="d.otherMunaqosyah.length">
+              <label class="sr-only" for="mq-next">Munaqosyah berikutnya</label>
+              <select id="mq-next" v-model="retakeTarget" class="kg-input">
+                <option value="" disabled>Pilih munaqosyah berikutnya…</option>
+                <option v-for="o in d.otherMunaqosyah" :key="o.id" :value="o.id">{{ o.title }}<template v-if="o.date"> · {{ o.date }}</template></option>
+              </select>
+              <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !retakeTarget" @click="retake">Ikutkan {{ toRetake.length }} santri</button>
+            </template>
+            <p v-else class="kg-note is-warn">Belum ada munaqosyah berikutnya. Buat dulu di <router-link to="/dashboard/munaqosyah">menu Munaqosyah</router-link>, lalu kembali ke sini.</p>
+          </template>
+          <p v-else-if="notPassedCount" class="mq-done">✓ Semua santri yang belum lulus sudah diikutkan munaqosyah berikutnya.</p>
+        </div>
+
+        <h3 class="mq-sub">Foto SK asli & PDF hasil</h3>
+        <p class="mq-hint">Foto SK dari panitia ikut dilampirkan di PDF "Laporan Hasil Munaqosyah" milik santri itu. PDF bisa diunduh wali dari link pribadinya.</p>
+        <ul class="mq-private">
+          <li v-for="r in rows" :key="r.santriId">
+            <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
+            <span class="mq-private-main">
+              <strong>{{ r.name }}</strong>
+              <small>{{ followLine(r) }}</small>
+            </span>
+            <span class="mq-doc-actions">
+              <template v-if="r.hasSk">
+                <button type="button" class="kg-btn kg-btn-sm" @click="viewSk(r)">SK ✓</button>
+              </template>
+              <label v-else class="kg-btn kg-btn-sm mq-upload" :class="{ 'is-busy': uploading === r.santriId }">
+                {{ uploading === r.santriId ? 'Mengunggah…' : '+ SK' }}
+                <input type="file" accept="image/*" class="sr-only" :disabled="!!uploading" :aria-label="`Unggah foto SK ${r.name}`" @change="uploadSk(r, $event)" />
+              </label>
+              <a v-if="r.resultToken" class="kg-btn kg-btn-sm" :href="`/munaqosyah/hasil/${r.resultToken}/cetak`" target="_blank" rel="noopener">PDF</a>
+            </span>
+          </li>
+        </ul>
       </section>
+
+      <Teleport to="body">
+        <div v-if="skView" class="kg-overlay" @click.self="skView = null">
+          <section class="kg-sheet kg-sheet-lg" role="dialog" aria-modal="true" aria-labelledby="mq-sk-title">
+            <header class="kg-sheet-head">
+              <h3 id="mq-sk-title">SK · {{ skView.name }}</h3>
+              <button type="button" class="kg-close" aria-label="Tutup" @click="skView = null">×</button>
+            </header>
+            <div class="kg-sheet-body">
+              <p v-if="!skView.url" class="mq-hint">Memuat…</p>
+              <img v-else :src="skView.url" alt="Foto SK" class="mq-sk-img" />
+            </div>
+            <footer class="kg-sheet-foot">
+              <button type="button" class="kg-btn kg-btn-danger" :disabled="busy" @click="removeSk">Hapus foto</button>
+              <button type="button" class="kg-btn" @click="skView = null">Tutup</button>
+            </footer>
+          </section>
+        </div>
+      </Teleport>
     </template>
 
     <!-- sheet: test details -->
@@ -324,6 +389,7 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { RESULT_LABEL, testDaysLabel, copyText, groupMessage, personalMessage } from '@/utils/munaqosyah'
+import { compressGalleryPhoto } from '@/utils/galleryMedia'
 import './munaqosyah.css'
 
 const props = defineProps({
@@ -377,7 +443,13 @@ const steps = computed(() => {
       hint: m.value.resultsPublishedAt ? 'Diumumkan' : 'Setelah nilai lengkap',
       target: 'mq-hasil',
     },
-    { key: 'lanjut', label: 'Tindak lanjut', state: 'soon', hint: 'Segera hadir', target: null },
+    {
+      key: 'lanjut',
+      label: 'Tindak lanjut',
+      state: !m.value.resultsPublishedAt ? 'todo' : rows.value.every((r) => r.followUp) ? 'done' : 'now',
+      hint: !m.value.resultsPublishedAt ? 'Setelah diumumkan' : `${rows.value.filter((r) => r.followUp).length}/${n} selesai`,
+      target: m.value.resultsPublishedAt ? 'mq-lanjut' : null,
+    },
   ]
 })
 
@@ -574,6 +646,90 @@ async function removeTalk(c) {
   } catch (err) {
     toast.error(err.response?.data?.error || 'Belum bisa dihapus.')
   }
+}
+
+/* ---- documents and follow-up */
+const toPromote = computed(() => rows.value.filter((r) => r.status === 'lulus' && !r.followUp))
+const toRetake = computed(() => rows.value.filter((r) => r.status === 'tidak_lulus' && !r.followUp))
+const passedCount = computed(() => rows.value.filter((r) => r.status === 'lulus').length)
+const notPassedCount = computed(() => rows.value.filter((r) => r.status === 'tidak_lulus').length)
+const retakeTarget = ref('')
+const uploading = ref('')
+const skView = ref(null)
+
+function followLine(r) {
+  const f = r.followUp
+  if (f?.kind === 'naik') return `Naik ke Marhalah · ${timeLabel(f.at)}`
+  if (f?.kind === 'ulang') return `Ikut: ${f.targetTitle}`
+  return r.status === 'lulus' ? 'Lulus · belum dinaikkan' : 'Belum lulus · belum diikutkan'
+}
+
+async function promote() {
+  const ok = await ask({
+    title: `Naikkan ${toPromote.value.length} santri ke Marhalah?`,
+    message: `${toPromote.value.map((r) => r.name).join(', ')} pindah ke Marhalah dan tercatat di riwayat jilid.`,
+    confirmText: 'Naikkan',
+  })
+  if (!ok) return
+  busy.value = true
+  try {
+    const { data } = await api.post(`/munaqosyah/${props.activityId}/promote`, {})
+    d.value = data
+    toast.success(`${data.moved.length} santri naik ke Marhalah.` + (data.skipped.length ? ` Dilewati (jilid sudah berubah / tidak aktif): ${data.skipped.join(', ')}.` : ''))
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Belum bisa dinaikkan.')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function retake() {
+  const target = d.value.otherMunaqosyah.find((o) => o.id === retakeTarget.value)
+  const ok = await ask({ title: 'Ikutkan munaqosyah berikutnya?', message: `${toRetake.value.map((r) => r.name).join(', ')} ditambahkan sebagai peserta "${target?.title}".`, confirmText: 'Ikutkan' })
+  if (!ok) return
+  busy.value = true
+  try {
+    const { data } = await api.post(`/munaqosyah/${props.activityId}/retake`, { targetActivityId: retakeTarget.value })
+    d.value = data
+    toast.success(`${data.added.length} santri diikutkan ke ${target?.title}.`)
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Belum bisa diikutkan.')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function uploadSk(r, event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  uploading.value = r.santriId
+  try {
+    const photo = await compressGalleryPhoto(file)
+    const { data } = await api.put(`/munaqosyah/${props.activityId}/sk/${r.santriId}`, { dataBase64: photo.dataBase64 })
+    d.value = data
+    toast.success(`Foto SK ${r.name} tersimpan.`)
+  } catch (err) {
+    toast.error(err.response?.data?.error || err.message || 'Foto belum tersimpan.')
+  } finally {
+    uploading.value = ''
+  }
+}
+
+async function viewSk(r) {
+  skView.value = { santriId: r.santriId, name: r.name, url: '' }
+  try {
+    const { data } = await api.get(`/munaqosyah/${props.activityId}/sk/${r.santriId}`, { cache: false })
+    if (skView.value?.santriId === r.santriId) skView.value.url = data.dataUrl
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Foto belum bisa dibuka.')
+    skView.value = null
+  }
+}
+
+async function removeSk() {
+  if (!(await ask({ title: 'Hapus foto SK?', message: 'Foto tidak lagi terlampir di PDF.', tone: 'danger', confirmText: 'Hapus' }))) return
+  if (await run(() => api.delete(`/munaqosyah/${props.activityId}/sk/${skView.value.santriId}`), 'Foto SK dihapus')) skView.value = null
 }
 
 onMounted(() => {

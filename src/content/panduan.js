@@ -11,12 +11,12 @@ export const RELEASES = [
   {
     id: '2026-11-munaqosyah',
     date: '2026-11-29',
-    title: 'Munaqosyah: nomor peserta, input nilai, umumkan hasil, komentar wali',
+    title: 'Munaqosyah: dari nomor peserta sampai PDF hasil dan naik Marhalah',
     roles: ['admin', 'guru'],
     topics: { admin: 'munaqosyah-admin', guru: 'munaqosyah-guru' },
     points: {
       admin: ['Menu Munaqosyah dengan tahapan dari persiapan sampai umumkan hasil', 'Link grup WA (hanya yang lulus) dan link pribadi rincian nilai per santri, tanpa login', 'Akses khusus baru "Munaqosyah" untuk guru pengurus'],
-      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes', 'Umumkan hasil: WA otomatis ke wali tertaut + link grup untuk dibagikan', 'Wali bisa menyukai dan berkomentar di halaman hasil; balas dari tab Munaqosyah'],
+      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes', 'Umumkan hasil: WA otomatis ke wali tertaut + link grup untuk dibagikan', 'Wali bisa menyukai dan berkomentar di halaman hasil; balas dari tab Munaqosyah (komentar wali juga dikirim lewat WA)', 'Unggah foto SK, PDF hasil, naikkan ke Marhalah atau ikutkan munaqosyah berikutnya'],
     },
   },
   {
@@ -365,7 +365,7 @@ const ADMIN = {
         'Nilai baru bisa diisi setelah tes; hasilnya belum terlihat wali.',
         'Beri guru akses khusus "Munaqosyah" di Akun Pengguna agar ia bisa mengurus semua munaqosyah.',
       ],
-      tips: ['Lulus bila Program Inti ≥ 70.', 'Umumkan hasil: status Lulus / Belum lulus ke portal wali, WA ke wali tertaut, link grup (hanya yang lulus) dan link pribadi per santri. Bisa ditarik kembali.', 'Halaman hasil bisa disukai dan dikomentari wali (dari link pribadi). Balas atau hapus di bagian Komentar & suka; balasan juga dikirim lewat WA ke wali itu.', 'PDF hasil dan naik ke Marhalah menyusul.'],
+      tips: ['Lulus bila Program Inti ≥ 70.', 'Umumkan hasil: status Lulus / Belum lulus ke portal wali, WA ke wali tertaut, link grup (hanya yang lulus) dan link pribadi per santri. Bisa ditarik kembali.', 'Halaman hasil bisa disukai dan dikomentari wali (dari link pribadi). Balas atau hapus di bagian Komentar & suka; balasan juga dikirim lewat WA ke wali itu.', 'Dokumen & tindak lanjut: unggah foto SK asli per santri (terlampir di PDF), naikkan yang lulus ke Marhalah sekaligus, ikutkan yang belum lulus ke munaqosyah berikutnya. Wali mengunduh PDF Laporan Hasil Munaqosyah dari link pribadinya (ditandatangani Kepala TPQ seperti rapor).'],
     },
     {
       id: 'rapor-admin',

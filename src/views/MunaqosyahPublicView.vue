@@ -57,6 +57,11 @@
             <span class="mqp-rule">{{ decider.label }} {{ d.result.values[decider.id] }} · lulus bila ≥ {{ d.result.passMin }}</span>
           </section>
 
+          <router-link :to="`/munaqosyah/hasil/${token}/cetak`" class="mqp-pdf">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+            Unduh Hasil Munaqosyah (PDF)
+          </router-link>
+
           <section class="mqp-tiles" aria-label="Ringkasan nilai">
             <div v-for="t in tiles" :key="t.label" class="mqp-tile">
               <strong>{{ t.value ?? '–' }}</strong>
@@ -206,6 +211,18 @@ onBeforeUnmount(() => robots?.remove())
 .mqp-result.is-pass { background: #e3f1ea; color: #0a5c40; }
 .mqp-result.is-wait { background: #fef3c7; color: #7c3a0d; }
 .mqp-rule { font-size: 0.82rem; font-weight: 700; opacity: 0.85; }
+.mqp-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  border-radius: 14px;
+  background: #0a5c40;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+}
 .mqp-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mqp-tile { display: grid; gap: 2px; padding: 12px; border: 1px solid rgba(11, 59, 42, 0.12); border-radius: 14px; background: #fff; }
 .mqp-tile strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }

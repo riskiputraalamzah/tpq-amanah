@@ -38,6 +38,12 @@ const routes = [
   },
   // Munaqosyah results without login: a santri's private link, and the group link (only who passed)
   {
+    path: "/munaqosyah/hasil/:token/cetak",
+    name: "MunaqosyahCetak",
+    component: () => import("../views/MunaqosyahCetakView.vue"),
+    props: (r) => ({ token: String(r.params.token) }),
+  },
+  {
     path: "/munaqosyah/hasil/:token",
     name: "MunaqosyahHasil",
     component: () => import("../views/MunaqosyahPublicView.vue"),
