@@ -1,6 +1,6 @@
 <template>
   <div class="kg" :class="{ 'is-admin': isAdmin }">
-    <router-link to="/dashboard/kegiatan" class="kg-back">← Semua kegiatan</router-link>
+    <router-link :to="listPath" class="kg-back">← {{ inMunaq ? 'Semua munaqosyah' : 'Semua kegiatan' }}</router-link>
 
     <PageSkeleton v-if="loading && !data" :rows="5" label="Memuat kegiatan" />
     <p v-else-if="loadError" class="kg-note is-danger" role="alert">{{ loadError }}</p>
@@ -55,6 +55,16 @@
 
       <div class="kg-tabs" role="tablist" aria-label="Bagian kegiatan">
         <button
+          v-if="showMunaq"
+          type="button"
+          role="tab"
+          class="kg-tab"
+          :aria-selected="activeTab === 'munaqosyah'"
+          @click="activeTab = 'munaqosyah'"
+        >
+          Munaqosyah
+        </button>
+        <button
           type="button"
           role="tab"
           class="kg-tab"
@@ -72,6 +82,11 @@
         >
           Riwayat Info <span class="kg-tab-count">{{ updates.length }}</span>
         </button>
+      </div>
+
+      <!-- TAB: MUNAQOSYAH (stages, numbers, scores) -->
+      <div v-if="showMunaq" v-show="activeTab === 'munaqosyah'">
+        <MunaqosyahPanel ref="panelRef" :activity-id="id" />
       </div>
 
       <!-- TAB 1: PESERTA -->
@@ -524,7 +539,7 @@
       </div>
     </Teleport>
 
-    <KegiatanForm v-if="form" :activity="a" :books="books" :busy="busy" :error="formError" :errors="formErrors" @close="form = false" @save="saveActivity" />
+    <KegiatanForm v-if="form" :activity="a" :types="editTypes" :books="books" :busy="busy" :error="formError" :errors="formErrors" @close="form = false" @save="saveActivity" />
   </div>
 </template>
 
@@ -534,11 +549,12 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import KegiatanForm from '@/components/KegiatanForm.vue'
+import MunaqosyahPanel from '@/components/munaqosyah/MunaqosyahPanel.vue'
 import WaRichEditor from '@/components/WaRichEditor.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
-import { PARTICIPANT_STATUSES, PAYMENT_TONE, STATUS_TONE, dayLabel, formatRupiah, paymentLine, summarize } from '@/utils/kegiatan'
+import { ACTIVITY_TYPES, PARTICIPANT_STATUSES, PAYMENT_TONE, STATUS_TONE, dayLabel, formatRupiah, paymentLine, summarize } from '@/utils/kegiatan'
 import {
   buildActivityWaText,
   formatLocalPhone,
@@ -562,6 +578,17 @@ const loadError = ref('')
 const busy = ref(false)
 const actionError = ref('')
 const activeTab = ref('peserta')
+const panelRef = ref(null)
+// opened from the Munaqosyah menu (/dashboard/munaqosyah/:id) or from Kegiatan
+const inMunaq = computed(() => route.path.startsWith('/dashboard/munaqosyah'))
+const listPath = computed(() => (inMunaq.value ? '/dashboard/munaqosyah' : '/dashboard/kegiatan'))
+const showMunaq = computed(() => data.value?.activity?.type === 'munaqosyah' && (isAdmin.value || !!data.value?.canMunaqosyah))
+let tabPicked = false
+const editTypes = computed(() => {
+  if (isAdmin.value) return null
+  const f = authStore.user?.permissions?.features || []
+  return ACTIVITY_TYPES.map((t) => t.value).filter((t) => (t === 'munaqosyah' ? f.includes('munaqosyah') : f.includes('kegiatan-manage')))
+})
 const search = ref('')
 const jilidFilter = ref('')
 const filter = ref('all')
@@ -877,6 +904,12 @@ async function load(quiet = false) {
   try {
     const { data: d } = await api.get(`/activities/${id}`, { cache: false })
     data.value = d
+    // a munaqosyah opens on its own tab the first time; later loads keep the tab the person chose
+    if (!tabPicked) {
+      tabPicked = true
+      if (d.activity?.type === 'munaqosyah' && (isAdmin.value || d.canMunaqosyah)) activeTab.value = 'munaqosyah'
+    }
+    if (quiet) panelRef.value?.reload()
     if (!contactInitialized && d.contact) {
       infoContactName.value = d.contact.name || ''
       infoContactPhone.value = d.contact.phone ? formatLocalPhone(d.contact.phone) : ''
@@ -1008,7 +1041,7 @@ const removeActivity = async () => {
   if (!ok) return
   return act(async () => {
     await api.delete(`/activities/${id}`)
-    router.push('/dashboard/kegiatan')
+    router.push(listPath.value)
   })
 }
 

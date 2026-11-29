@@ -17,7 +17,7 @@
           <div class="kg-field">
             <label class="kg-label" for="kg-type">Jenis</label>
             <select id="kg-type" v-model="form.type" class="kg-input">
-              <option v-for="t in ACTIVITY_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
+              <option v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
             </select>
           </div>
 
@@ -76,7 +76,7 @@
 
 <script setup>
 import MoneyInput from '@/components/MoneyInput.vue'
-import { reactive } from 'vue'
+import { reactive, computed } from 'vue'
 import { ACTIVITY_TYPES } from '@/utils/kegiatan'
 
 const props = defineProps({
@@ -85,13 +85,15 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
   errors: { type: Object, default: () => ({}) },
+  // the kinds this person may create (munaqosyah needs the Munaqosyah access, the rest Kelola kegiatan)
+  types: { type: Array, default: null },
 })
 const emit = defineEmits(['save', 'close'])
 
 const a = props.activity
 const form = reactive({
   title: a?.title || '',
-  type: a?.type || 'munaqosyah',
+  type: a?.type || props.types?.[0] || 'munaqosyah',
   date: a?.date || '',
   fee: a?.fee || 0,
   savingsBookId: a?.savingsBookId || '',
@@ -99,6 +101,11 @@ const form = reactive({
   showToWali: a ? a.showToWali !== false : true,
   requirements: (a?.requirements || []).map((r) => ({ ...r })),
 })
+
+// editing keeps the activity's own kind even if it is not in the list
+const typeOptions = computed(() =>
+  ACTIVITY_TYPES.filter((t) => !props.types || props.types.includes(t.value) || t.value === a?.type),
+)
 
 function submit() {
   emit('save', {

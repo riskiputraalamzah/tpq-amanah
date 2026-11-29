@@ -302,6 +302,26 @@ const routes = [
         component: () => import("../views/dashboard/guru/KegiatanDetailView.vue"),
         meta: { role: "admin", feature: "kegiatan-manage" },
       },
+      // Munaqosyah = Kegiatan of type munaqosyah, for the admin or a guru with the "munaqosyah" access
+      {
+        path: "munaqosyah",
+        name: "Munaqosyah",
+        component: () => import("../views/dashboard/guru/KegiatanView.vue"),
+        props: { kind: "munaqosyah" },
+        meta: { role: "admin", feature: "munaqosyah" },
+      },
+      {
+        path: "munaqosyah/:id",
+        name: "MunaqosyahDetail",
+        component: () => import("../views/dashboard/guru/KegiatanDetailView.vue"),
+        meta: { role: "admin", feature: "munaqosyah" },
+      },
+      {
+        path: "munaqosyah/:id/nilai/:santriId",
+        name: "MunaqosyahNilai",
+        component: () => import("../views/dashboard/munaqosyah/MunaqosyahNilaiView.vue"),
+        meta: { role: "admin", feature: "munaqosyah" },
+      },
       {
         path: "dokumentasi",
         name: "GalleryManagement",

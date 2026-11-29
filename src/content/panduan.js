@@ -9,6 +9,17 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-11-munaqosyah',
+    date: '2026-11-29',
+    title: 'Munaqosyah: nomor peserta & input nilai',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'munaqosyah-admin', guru: 'munaqosyah-guru' },
+    points: {
+      admin: ['Menu Munaqosyah dengan tahapan dari persiapan sampai input nilai', 'Akses khusus baru "Munaqosyah" untuk guru pengurus'],
+      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes'],
+    },
+  },
+  {
     id: '2026-11-rapor',
     date: '2026-11-28',
     title: 'Rapor digital (Laporan Perkembangan Santri)',
@@ -235,6 +246,18 @@ const GURU = {
       steps: ['Buka KBM / Mengajar, pilih tanggal di kalender lalu isi KBM.', 'Isi materi utama, materi penunjang, dan catatan guru. Materi penunjang dan catatan tampil di portal wali.'],
     },
     {
+      id: 'munaqosyah-guru',
+      title: 'Munaqosyah (akses khusus)',
+      summary: 'Guru yang diberi akses Munaqosyah mengurus seluruh kegiatan munaqosyah dari HP.',
+      steps: [
+        'Buka Munaqosyah, tekan "+ Munaqosyah baru", isi biaya dan buku tabungan bila ada, lalu tambah peserta.',
+        'Tab Munaqosyah: isi Data tes (tanggal, tempat, penyelenggara, nomor SK).',
+        'Saat panitia memberi nomor: tekan "Atur nomor", isi nomor pertama (mis. 290) dan urutannya; nomor berikutnya terisi sendiri. Tekan "Umumkan ke wali" bila sudah waktunya.',
+        'Setelah tes: tekan nama santri, lalu isi tiap formulir dengan tombol + / − untuk salah Jali (×3) dan Khofi (×1). Nilai dan Lulus / Belum lulus (Program Inti ≥ 70) terhitung sendiri.',
+      ],
+      tips: ['Input nilai terkunci sampai tanggal tes; bila tes sudah lewat tapi tanggal belum diisi, tekan "Tes sudah selesai".', 'Nilai tersimpan otomatis dan belum terlihat wali sampai hasil diumumkan.', 'Formulir tanpa salah: tekan "Tandai sudah dinilai".'],
+    },
+    {
       id: 'rapor-guru',
       title: 'Mengisi rapor',
       summary: 'Saat admin membuka periode rapor, isi rapor santri jilid Antum dari HP.',
@@ -284,6 +307,7 @@ const ADMIN = {
         { label: 'Hubungi Wali', to: '/dashboard/hubungi-wali', desc: 'Nomor wali tertaut, chat atau telepon.' },
         { label: 'Saran & Kritik Wali', to: '/dashboard/masukan-wali', desc: 'Masukan dari wali dan tanggapannya.' },
         { label: 'Kegiatan', to: '/dashboard/kegiatan', desc: 'Munaqosyah dan kegiatan lain: peserta, biaya, persyaratan, info ke wali.' },
+        { label: 'Munaqosyah', to: '/dashboard/munaqosyah', desc: 'Ujian munaqosyah: tahapan, nomor peserta, nilai setelah tes.' },
       ],
     },
     {
@@ -329,6 +353,18 @@ const ADMIN = {
       title: 'Beranda admin',
       summary: 'Semua yang perlu ditindaklanjuti ada di bagian atas Beranda.',
       steps: ['"Perlu ditindaklanjuti" hanya menampilkan yang ada isinya; ketuk untuk langsung ke halamannya.', 'Hari ini: absen per sesi, guru, KBM, dan WhatsApp.'],
+    },
+    {
+      id: 'munaqosyah-admin',
+      title: 'Munaqosyah',
+      summary: 'Kegiatan munaqosyah punya tahapan sendiri: persiapan, nomor peserta, hari tes, input nilai.',
+      steps: [
+        'Menu Munaqosyah: buat munaqosyah, peserta, dan biaya (tersambung ke buku tabungan) seperti kegiatan biasa.',
+        'Tab Munaqosyah menampilkan tahapan. Nomor peserta disembunyikan dari wali sampai ditekan "Umumkan ke wali".',
+        'Nilai baru bisa diisi setelah tes; hasilnya belum terlihat wali.',
+        'Beri guru akses khusus "Munaqosyah" di Akun Pengguna agar ia bisa mengurus semua munaqosyah.',
+      ],
+      tips: ['Lulus bila Program Inti ≥ 70.', 'Umumkan hasil, PDF hasil, dan naik ke Marhalah menyusul.'],
     },
     {
       id: 'rapor-admin',

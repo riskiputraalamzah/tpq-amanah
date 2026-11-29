@@ -2,10 +2,11 @@
   <div class="kg" :class="{ 'is-admin': isAdmin }">
     <header class="kg-head">
       <div>
-        <h1>Kegiatan</h1>
-        <p>Munaqosyah, wisuda, dan kegiatan lain beserta pesertanya. Orang tua melihat status ananda di portal wali.</p>
+        <h1>{{ isMunaq ? 'Munaqosyah' : 'Kegiatan' }}</h1>
+        <p v-if="isMunaq">Ujian munaqosyah: peserta, biaya, nomor peserta, dan nilai setelah tes. Orang tua melihat perkembangannya di portal wali.</p>
+        <p v-else>Munaqosyah, wisuda, dan kegiatan lain beserta pesertanya. Orang tua melihat status ananda di portal wali.</p>
       </div>
-      <button v-if="canManage" type="button" class="kg-btn kg-btn-primary" @click="openForm">+ Kegiatan baru</button>
+      <button v-if="canManage && allowedTypes.length" type="button" class="kg-btn kg-btn-primary" @click="openForm">{{ isMunaq ? '+ Munaqosyah baru' : '+ Kegiatan baru' }}</button>
     </header>
 
     <PageSkeleton v-if="loading" :rows="4" label="Memuat kegiatan" />
@@ -16,7 +17,7 @@
 
     <ul v-else class="kg-list">
       <li v-for="a in activities" :key="a.id">
-        <router-link :to="`/dashboard/kegiatan/${a.id}`" class="kg-card">
+        <router-link :to="linkFor(a)" class="kg-card">
           <span class="kg-card-top">
             <strong>{{ a.title }}</strong>
             <span class="kg-pill" :class="a.status === 'open' ? 'is-ok' : 'is-idle'">{{ a.status === 'open' ? 'Berjalan' : 'Selesai' }}</span>
@@ -35,7 +36,7 @@
       </li>
     </ul>
 
-    <KegiatanForm v-if="form" :books="books" :busy="busy" :error="formError" :errors="formErrors" @close="form = false" @save="create" />
+    <KegiatanForm v-if="form" :types="allowedTypes" :books="books" :busy="busy" :error="formError" :errors="formErrors" @close="form = false" @save="create" />
   </div>
 </template>
 
@@ -46,11 +47,25 @@ import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import KegiatanForm from '@/components/KegiatanForm.vue'
 import { useAuthStore } from '@/stores/auth'
-import { dayLabel, formatRupiah } from '@/utils/kegiatan'
+import { ACTIVITY_TYPES, dayLabel, formatRupiah } from '@/utils/kegiatan'
 import './kegiatan.css'
 
+// kind "munaqosyah": the Munaqosyah menu (only munaqosyah activities, created as munaqosyah)
+const props = defineProps({ kind: { type: String, default: '' } })
+const isMunaq = computed(() => props.kind === 'munaqosyah')
+
 const router = useRouter()
-const isAdmin = computed(() => useAuthStore().user?.role === 'admin')
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.user?.role === 'admin')
+const features = computed(() => auth.user?.permissions?.features || [])
+const allowedTypes = computed(() => {
+  if (isMunaq.value) return ['munaqosyah']
+  const all = ACTIVITY_TYPES.map((t) => t.value)
+  if (isAdmin.value) return all
+  return all.filter((t) => (t === 'munaqosyah' ? features.value.includes('munaqosyah') : features.value.includes('kegiatan-manage')))
+})
+// a munaqosyah opens on the Munaqosyah pages (its panel lives there)
+const linkFor = (a) => (a.type === 'munaqosyah' ? `/dashboard/munaqosyah/${a.id}` : `/dashboard/kegiatan/${a.id}`)
 const loading = ref(true)
 const loadError = ref('')
 const activities = ref([])
@@ -65,7 +80,7 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const { data } = await api.get('/activities', { cache: false })
+    const { data } = await api.get('/activities', { cache: false, params: isMunaq.value ? { type: 'munaqosyah' } : {} })
     activities.value = data.activities || []
     canManage.value = !!data.canManage
   } catch (err) {
@@ -93,7 +108,7 @@ async function create(payload) {
   formErrors.value = {}
   try {
     const { data } = await api.post('/activities', payload)
-    router.push(`/dashboard/kegiatan/${data.activity.id}`)
+    router.push(linkFor(data.activity))
   } catch (err) {
     formErrors.value = err.response?.data?.fields || {}
     formError.value = err.response?.data?.error || 'Kegiatan belum tersimpan.'

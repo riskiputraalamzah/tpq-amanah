@@ -31,6 +31,7 @@
           <span class="w-pill" :class="`is-${k.closed ? 'idle' : (STATUS_TONE[k.status] || 'info')}`">{{ k.closed ? 'Selesai' : k.statusLabel }}</span>
         </div>
         <p v-if="k.description" class="k-desc">{{ k.description }}</p>
+        <p v-if="k.pesertaNo != null" class="k-number">Nomor peserta <strong>{{ k.pesertaNo }}</strong></p>
 
         <div v-if="k.payment.state !== 'gratis'" class="k-block">
           <div class="k-bar">
@@ -189,6 +190,23 @@ const shortDay = (iso) => (iso ? dayLabel(new Date(new Date(iso).getTime() + 7 *
   line-height: 1.25;
   color: var(--w-ink);
   overflow-wrap: anywhere;
+}
+
+.k-number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #e3f1ea;
+  color: #0a5c40;
+  font-size: 0.9rem;
+}
+
+.k-number strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .k-sub {

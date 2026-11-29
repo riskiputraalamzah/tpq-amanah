@@ -1,0 +1,363 @@
+<template>
+  <div class="mq">
+    <PageSkeleton v-if="loading && !d" :rows="4" label="Memuat munaqosyah" />
+    <p v-else-if="loadError" class="kg-note is-danger" role="alert">{{ loadError }}</p>
+
+    <template v-else-if="d">
+      <!-- the stages, left to right; tap one to jump to its card -->
+      <ol class="mq-steps" aria-label="Tahapan munaqosyah">
+        <li v-for="(s, i) in steps" :key="s.key" :class="`is-${s.state}`">
+          <button type="button" class="mq-step" :disabled="!s.target" @click="jump(s.target)">
+            <span class="mq-step-dot" aria-hidden="true">{{ s.state === 'done' ? '✓' : i + 1 }}</span>
+            <span class="mq-step-text">
+              <strong>{{ s.label }}</strong>
+              <small>{{ s.hint }}</small>
+            </span>
+          </button>
+        </li>
+      </ol>
+
+      <!-- 1. test details -->
+      <section id="mq-tes" class="kg-panel mq-card">
+        <div class="kg-card-top">
+          <h2>Data tes</h2>
+          <button v-if="open" type="button" class="kg-btn kg-btn-sm" @click="openSetup">Ubah</button>
+        </div>
+        <dl class="mq-facts">
+          <div><dt>Tingkat</dt><dd>{{ d.levels[m.level] || 'Dasar (Jilid)' }}</dd></div>
+          <div><dt>Tanggal tes</dt><dd>{{ testDaysLabel(m.testFrom, m.testTo) || 'Belum diisi' }}</dd></div>
+          <div><dt>Penyelenggara</dt><dd>{{ m.organizer || '–' }}</dd></div>
+          <div><dt>Tempat</dt><dd>{{ m.place || '–' }}</dd></div>
+          <div><dt>Nomor SK</dt><dd>{{ m.skNumber || '–' }}</dd></div>
+        </dl>
+      </section>
+
+      <!-- 2. participant numbers -->
+      <section id="mq-nomor" class="kg-panel mq-card">
+        <div class="kg-card-top">
+          <h2>Nomor peserta</h2>
+          <button v-if="open && rows.length" type="button" class="kg-btn kg-btn-sm" @click="openNumbers">{{ sum.numbered ? 'Atur ulang' : 'Atur nomor' }}</button>
+        </div>
+        <p v-if="!rows.length" class="kg-empty">Tambahkan peserta dulu di tab <strong>Peserta</strong>.</p>
+        <template v-else>
+          <p class="mq-hint">
+            Nomor dari panitia biasanya baru diberikan saat mau berangkat. Isi nomor awal dan urutannya; nomor berikutnya terisi otomatis.
+            Wali baru melihatnya setelah Antum menekan <strong>Umumkan</strong>.
+          </p>
+          <ul v-if="sum.numbered" class="mq-numbers">
+            <li v-for="r in rows" :key="r.santriId">
+              <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
+              <span class="mq-name">{{ r.name }}</span>
+            </li>
+          </ul>
+          <div class="mq-announce" :class="{ 'is-on': m.numbersAnnouncedAt }">
+            <template v-if="m.numbersAnnouncedAt">
+              <span>✓ Sudah tampil di portal wali sejak {{ timeLabel(m.numbersAnnouncedAt) }}</span>
+              <button type="button" class="kg-btn kg-btn-sm" :disabled="busy" @click="announce(false)">Sembunyikan</button>
+            </template>
+            <template v-else>
+              <span>Belum terlihat oleh wali.</span>
+              <button type="button" class="kg-btn kg-btn-primary kg-btn-sm" :disabled="busy || !allNumbered" @click="announce(true)">Umumkan ke wali</button>
+            </template>
+          </div>
+          <p v-if="!allNumbered && sum.numbered" class="kg-note is-warn">{{ rows.length - sum.numbered }} peserta belum bernomor (ditambahkan setelah penomoran). Tekan <strong>Atur ulang</strong>.</p>
+        </template>
+      </section>
+
+      <!-- 3. scores -->
+      <section id="mq-nilai" class="kg-panel mq-card">
+        <div class="kg-card-top">
+          <h2>Nilai</h2>
+          <span v-if="d.scoring.open && rows.length" class="mq-count">{{ sum.complete }}/{{ rows.length }} lengkap</span>
+        </div>
+
+        <div v-if="!d.scoring.open" class="mq-locked">
+          <span class="mq-lock" aria-hidden="true">🔒</span>
+          <p>{{ d.scoring.reason }}</p>
+          <button v-if="open && rows.length" type="button" class="kg-btn kg-btn-sm" :disabled="busy" @click="testDone(true)">Tes sudah selesai</button>
+        </div>
+
+        <template v-else>
+          <p class="mq-hint">
+            Tekan nama santri untuk mengisi nilai dari kertas penilaian. Lulus bila <strong>Program Inti ≥ {{ d.template.pass.min }}</strong>.
+            Hasil <strong>belum terlihat wali</strong> sampai diumumkan.
+          </p>
+          <div v-if="sum.started" class="kg-tiles mq-tiles">
+            <div class="kg-tile"><strong>{{ sum.passed }}</strong><span>lulus</span></div>
+            <div class="kg-tile" :class="{ 'is-attn': sum.notPassed }"><strong>{{ sum.notPassed }}</strong><span>belum lulus</span></div>
+            <div class="kg-tile"><strong>{{ rows.length - sum.complete }}</strong><span>belum lengkap</span></div>
+          </div>
+          <ul class="mq-score-list">
+            <li v-for="r in rows" :key="r.santriId">
+              <router-link :to="`${base}/${activityId}/nilai/${r.santriId}`" class="mq-score-row">
+                <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
+                <span class="mq-score-main">
+                  <strong>{{ r.name }}</strong>
+                  <span class="mq-dots" :aria-label="`${r.doneCount} dari ${r.formCount} formulir terisi`">
+                    <i v-for="f in d.template.forms" :key="f.id" :class="{ 'is-done': r.values[f.id] != null }" :title="f.label" />
+                    <small>{{ r.doneCount }}/{{ r.formCount }}</small>
+                  </span>
+                </span>
+                <span class="mq-score-side">
+                  <template v-if="r.passed != null">
+                    <strong>{{ r.values[d.template.pass.formId] }}</strong>
+                    <span class="kg-pill" :class="r.passed ? 'is-ok' : 'is-warn'">{{ RESULT_LABEL[r.passed] }}</span>
+                  </template>
+                  <span v-else class="mq-todo">Isi nilai ›</span>
+                </span>
+              </router-link>
+            </li>
+          </ul>
+          <button v-if="m.testDoneAt && !(m.testFrom && d.today >= m.testFrom) && !sum.started" type="button" class="mq-link" :disabled="busy" @click="testDone(false)">
+            Batalkan "Tes selesai"
+          </button>
+        </template>
+      </section>
+
+      <section class="kg-panel mq-card mq-soon">
+        <h2>Berikutnya</h2>
+        <p class="mq-hint">Umumkan hasil ke wali (link hasil + WA), unduh PDF hasil munaqosyah, dan naik ke Marhalah / ikut gelombang berikutnya. Segera hadir.</p>
+      </section>
+    </template>
+
+    <!-- sheet: test details -->
+    <Teleport to="body">
+      <div v-if="setup" class="kg-overlay" @click.self="setup = null">
+        <form class="kg-sheet" role="dialog" aria-modal="true" aria-labelledby="mq-setup-title" @submit.prevent="saveSetup">
+          <header class="kg-sheet-head">
+            <h3 id="mq-setup-title">Data tes</h3>
+            <button type="button" class="kg-close" aria-label="Tutup" @click="setup = null">×</button>
+          </header>
+          <div class="kg-sheet-body">
+            <div class="mq-two">
+              <div class="kg-field">
+                <label class="kg-label" for="mq-from">Tanggal tes</label>
+                <input id="mq-from" v-model="setup.testFrom" type="date" class="kg-input" />
+                <span v-if="fieldErrors.testFrom" class="kg-error">{{ fieldErrors.testFrom }}</span>
+              </div>
+              <div class="kg-field">
+                <label class="kg-label" for="mq-to">Sampai (bila 2 hari)</label>
+                <input id="mq-to" v-model="setup.testTo" type="date" class="kg-input" :min="setup.testFrom || undefined" />
+                <span v-if="fieldErrors.testTo" class="kg-error">{{ fieldErrors.testTo }}</span>
+              </div>
+            </div>
+            <p class="mq-hint">Nilai baru bisa diisi mulai tanggal tes.</p>
+            <div class="kg-field">
+              <label class="kg-label" for="mq-org">Penyelenggara</label>
+              <input id="mq-org" v-model="setup.organizer" class="kg-input" maxlength="120" placeholder="Contoh: BMQ At-Tartil Kec. Gedangan" />
+            </div>
+            <div class="kg-field">
+              <label class="kg-label" for="mq-place">Tempat tes</label>
+              <input id="mq-place" v-model="setup.place" class="kg-input" maxlength="120" placeholder="Contoh: TPQ Ar Roisiyyah, Punggul" />
+            </div>
+            <div class="kg-field">
+              <label class="kg-label" for="mq-sk">Nomor SK (bila sudah ada)</label>
+              <input id="mq-sk" v-model="setup.skNumber" class="kg-input" maxlength="80" placeholder="Contoh: KKec/…/BMQ.AT/XI/'26" />
+            </div>
+            <p class="kg-sub">Tingkat: {{ d.levels[m.level] }}. Munaqosyah Diniyah (Marhalah) menyusul setelah formulirnya ada.</p>
+            <p v-if="formError" class="kg-note is-danger" role="alert">{{ formError }}</p>
+          </div>
+          <footer class="kg-sheet-foot">
+            <button type="button" class="kg-btn" @click="setup = null">Batal</button>
+            <button type="submit" class="kg-btn kg-btn-primary" :disabled="busy">{{ busy ? 'Menyimpan…' : 'Simpan' }}</button>
+          </footer>
+        </form>
+      </div>
+    </Teleport>
+
+    <!-- sheet: numbers -->
+    <Teleport to="body">
+      <div v-if="numbers" class="kg-overlay" @click.self="numbers = null">
+        <form class="kg-sheet" role="dialog" aria-modal="true" aria-labelledby="mq-num-title" @submit.prevent="saveNumbers">
+          <header class="kg-sheet-head">
+            <h3 id="mq-num-title">Nomor peserta</h3>
+            <button type="button" class="kg-close" aria-label="Tutup" @click="numbers = null">×</button>
+          </header>
+          <div class="kg-sheet-body">
+            <div class="kg-field">
+              <label class="kg-label" for="mq-start">Nomor peserta pertama</label>
+              <input id="mq-start" v-model.number="numbers.start" type="number" inputmode="numeric" min="1" max="99999" class="kg-input mq-start" placeholder="Contoh: 290" required />
+              <span v-if="fieldErrors.startNumber" class="kg-error">{{ fieldErrors.startNumber }}</span>
+            </div>
+            <div class="mq-sort">
+              <span class="kg-label">Urutan</span>
+              <button type="button" class="kg-chip" @click="sortBy('name')">Urut nama</button>
+              <button type="button" class="kg-chip" @click="sortBy('jilid')">Urut jilid</button>
+            </div>
+            <ol class="mq-order">
+              <li v-for="(r, i) in numbers.order" :key="r.santriId">
+                <span class="mq-no">{{ Number.isInteger(numbers.start) && numbers.start > 0 ? numbers.start + i : '–' }}</span>
+                <span class="mq-name">{{ r.name }}</span>
+                <span class="mq-move">
+                  <button type="button" class="kg-btn kg-btn-sm" :disabled="i === 0" :aria-label="`Naikkan ${r.name}`" @click="move(i, -1)">↑</button>
+                  <button type="button" class="kg-btn kg-btn-sm" :disabled="i === numbers.order.length - 1" :aria-label="`Turunkan ${r.name}`" @click="move(i, 1)">↓</button>
+                </span>
+              </li>
+            </ol>
+            <p v-if="formError" class="kg-note is-danger" role="alert">{{ formError }}</p>
+          </div>
+          <footer class="kg-sheet-foot">
+            <button v-if="sum.numbered" type="button" class="kg-btn" :disabled="busy" @click="clearNumbers">Hapus nomor</button>
+            <button type="submit" class="kg-btn kg-btn-primary" :disabled="busy">{{ busy ? 'Menyimpan…' : 'Simpan nomor' }}</button>
+          </footer>
+        </form>
+      </div>
+    </Teleport>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, nextTick } from 'vue'
+import api from '@/services/api'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+import { RESULT_LABEL, testDaysLabel } from '@/utils/munaqosyah'
+import './munaqosyah.css'
+
+const props = defineProps({
+  activityId: { type: String, required: true },
+  base: { type: String, default: '/dashboard/munaqosyah' },
+})
+
+const { ask } = useDialog()
+const toast = useToast()
+const loading = ref(true)
+const loadError = ref('')
+const d = ref(null)
+const busy = ref(false)
+const setup = ref(null)
+const numbers = ref(null)
+const formError = ref('')
+const fieldErrors = ref({})
+
+const m = computed(() => d.value?.munaq || {})
+const rows = computed(() => d.value?.participants || [])
+const sum = computed(() => d.value?.summary || {})
+const open = computed(() => d.value?.activity.status === 'open')
+const allNumbered = computed(() => rows.value.length > 0 && rows.value.every((r) => r.pesertaNo != null))
+
+const steps = computed(() => {
+  if (!d.value) return []
+  const n = rows.value.length
+  const s = sum.value
+  const scoring = d.value.scoring.open
+  return [
+    { key: 'persiapan', label: 'Persiapan', state: n ? 'done' : 'now', hint: `${n} peserta`, target: null },
+    {
+      key: 'nomor',
+      label: 'Nomor peserta',
+      state: m.value.numbersAnnouncedAt ? 'done' : n ? 'now' : 'todo',
+      hint: m.value.numbersAnnouncedAt ? 'Diumumkan' : s.numbered ? `${s.numbered}/${n} · belum diumumkan` : 'Belum diatur',
+      target: 'mq-nomor',
+    },
+    { key: 'tes', label: 'Hari tes', state: scoring ? 'done' : m.value.testFrom ? 'now' : 'todo', hint: testDaysLabel(m.value.testFrom, m.value.testTo) || 'Tanggal belum diisi', target: 'mq-tes' },
+    {
+      key: 'nilai',
+      label: 'Input nilai',
+      state: !scoring ? 'locked' : n && s.complete === n ? 'done' : 'now',
+      hint: !scoring ? 'Terkunci sampai tes' : `${s.complete}/${n} lengkap`,
+      target: 'mq-nilai',
+    },
+    { key: 'umumkan', label: 'Umumkan hasil', state: 'soon', hint: 'Segera hadir', target: null },
+    { key: 'lanjut', label: 'Tindak lanjut', state: 'soon', hint: 'Segera hadir', target: null },
+  ]
+})
+
+async function load() {
+  loadError.value = ''
+  try {
+    const { data } = await api.get(`/munaqosyah/${props.activityId}`, { cache: false })
+    d.value = data
+  } catch (err) {
+    loadError.value = err.response?.data?.error || 'Munaqosyah belum bisa dimuat.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function jump(id) {
+  if (!id) return
+  nextTick(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
+function timeLabel(iso) {
+  return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
+}
+
+async function run(fn, okText) {
+  busy.value = true
+  formError.value = ''
+  fieldErrors.value = {}
+  try {
+    const { data } = await fn()
+    d.value = data
+    if (okText) toast.success(okText)
+    return true
+  } catch (err) {
+    fieldErrors.value = err.response?.data?.fields || {}
+    formError.value = err.response?.data?.error || 'Belum tersimpan. Coba lagi.'
+    if (!setup.value && !numbers.value) toast.error(formError.value)
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+function openSetup() {
+  formError.value = ''
+  fieldErrors.value = {}
+  setup.value = { testFrom: m.value.testFrom, testTo: m.value.testTo, organizer: m.value.organizer, place: m.value.place, skNumber: m.value.skNumber }
+}
+
+async function saveSetup() {
+  if (await run(() => api.put(`/munaqosyah/${props.activityId}/setup`, setup.value), 'Data tes tersimpan')) setup.value = null
+}
+
+function openNumbers() {
+  formError.value = ''
+  fieldErrors.value = {}
+  const first = rows.value.find((r) => r.pesertaNo != null)?.pesertaNo
+  numbers.value = { start: first ?? null, order: rows.value.map((r) => ({ santriId: r.santriId, name: r.name, classId: r.classId })) }
+}
+
+function move(i, step) {
+  const list = numbers.value.order
+  const [item] = list.splice(i, 1)
+  list.splice(i + step, 0, item)
+}
+
+function sortBy(kind) {
+  const byName = (a, b) => a.name.localeCompare(b.name)
+  numbers.value.order.sort(kind === 'name' ? byName : (a, b) => String(a.classId).localeCompare(String(b.classId), undefined, { numeric: true }) || byName(a, b))
+}
+
+async function saveNumbers() {
+  if (m.value.numbersAnnouncedAt && !(await ask({ title: 'Ubah nomor?', message: 'Nomor sudah diumumkan. Wali akan langsung melihat nomor yang baru.', confirmText: 'Ya, ubah' }))) return
+  const payload = { startNumber: numbers.value.start, order: numbers.value.order.map((r) => r.santriId) }
+  if (await run(() => api.put(`/munaqosyah/${props.activityId}/numbers`, payload), 'Nomor peserta tersimpan')) numbers.value = null
+}
+
+async function clearNumbers() {
+  if (!(await ask({ title: 'Hapus semua nomor?', message: m.value.numbersAnnouncedAt ? 'Nomor juga hilang dari portal wali.' : 'Nomor bisa diatur lagi kapan saja.', tone: 'danger', confirmText: 'Hapus' }))) return
+  if (m.value.numbersAnnouncedAt) await run(() => api.post(`/munaqosyah/${props.activityId}/numbers/announce`, { on: false }))
+  if (await run(() => api.put(`/munaqosyah/${props.activityId}/numbers`, { startNumber: null }), 'Nomor dihapus')) numbers.value = null
+}
+
+async function announce(on) {
+  const ok = await ask(
+    on
+      ? { title: 'Umumkan nomor peserta?', message: 'Nomor tampil di portal wali (Kegiatan ananda). Bisa disembunyikan lagi.', confirmText: 'Umumkan' }
+      : { title: 'Sembunyikan nomor?', message: 'Nomor tidak lagi terlihat di portal wali.', confirmText: 'Sembunyikan' },
+  )
+  if (ok) await run(() => api.post(`/munaqosyah/${props.activityId}/numbers/announce`, { on }), on ? 'Nomor diumumkan' : 'Nomor disembunyikan')
+}
+
+async function testDone(on) {
+  if (on && !(await ask({ title: 'Tes sudah selesai?', message: 'Input nilai dibuka sekarang, sebelum tanggal tes.', confirmText: 'Ya, buka input nilai' }))) return
+  await run(() => api.post(`/munaqosyah/${props.activityId}/test-done`, { on }), on ? 'Input nilai dibuka' : '')
+}
+
+onMounted(load)
+defineExpose({ reload: load })
+</script>
