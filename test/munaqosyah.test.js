@@ -52,3 +52,11 @@ test("pages: score entry autosaves and guards leaving; the panel locks scores be
   assert.ok(has(router, 'path: "munaqosyah/:id/nilai/:santriId"'));
   assert.ok(has(router, 'feature: "munaqosyah"'));
 });
+
+test("public result pages: the phone's status bar takes the page's own top bar colour", async () => {
+  const { themeColorFor } = await import("../src/utils/themeColor.js");
+  const view = fs.readFileSync(new URL("../src/views/MunaqosyahPublicView.vue", import.meta.url), "utf8");
+  for (const path of ["/munaqosyah/abc", "/munaqosyah/hasil/abc"]) assert.equal(themeColorFor(path), "#03291d");
+  assert.ok(view.includes("background: #03291d;"));
+  assert.equal(themeColorFor("/"), "#166534");
+});
