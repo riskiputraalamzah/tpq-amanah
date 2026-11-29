@@ -203,7 +203,7 @@ const links = [
   { to: { path: "/", hash: "#pendaftaran" }, label: "Pendaftaran Santri Baru" },
   { to: { path: "/", hash: "#keunggulan" }, label: "Keunggulan Lembaga" },
   { to: { path: "/", hash: "#program" }, label: "Kurikulum 6 Jilid" },
-  { to: { path: "/", hash: "#at-tartil" }, label: "E-Kitab Digital At-Tartil" },
+  { to: { path: "/", hash: "#at-tartil" }, label: "At-Tartil Digital" },
   { to: { path: "/", hash: "#jadwal" }, label: "Jadwal Sesi Mengaji" },
   { to: "/dokumentasi", label: "Dokumentasi & Galeri" },
   { to: { path: "/", hash: "#pengajar" }, label: "Dewan Asatidz" },

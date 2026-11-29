@@ -1051,7 +1051,7 @@
     <!-- ================================================================= -->
     <section id="at-tartil" class="lp-section lp-paper scroll-mt-28">
       <div class="lp-wrap">
-        <SectionHeading title="E-Kitab Digital At-Tartil 6 Jilid">
+        <SectionHeading title="At-Tartil Digital: E-Kitab 6 Jilid">
           Buku At-Tartil Jilid 1 sampai 6 bisa dibuka lewat HP atau komputer.
           Orang tua dapat membuka halaman yang sama dengan yang dipelajari anak
           di TPQ, lalu mengulang bacaan bersama di rumah. Halamannya dibalik
@@ -1125,7 +1125,7 @@
                 d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
               />
             </svg>
-            <span>Buka Semua Kitab At-Tartil ↗</span>
+            <span>Buka At-Tartil Digital ↗</span>
           </a>
         </div>
       </div>
