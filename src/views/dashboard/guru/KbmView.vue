@@ -369,6 +369,13 @@
                           : "Isi Jurnal"
                     }}
                   </button>
+                  <router-link
+                    v-if="tesOf(session)"
+                    :to="`/dashboard/kbm/${session.id}/tes`"
+                    class="btn-task-action btn-task-edit btn-task-tes"
+                  >
+                    Tes mengaji ({{ tesOf(session).tested }}/{{ tesOf(session).hadir }})
+                  </router-link>
                   <button
                     v-if="!isPeriodLocked"
                     type="button"
@@ -470,6 +477,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useToast } from "@/composables/useToast";
 import { summarizeSessionWorkflow } from "@/utils/journalState";
 import {
+  normalizeSlotId,
   resolveSessionSlotName,
   resolveSessionSlotTime,
 } from "@/utils/sessionSlot";
@@ -667,6 +675,37 @@ const canAddOnSheetDate = computed(
   () =>
     !!sheetDate.value && monthFillable.value && sheetDate.value <= todayString,
 );
+
+// Tes mengaji of the KBM shown in the sheet: how many of those who came were tested. The button shows while a test
+// can still be written, or when there is one to read.
+const tesDays = ref({});
+const tesKey = (date, session) => `${date}|${normalizeSlotId(session.sessionSlotId)}`;
+watch(
+  [sheetDate, sheetSessions],
+  async () => {
+    const date = sheetDate.value;
+    if (!date) return;
+    for (const session of sheetSessions.value) {
+      if (session.type !== "teaching") continue;
+      const key = tesKey(date, session);
+      if (tesDays.value[key]) continue;
+      tesDays.value = { ...tesDays.value, [key]: { loading: true } };
+      try {
+        const { data } = await api.get("/kps/day", { params: { date, slot: normalizeSlotId(session.sessionSlotId) }, cache: false });
+        tesDays.value = { ...tesDays.value, [key]: data };
+      } catch {
+        tesDays.value = { ...tesDays.value, [key]: null };
+      }
+    }
+  },
+);
+function tesOf(session) {
+  const day = tesDays.value[tesKey(sheetDate.value, session)];
+  if (session.type !== "teaching" || !day?.tests) return null;
+  const came = (session.studentAttendances || []).filter((x) => ["hadir", "present"].includes(String(x.status || "").toLowerCase()));
+  const tested = came.filter((x) => Object.keys(day.tests[x.santriId] || {}).length).length;
+  return came.length && (day.canEdit || tested) ? { tested, hadir: came.length } : null;
+}
 
 const openSheet = async (date) => {
   selectedDate.value = date;
@@ -1176,6 +1215,16 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onEscape));
 .slot-time-text {
   color: #0284c7;
   font-weight: 500;
+}
+
+.btn-task-tes {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 1 / -1;
+  order: 1; /* its own row under Absensi / Jurnal / Hapus */
+  min-height: 44px;
+  text-decoration: none;
 }
 
 .btn-delete-card {

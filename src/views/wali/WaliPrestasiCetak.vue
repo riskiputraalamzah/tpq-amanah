@@ -15,13 +15,10 @@
     <p v-else-if="loadError" class="w-note is-danger" role="alert">{{ loadError }}</p>
 
     <article v-else-if="data" class="kc-sheet">
+      <img src="/kop-surat-pdf.jpg" alt="Kop surat TPQ Amanah Sawotratap - Gedangan" class="kc-kop" />
       <header class="kc-head">
-        <img src="/logo.png" alt="" class="kc-logo" />
-        <div class="kc-title">
-          <strong>KARTU PRESTASI SANTRI</strong>
-          <span>TPQ Amanah · Sawotratap, Sidoarjo</span>
-        </div>
-        <div class="kc-legend">Kriteria nilai<br /><b>A</b> 8,6–10 · <b>B</b> 7,6–8,5 · <b>C</b> ≤ 7,5</div>
+        <strong class="kc-title">KARTU PRESTASI SANTRI</strong>
+        <div class="kc-legend">Kriteria nilai: <b>A</b> 8,6–10 · <b>B</b> 7,6–8,5 · <b>C</b> ≤ 7,5</div>
       </header>
 
       <dl class="kc-meta">
@@ -42,7 +39,7 @@
             <th class="c-page">Halaman / Ayat</th>
             <th class="c-score">Nilai</th>
             <th>Keterangan</th>
-            <th class="c-guru">Ustadz / ah</th>
+            <th class="c-guru">Paraf ustadz/ah</th>
             <th class="c-wali">Paraf wali</th>
           </tr>
         </thead>
@@ -55,10 +52,9 @@
             <td class="c-score">{{ t.grade ? `${t.scoreText} ${t.grade}` : '' }}</td>
             <td>{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}<template v-if="t.notes"> · {{ t.notes }}</template></td>
             <td class="c-guru">
-              <span class="kc-sig">
-                <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="34" :height="17" :stroke="4" />
-                <span>{{ t.guruName }}</span>
-              </span>
+              <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="66" :height="28" color="#111" :stroke="8" :label="`Paraf ${t.guruName}`" />
+              <!-- no drawn signature yet: a small name, so it stays known who tested -->
+              <span v-else class="kc-name">{{ t.guruName }}</span>
             </td>
             <td class="c-wali">
               <SignatureImage v-if="t.signed && t.sign && data.signatures[t.sign.waliId]" :sig="data.signatures[t.sign.waliId]" :width="46" :height="20" color="#111" :stroke="4" />
@@ -70,6 +66,14 @@
           </tr>
         </tbody>
       </table>
+
+      <div v-if="data.kepala?.name" class="kc-sign">
+        <span>Mengetahui,</span>
+        <span>Kepala TPQ Amanah</span>
+        <SignatureImage v-if="data.kepala.sig" :sig="data.kepala.sig" :width="150" :height="58" color="#111" :stroke="3" label="Tanda tangan Kepala TPQ" />
+        <i v-else class="kc-blank"></i>
+        <b>{{ data.kepala.name }}</b>
+      </div>
 
       <footer class="kc-foot">
         <span>Dicetak dari portal wali TPQ Amanah, {{ printedAt }}. Setiap paraf tercatat atas akun dan waktunya.</span>
@@ -121,11 +125,9 @@ const print = () => window.print()
   color: #111;
   overflow-x: auto;
 }
-.kc-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 2.5px solid #0a5c40; }
-.kc-logo { width: 46px; height: 46px; object-fit: contain; }
-.kc-title { flex: 1; display: grid; gap: 2px; }
-.kc-title strong { font-size: 1.05rem; letter-spacing: 0.04em; color: #053d2c; }
-.kc-title span { font-size: 0.8rem; font-weight: 600; }
+.kc-kop { display: block; width: 100%; height: auto; aspect-ratio: 1600 / 261; margin-bottom: 10px; }
+.kc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-bottom: 6px; border-bottom: 2.5px solid #0a5c40; }
+.kc-title { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.04em; color: #053d2c; }
 .kc-legend { font-size: 0.7rem; color: #444; text-align: right; line-height: 1.5; }
 .kc-meta {
   display: grid;
@@ -140,14 +142,18 @@ const print = () => window.print()
 .kc-meta dd { margin: 0; font-weight: 700; }
 .kc-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 0.74rem; }
 .kc-table th { padding: 6px 4px; background: #0a5c40; color: #fff; border: 1px solid #0a5c40; font-weight: 700; }
-.kc-table td { padding: 4px 5px; border: 1px solid #999; vertical-align: middle; height: 26px; }
+.kc-table td { padding: 4px 5px; border: 1px solid #999; vertical-align: middle; height: 34px; }
 .c-no, .c-jilid, .c-page, .c-score { text-align: center; }
 .c-no { width: 26px; }
 .c-date { width: 86px; }
 .c-score { width: 52px; font-weight: 700; }
-.c-guru { width: 104px; }
+.c-guru { width: 92px; text-align: center; }
 .c-wali { width: 66px; text-align: center; }
-.kc-sig { display: flex; align-items: center; gap: 4px; font-size: 0.68rem; }
+.c-guru :deep(svg), .c-wali :deep(svg) { display: block; margin: 0 auto; }
+.kc-name { font-size: 0.66rem; color: #333; }
+.kc-sign { display: grid; justify-items: center; gap: 2px; width: 220px; margin: 18px 0 0 auto; font-size: 0.8rem; text-align: center; break-inside: avoid; }
+.kc-sign b { min-width: 170px; padding-top: 2px; border-top: 1px solid #111; }
+.kc-blank { display: block; height: 58px; }
 .kc-check { font-size: 0.66rem; font-weight: 700; color: #0a5c40; }
 .kc-none { text-align: center; color: #555; }
 .kc-foot { margin-top: 12px; font-size: 0.7rem; color: #444; }
@@ -163,5 +169,7 @@ const print = () => window.print()
   .kc-sheet { border: 0 !important; padding: 0 !important; overflow: visible !important; }
   .kc-table { min-width: 0 !important; }
   .kc-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .kc-table thead { display: table-header-group; }
+  .kc-table tr { break-inside: avoid; }
 }
 </style>

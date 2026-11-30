@@ -190,6 +190,11 @@ const routes = [
         meta: { role: "guru" },
       },
       {
+        path: "kbm/:id/tes",
+        name: "KbmTes",
+        component: () => import("../views/dashboard/guru/KbmTesView.vue"),
+      },
+      {
         path: "kbm/:id/absensi",
         name: "StudentAttendance",
         component: () =>

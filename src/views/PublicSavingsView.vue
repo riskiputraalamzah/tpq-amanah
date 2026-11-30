@@ -1382,7 +1382,7 @@ onMounted(() => {
 <style scoped>
 /* Always light, whatever the device prefers: native controls and scrollbars stay light too. */
 .public-savings-page {
-  color-scheme: light;
+  color-scheme: only light;
   -webkit-font-smoothing: antialiased;
 }
 </style>

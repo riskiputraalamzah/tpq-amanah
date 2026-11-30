@@ -80,7 +80,7 @@ test("wali portal: the card, paraf, print A4 portrait, WA choice and the tile wi
   assert.ok(has(page, "/prestasi/paraf"));
   const print = read("views/wali/WaliPrestasiCetak.vue");
   assert.ok(has(print, "@page { size: A4 portrait;"));
-  for (const col of ["Tanggal", "Jilid / Surat", "Halaman / Ayat", "Ustadz / ah", "Paraf wali"]) assert.ok(has(print, col), col);
+  for (const col of ["Tanggal", "Jilid / Surat", "Halaman / Ayat", "Paraf ustadz/ah", "Paraf wali"]) assert.ok(has(print, col), col);
   const home = read("views/wali/WaliHome.vue");
   assert.ok(has(home, "/prestasi`"));
   assert.ok(has(home, "s.kpsUnsigned"));

@@ -14,7 +14,8 @@ const retriable = (err) => {
   return !s || s >= 500 || s === 408 || s === 429
 }
 
-export function useKpsDay({ onRefused = () => {} } = {}) {
+// extra: sent with every test saved (the KBM pages send { markHadir: true }: the child is on "Hadir" there)
+export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
   const day = ref(null) // { date, slot, canEdit, reason, lateEdit, tests, positions }
   const loading = ref(false)
   const error = ref('')
@@ -84,7 +85,7 @@ export function useKpsDay({ onRefused = () => {} } = {}) {
     const optimistic = { ...(current || {}), id: `${date}__${slot}__${santri.id}__${kind}`, santriId: santri.id, date, slot, kind, ...place, result, pending: true }
     const before = { test: current, position: day.value.positions[santri.id] }
     setLocal(santri.id, kind, optimistic, { ...(day.value.positions[santri.id] || {}), [kind]: nextPosition(optimistic) })
-    queue({ key: `${date}|${slot}|${santri.id}|${kind}`, method: 'post', body: { date, slot, santriId: santri.id, kind, result, ...place }, santriId: santri.id, kind, before })
+    queue({ key: `${date}|${slot}|${santri.id}|${kind}`, method: 'post', body: { date, slot, santriId: santri.id, kind, result, ...place, ...extra }, santriId: santri.id, kind, before })
     return 'saved'
   }
 
@@ -138,7 +139,7 @@ export function useKpsDay({ onRefused = () => {} } = {}) {
 
   // The sheet: a full save (place, score, notes), waited for. Throws the server's message.
   async function saveDetail(body) {
-    const { data } = await api.post('/kps/tests', body)
+    const { data } = await api.post('/kps/tests', { ...body, ...extra })
     if (day.value?.date === body.date && day.value?.slot === body.slot) setLocal(body.santriId, data.test.kind, data.test, data.position)
     return data
   }

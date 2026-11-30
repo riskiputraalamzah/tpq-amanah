@@ -211,6 +211,13 @@
           </div>
 
           <div class="editor-fields">
+            <div v-if="testLine && !sessionLocked" class="from-test">
+              <span>Dari tes mengaji: <strong>{{ testLine }}</strong></span>
+              <button type="button" class="from-test-btn" :disabled="saving || material.includes(testLine)" @click="fillFromTests">
+                {{ material.includes(testLine) ? 'Sudah di jurnal ✓' : 'Isi dari tes' }}
+              </button>
+            </div>
+
             <label class="field">
               <div class="field-label-bar">
                 <span class="field-title">Materi (dari RPP, dapat diubah guru)</span>
@@ -338,7 +345,10 @@ import {
 import {
   resolveSessionSlotName,
   resolveSessionSlotFullName,
+  normalizeSlotId,
 } from "@/utils/sessionSlot";
+import { sessionDateString } from "@/utils/journalState";
+import { journalFromTests, applyJournalLine } from "@/utils/kpsJournal";
 
 const { success, error: showError, warning } = useToast();
 
@@ -479,10 +489,63 @@ const save = async () => {
   }
 };
 
-onMounted(fetchData);
+// "Isi dari tes": the reading tests of this KBM's children as one line, added to what is written
+const testLine = ref("");
+let lastTestLine = "";
+async function loadTestLine() {
+  const students = session.value?.studentAttendances || [];
+  if (session.value?.type !== "teaching" || !students.length) return;
+  try {
+    const { data } = await api.get("/kps/day", {
+      params: { date: sessionDateString(session.value.date), slot: normalizeSlotId(session.value.sessionSlotId) },
+      cache: false,
+    });
+    testLine.value = journalFromTests(students.flatMap((s) => Object.values(data.tests?.[s.santriId] || {})));
+  } catch {
+    testLine.value = "";
+  }
+}
+function fillFromTests() {
+  material.value = applyJournalLine(material.value, lastTestLine, testLine.value);
+  lastTestLine = testLine.value;
+  onEdit();
+}
+
+onMounted(async () => {
+  await fetchData();
+  loadTestLine();
+});
 </script>
 
 <style scoped>
+.from-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1.5px dashed rgba(10, 92, 64, 0.35);
+  border-radius: 12px;
+  background: #f6fbf8;
+  color: #0b3b2a;
+  font-size: 0.88rem;
+}
+.from-test-btn {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1.5px solid #0a5c40;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a5c40;
+  font-weight: 700;
+  cursor: pointer;
+}
+.from-test-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .alert-locked {
   margin-bottom: 16px;
   padding: 12px 14px;

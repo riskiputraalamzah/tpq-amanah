@@ -1,5 +1,5 @@
 <template>
-  <div class="daily-workspace-view">
+  <div :data-unsaved="kps.pendingCount.value ? '1' : null" class="daily-workspace-view">
     <!-- Top Header -->
     <header class="workspace-header glass-card">
       <div class="header-left">
@@ -377,6 +377,12 @@
             </button>
           </div>
 
+          <!-- Tes mengaji in the KBM: saved at the tap, apart from "Simpan KBM" -->
+          <p v-if="kpsNote" class="kbm-tes-note" :class="{ 'is-warn': !kpsCan }" role="status">
+            {{ kpsNote }}
+            <strong v-if="kpsCan">{{ testedCount }} dari {{ hadirRoster.length }} dites.</strong>
+          </p>
+
           <!-- Santri Search -->
           <div v-if="roster.length > 6" class="roster-search-box">
             <input
@@ -462,6 +468,8 @@
                   Alfa
                 </button>
               </div>
+
+              <KpsRow v-if="kpsCan && santri.status === 'hadir'" :santri="kpsSantri(santri)" :kps="kps" @open="openKps" @tested="markTested" />
             </div>
           </div>
 
@@ -558,6 +566,13 @@
             </div>
           </div>
 
+          <div v-if="testLine" class="journal-from-test">
+            <span>Dari tes mengaji: <strong>{{ testLine }}</strong></span>
+            <button type="button" class="btn btn-outline-success btn-sm" :disabled="journalForm.material.includes(testLine)" @click="fillFromTests">
+              {{ journalForm.material.includes(testLine) ? 'Sudah di jurnal ✓' : 'Isi dari tes' }}
+            </button>
+          </div>
+
           <div class="journal-fields">
             <div class="form-group">
               <label class="form-label">
@@ -567,7 +582,7 @@
                 v-model="journalForm.material"
                 type="text"
                 class="form-input"
-                placeholder="Contoh: Baca Tartila hal. 14, Hafalan Surat An-Nas..."
+                placeholder="Contoh: Baca Tartil hal. 14, Hafalan Surat An-Nas..."
                 required
               />
             </div>
@@ -788,12 +803,14 @@
         </div>
       </div>
     </Teleport>
+
+    <KpsTestSheet :open="kpsSheet.open" :santri="kpsSheet.santri" :hadir="true" :kps="kps" :my-name="authStore.user?.displayName || ''" @close="kpsSheet.open = false" @saved="({ santriId }) => markTested(santriId)" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router';
 import api from '@/services/api';
 import PageSkeleton from '@/components/PageSkeleton.vue';
 import { useToast } from '@/composables/useToast';
@@ -802,6 +819,11 @@ import { useAuthStore } from '@/stores/auth';
 import { normalizeSlotId } from '@/utils/sessionSlot';
 import { normalizeStudentStatus } from '@/utils/journalState';
 import { normalizeLevel } from '@/utils/kbmCalendar';
+import KpsRow from '@/components/kps/KpsRow.vue';
+import KpsTestSheet from '@/components/kps/KpsTestSheet.vue';
+import { useKpsDay } from '@/composables/useKpsDay';
+import { journalFromTests, applyJournalLine } from '@/utils/kpsJournal';
+import { placeText } from '@/utils/kps';
 
 const route = useRoute();
 const authStore = useAuthStore();
@@ -867,7 +889,7 @@ const journalForm = ref({
 
 // Quick Material Options & Handlers
 const quickMaterialOptions = [
-  "📖 Baca Tartila",
+  "📖 Baca Tartil",
   "📖 Baca Iqro'",
   "📖 Tadarrus Al-Qur'an",
   "🧠 Hafalan Surat Pendek",
@@ -1279,13 +1301,69 @@ function clearAlfaToEmpty() {
   }
 }
 
-// Set individual santri status (tap active pill again to leave empty / dikosongkan)
-function setSantriStatus(santriId, status) {
+// Set individual santri status (tap active pill again to leave empty / dikosongkan). A child with a test today is
+// present by definition: changing that asks first and takes the test back.
+async function setSantriStatus(santriId, status) {
   const santri = roster.value.find(s => s.santriId === santriId);
-  if (santri) {
-    santri.status = santri.status === status ? '' : status;
+  if (!santri) return;
+  const next = santri.status === status ? '' : status;
+  const tests = testsOf(santriId);
+  if (next !== 'hadir' && tests.length) {
+    const sure = await ask({
+      title: `Hapus tes ${santri.name}?`,
+      message: `Ananda sudah dites hari ini (${tests.map((t) => placeText(t.kind, t)).join(', ')}). Bila tidak hadir, tesnya dihapus.`,
+      confirmText: 'Hapus tes & ubah',
+      cancelText: 'Tetap hadir',
+      tone: 'danger',
+    });
+    if (!sure) return;
+    try {
+      for (const t of tests) await kps.removeDetail({ date: targetDate.value, slot: selectedSlotId.value, santriId, kind: t.kind });
+    } catch (err) {
+      showError(err.response?.data?.error || 'Tes belum terhapus. Coba lagi.');
+      return;
+    }
   }
+  santri.status = santri.status === status ? '' : status;
 }
+
+/* ---------------------------------------------------------------- tes mengaji in the KBM (composables/useKpsDay.js) */
+const kps = useKpsDay({ onRefused: (msg) => showError(msg), extra: { markHadir: true } });
+const kpsSheet = ref({ open: false, santri: null });
+const kpsSantri = (s) => ({ id: s.santriId, name: s.name, classId: String(s.titip?.classId || selectedLevelId.value) });
+const kpsReady = computed(() => !!kps.day.value && kps.day.value.date === targetDate.value && kps.day.value.slot === selectedSlotId.value);
+const kpsCan = computed(() => !!selectedLevelId.value && kpsReady.value && !!kps.day.value.canEdit);
+const hadirRoster = computed(() => roster.value.filter((s) => s.status === 'hadir'));
+const testsOf = (santriId) => (kpsReady.value ? Object.values(kps.day.value.tests[santriId] || {}) : []);
+const testedCount = computed(() => hadirRoster.value.filter((s) => testsOf(s.santriId).length).length);
+const kpsNote = computed(() => {
+  if (!selectedLevelId.value || !roster.value.length || !kpsReady.value) return '';
+  if (!kps.day.value.canEdit) return `Tes mengaji belum bisa diisi. ${kps.day.value.reason || ''}`;
+  return 'Santri yang Hadir bisa langsung dites; tersimpan saat diketuk, tidak menunggu Simpan KBM.';
+});
+watch([roster, targetDate, selectedSlotId], () => {
+  if (selectedLevelId.value && roster.value.length) {
+    kps.load({ date: targetDate.value, slot: selectedSlotId.value, ids: roster.value.map((s) => s.santriId) });
+  }
+});
+const openKps = (santri) => (kpsSheet.value = { open: true, santri });
+// the child now has a record in Absen Santri: clearing them later must clear it too
+function markTested(santriId) {
+  const s = roster.value.find((x) => x.santriId === santriId);
+  if (s) s.fromPresence = true;
+}
+// "Isi dari tes": added to the journal, never over what the teacher typed
+const testLine = computed(() => journalFromTests(roster.value.flatMap((s) => testsOf(s.santriId))));
+let lastTestLine = '';
+function fillFromTests() {
+  journalForm.value.material = applyJournalLine(journalForm.value.material, lastTestLine, testLine.value);
+  lastTestLine = testLine.value;
+}
+onBeforeRouteLeave(async () => {
+  await kps.flush();
+  return true; // a tap still unsent is asked about by the draft guard (data-unsaved)
+});
+onBeforeUnmount(() => kps.stop());
 
 // Load Daily Context
 async function loadDailyContext(isAddingNewSession = false) {
@@ -2689,6 +2767,8 @@ onMounted(async () => {
 
 .santri-item {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
   justify-content: space-between;
   align-items: center;
   background: white;
@@ -2707,6 +2787,42 @@ onMounted(async () => {
     padding: 0.75rem 0.85rem;
     gap: 0.65rem;
   }
+}
+
+.kbm-tes-note {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(10, 92, 64, 0.22);
+  border-radius: 10px;
+  background: #eef7f2;
+  color: #0b3b2a;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.kbm-tes-note.is-warn {
+  border-color: #f4c95d;
+  background: #fffaeb;
+  color: #7c3a0d;
+}
+
+.journal-from-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border: 1.5px dashed rgba(10, 92, 64, 0.35);
+  border-radius: 10px;
+  background: #f6fbf8;
+  color: #0b3b2a;
+  font-size: 0.86rem;
+}
+
+.journal-from-test .btn {
+  min-height: 40px;
 }
 
 .santri-name-col {

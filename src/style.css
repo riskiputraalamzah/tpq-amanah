@@ -54,6 +54,11 @@
 }
 
 /* CSS Variables */
+/* always light: a phone or browser in dark mode must not repaint the app (see index.html) */
+:root {
+  color-scheme: only light;
+}
+
 :root {
   /* Primary Colors */
   --primary-50: #E8F5E9;

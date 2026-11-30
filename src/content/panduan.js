@@ -230,7 +230,9 @@ const GURU = {
       title: 'Tes mengaji (Kartu Prestasi)',
       summary: 'Pengganti kartu prestasi kertas. Isi yang dites saja, tidak wajib semua santri.',
       steps: [
-        'Di Absen Santri, pilih mode "Tes mengaji". Yang tampil hanya santri yang sudah ditandai hadir.',
+        'Paling mudah saat mengisi KBM: di Daily Workspace, di bawah tiap santri yang Hadir ada baris "Tes mengaji". Tersimpan saat diketuk, lalu tekan "Isi dari tes" untuk menuliskannya ke jurnal.',
+        'KBM yang sudah tersimpan: buka tanggalnya di kalender KBM, tekan "Tes mengaji".',
+        'Bisa juga di Absen Santri, mode "Tes mengaji" (untuk guru pengganti atau yang membantu). Yang tampil hanya santri yang sudah ditandai hadir.',
         'Ketuk Lanjut (lanjut halaman berikutnya) atau Ulang (mengulang halaman yang sama). Halaman terisi otomatis dari tes terakhir.',
         'Santri yang belum pernah dites: ketuk "Atur hal." sekali untuk memilih jilid & halamannya.',
         'Ikon pensil: isi nilai (boleh kosong, kriteria A/B/C otomatis), catatan cepat, atau tes Al-Qur\'an / hafalan (surat & ayat).',
@@ -386,7 +388,7 @@ const ADMIN = {
     {
       id: 'kps-admin',
       title: 'Kartu Prestasi (tes mengaji harian)',
-      summary: 'Diisi guru di Absen Santri > Tes mengaji; wali melihat dan memaraf di portal.',
+      summary: 'Diisi guru saat KBM atau di Absen Santri > Tes mengaji; wali melihat dan memaraf di portal.',
       steps: ['Admin bisa mengisi atau membetulkan tes kapan saja dari Absen Santri (pilih tanggal & sesi, mode Tes mengaji).', 'Pesan WA ke wali tampil di Pusat WhatsApp > Riwayat & Antrean (kategori Info wali).'],
       tips: ['Wali memilih sendiri kabar harian / mingguan / tidak usah di portal.'],
     },
