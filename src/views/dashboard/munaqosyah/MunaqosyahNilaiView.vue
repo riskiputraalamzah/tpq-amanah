@@ -1,5 +1,5 @@
 <template>
-  <div class="kg mq mqn">
+  <div data-draft-page="off" class="kg mq mqn">
     <router-link :to="backTo" class="kg-back">← {{ d?.activity.title || 'Munaqosyah' }}</router-link>
 
     <PageSkeleton v-if="loading && !d" :rows="5" label="Memuat penilaian" />

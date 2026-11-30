@@ -1,5 +1,5 @@
 <template>
-  <div class="gm gm-form-page">
+  <div data-draft-page="off" class="gm gm-form-page">
     <header class="gm-head">
       <div class="gm-head-text">
         <h1>{{ editingId ? 'Ubah Momen' : 'Tambah Momen' }}</h1>

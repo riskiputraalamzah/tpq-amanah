@@ -1,5 +1,5 @@
 <template>
-  <div class="rpx re">
+  <div data-draft-page="off" class="rpx re">
     <PageSkeleton v-if="loading && !d" :rows="6" label="Memuat rapor" />
     <p v-else-if="error && !d" class="rpx-note is-danger" role="alert">{{ error }}</p>
 

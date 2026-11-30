@@ -524,7 +524,7 @@
                   <button
                     type="button"
                     class="iz-mini-chip"
-                    :aria-pressed="formClassFilter === ''"
+                    data-draft="off" :aria-pressed="formClassFilter === ''"
                     @click="formClassFilter = ''"
                   >
                     Semua
@@ -534,7 +534,7 @@
                     :key="c.value"
                     type="button"
                     class="iz-mini-chip"
-                    :aria-pressed="formClassFilter === c.value"
+                    data-draft="off" :aria-pressed="formClassFilter === c.value"
                     @click="formClassFilter = c.value"
                   >
                     {{ c.label }}

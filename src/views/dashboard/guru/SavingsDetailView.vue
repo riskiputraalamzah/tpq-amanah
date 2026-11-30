@@ -1359,7 +1359,7 @@
     </div>
 
     <!-- Print Period Modal -->
-    <div
+    <div data-draft="off"
       v-if="showPrintModal"
       class="modal-overlay"
       @click.self="showPrintModal = false"
@@ -1461,7 +1461,7 @@
     </div>
 
     <!-- Share Public Modal -->
-    <div
+    <div data-draft="off"
       v-if="showShareModal"
       class="modal-overlay"
       @click.self="showShareModal = false"

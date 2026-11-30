@@ -96,7 +96,7 @@
               <label for="ua-pass" class="pp-label">{{ sheet.mode === 'create' ? 'Password' : 'Password baru' }} <small v-if="sheet.mode === 'edit'">(kosongkan bila tidak diganti)</small></label>
               <div class="pp-pass">
                 <input id="ua-pass" v-model="form.password" class="pp-input" :type="showPass ? 'text' : 'password'" autocomplete="new-password" placeholder="Minimal 6 karakter" />
-                <button type="button" class="pp-btn pp-btn-ghost" :aria-pressed="showPass" @click="showPass = !showPass">{{ showPass ? 'Sembunyikan' : 'Lihat' }}</button>
+                <button type="button" class="pp-btn pp-btn-ghost" data-draft="off" :aria-pressed="showPass" @click="showPass = !showPass">{{ showPass ? 'Sembunyikan' : 'Lihat' }}</button>
               </div>
               <button type="button" class="pp-btn pp-btn-ghost ua-gen" @click="suggestPassword">Buatkan password</button>
             </div>

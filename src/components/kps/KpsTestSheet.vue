@@ -29,9 +29,9 @@
           <div class="kt-field">
             <span id="kt-page-label">Halaman (1–{{ PAGES }})</span>
             <div class="kt-stepper" role="group" aria-labelledby="kt-page-label">
-              <button type="button" aria-label="Halaman sebelumnya" :disabled="page <= 1" @click="page = Math.max(1, page - 1)">−</button>
+              <button type="button" data-draft-edit aria-label="Halaman sebelumnya" :disabled="page <= 1" @click="page = Math.max(1, page - 1)">−</button>
               <input v-model.number="page" type="number" inputmode="numeric" :min="1" :max="PAGES" aria-label="Halaman" @blur="page = clampPage(page)" />
-              <button type="button" aria-label="Halaman berikutnya" :disabled="page >= PAGES" @click="page = Math.min(PAGES, page + 1)">+</button>
+              <button type="button" data-draft-edit aria-label="Halaman berikutnya" :disabled="page >= PAGES" @click="page = Math.min(PAGES, page + 1)">+</button>
             </div>
           </div>
         </div>

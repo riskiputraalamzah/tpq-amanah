@@ -793,7 +793,7 @@
     </main>
 
     <!-- SHARE MODAL -->
-    <div v-if="showShareModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4" @click.self="showShareModal = false">
+    <div data-draft="off" v-if="showShareModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4" @click.self="showShareModal = false">
       <div class="bg-white dark:bg-[#13231d] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 dark:border-emerald-900/50 space-y-5 animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
@@ -862,7 +862,7 @@
     </div>
 
     <!-- PRINT / EXPORT PDF MODAL -->
-    <div v-if="showPrintModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4" @click.self="showPrintModal = false">
+    <div data-draft="off" v-if="showPrintModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4" @click.self="showPrintModal = false">
       <div class="bg-white dark:bg-[#13231d] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 dark:border-emerald-900/50 space-y-5 animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">

@@ -42,6 +42,7 @@
         :key="e"
         type="button"
         class="wa-emoji-btn"
+        data-draft-edit
         :disabled="disabled"
         @click="insertEmoji(e)"
       >

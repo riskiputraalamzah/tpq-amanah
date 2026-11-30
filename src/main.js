@@ -7,6 +7,8 @@ import {
   recoverFromChunkError,
   stripRecoveryParam
 } from './utils/chunkRecovery'
+import { installDraftGuard } from './utils/draftGuard'
+import api from './services/api'
 import './style.css'
 
 // Vite emits vite:preloadError when a hashed JS/CSS chunk is gone after a new deploy
@@ -21,6 +23,7 @@ const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
+installDraftGuard({ router, api }) // typed text is never lost by a stray click, Esc or the back button
 
 let mounted = false
 function mountApp() {

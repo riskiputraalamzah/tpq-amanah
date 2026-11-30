@@ -1,5 +1,5 @@
 <template>
-  <div class="as" :class="{ 'is-admin': isAdmin }">
+  <div data-draft-page="off" class="as" :class="{ 'is-admin': isAdmin }">
     <header class="as-head">
       <h1>Absen Santri</h1>
       <p>Catat santri yang datang di sesi ini, dari jilid mana pun. Dipakai untuk KBM dan portal wali, walau guru jilidnya berhalangan.</p>

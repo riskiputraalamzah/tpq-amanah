@@ -1,5 +1,5 @@
 <template>
-  <div class="dl" :class="{ 'is-guru': !isAdmin }">
+  <div data-draft-page="off" class="dl" :class="{ 'is-guru': !isAdmin }">
     <router-link to="/dashboard/pendaftaran" class="dl-back"
       ><span aria-hidden="true">←</span> Pendaftaran</router-link
     >

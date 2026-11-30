@@ -346,7 +346,7 @@
       </div>
 
     <!-- Share Modal -->
-    <div v-if="showShareModal && sharingBook" class="modal-overlay" @click.self="showShareModal = false">
+    <div data-draft="off" v-if="showShareModal && sharingBook" class="modal-overlay" @click.self="showShareModal = false">
       <div class="modal glass-card share-modal">
         <div class="modal-header">
           <div class="share-header-title">
