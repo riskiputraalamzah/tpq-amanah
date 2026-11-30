@@ -110,20 +110,41 @@ async function load() {
   }
 }
 
+// the name a visitor typed once ('' = chose to skip); the teachers see it, the public page never does
+const NAME_KEY = 'tpq.munaqosyah.name'
+const sendLike = (like) => api.post(`${base()}/like`, { device: deviceId(), like, name: localStorage.getItem(NAME_KEY) || undefined })
+
 async function toggleLike() {
   liking.value = true
   const want = !s.liked
   s.liked = want
   s.likes += want ? 1 : -1
+  let unnamed = false
   try {
-    const { data } = await api.post(`${base()}/like`, { device: deviceId(), like: want })
-    Object.assign(s, data)
+    const { data } = await sendLike(want)
+    const { askName, ...state } = data
+    Object.assign(s, state)
+    unnamed = !!askName
   } catch {
     s.liked = !want
     s.likes += want ? -1 : 1
   } finally {
     liking.value = false
   }
+  // the like is already saved: giving a name is a bonus, asked once
+  if (unnamed && localStorage.getItem(NAME_KEY) === null) await askForName()
+}
+
+async function askForName() {
+  const answer = await ask({
+    title: 'Terima kasih sudah menyukai',
+    message: 'Boleh tahu siapa yang menyukai? Nama hanya dilihat ustadz/ustadzah, tidak tampil di halaman ini.',
+    input: { label: 'Nama Anda (boleh dikosongkan)', placeholder: 'Contoh: Bunda Afif', maxlength: 40 },
+    confirmText: 'Simpan',
+    cancelText: 'Lewati',
+  })
+  localStorage.setItem(NAME_KEY, answer || '')
+  if (answer && s.liked) await sendLike(true).catch(() => {})
 }
 
 function openReply(c) {

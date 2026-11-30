@@ -58,7 +58,7 @@ onBeforeUnmount(() => robots?.remove())
 
 <style>
 @media print {
-  @page { size: A4 portrait; margin: 14mm; }
+  @page { size: A4 portrait; margin: 12mm; }
   html, body { background: #fff !important; }
   .mqc { padding: 0 !important; background: #fff !important; }
   .no-print { display: none !important; }

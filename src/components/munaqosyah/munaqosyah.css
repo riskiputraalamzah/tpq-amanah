@@ -194,6 +194,19 @@
 .mq-after .kg-btn { width: 100%; min-height: 46px; }
 .mq-link.is-danger { color: #8e1b12; }
 /* comments */
+.mq-likers { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.mq-likers summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; color: var(--emerald); font-weight: 700; cursor: pointer; }
+.mq-likers summary span { color: #be123c; }
+.mq-likers ul { display: grid; margin: 0; padding: 0 14px; list-style: none; }
+.mq-likers li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
+.mq-likers li small { color: var(--muted); font-size: 0.78rem; }
+.mq-likers .mq-hint { padding: 8px 14px 12px; margin: 0; font-size: 0.78rem; }
+.mq-liker-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mq-liker-head strong { overflow-wrap: anywhere; }
+.mq-liker-kind { padding: 1px 8px; border-radius: 999px; background: #eef2ef; color: var(--body); font-size: 0.7rem; font-weight: 700; }
+.mq-liker-kind.is-link_pribadi,
+.mq-liker-kind.is-akun { background: #e3f1ea; color: var(--emerald); }
+.mq-liker-kind.is-diketik { background: #fef3c7; color: #7c3a0d; }
 .mq-new { color: var(--gold); }
 .mq-talk,
 .mq-talk-replies { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

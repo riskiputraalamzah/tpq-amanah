@@ -4,13 +4,8 @@
   <div class="mpp">
     <!-- 1. the decision -->
     <section class="mpp-page">
-      <header class="mpp-head">
-        <img src="/logo.png" alt="" class="mpp-logo" />
-        <div>
-          <strong>LAPORAN HASIL MUNAQOSYAH</strong>
-          <span>TPQ Amanah · Sawotratap, Gedangan, Sidoarjo</span>
-        </div>
-      </header>
+      <img src="/kop-surat-pdf.jpg" alt="Kop surat TPQ Amanah Sawotratap - Gedangan" class="mpp-kop" />
+      <h1 class="mpp-title">LAPORAN HASIL MUNAQOSYAH</h1>
       <p class="mpp-lead">
         Berdasarkan hasil munaqosyah santri{{ d.levelLabel ? ` tingkat ${d.levelLabel}` : '' }}<template v-if="days"> yang diselenggarakan pada {{ days }}</template><template v-if="d.place"> di {{ d.place }}</template><template v-if="d.organizer"> oleh {{ d.organizer }}</template><template v-if="d.skNumber">, sesuai Surat Keputusan Nomor {{ d.skNumber }}</template>, dengan ini disampaikan bahwa:
       </p>
@@ -59,6 +54,7 @@
 
     <!-- 2. Program Inti (Lampiran 3.1) -->
     <section v-if="inti" class="mpp-page">
+      <img src="/kop-surat-pdf.jpg" alt="Kop surat TPQ Amanah Sawotratap - Gedangan" class="mpp-kop" />
       <p class="mpp-code">{{ inti.code }}</p>
       <h2 class="mpp-h2">Formulir Penilaian {{ inti.label }}</h2>
       <p class="mpp-who">Nama peserta: <b>{{ d.santri.name }}</b> <span>Nomor: <b>{{ d.santri.no ?? '-' }}</b></span></p>
@@ -93,6 +89,7 @@
 
     <!-- 3. Hafalan + Penunjang sholat -->
     <section class="mpp-page">
+      <img src="/kop-surat-pdf.jpg" alt="Kop surat TPQ Amanah Sawotratap - Gedangan" class="mpp-kop" />
       <template v-for="f in others" :key="f.id">
         <p class="mpp-code">{{ f.code }}</p>
         <h2 class="mpp-h2">Formulir Penilaian {{ f.label }}</h2>
@@ -131,6 +128,7 @@
 
     <!-- 4. the original SK -->
     <section v-if="skUrl" class="mpp-page mpp-sk">
+      <img src="/kop-surat-pdf.jpg" alt="Kop surat TPQ Amanah Sawotratap - Gedangan" class="mpp-kop" />
       <h2 class="mpp-h2">Lampiran: Salinan Surat Keputusan</h2>
       <img :src="skUrl" alt="Salinan surat keputusan hasil munaqosyah" />
     </section>
@@ -182,11 +180,9 @@ function itemNo(form, pi, ii) {
   border-radius: 6px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
 }
-.mpp-head { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 3px double #0a5c40; }
-.mpp-head div { display: grid; gap: 2px; }
-.mpp-head strong { font-size: 19px; letter-spacing: 0.06em; color: #053d2c; }
-.mpp-head span { font-size: 12px; }
-.mpp-logo { width: 56px; height: 56px; object-fit: contain; }
+/* the TPQ letterhead, as on the LPJ documents, on every page */
+.mpp-kop { display: block; width: 100%; height: auto; aspect-ratio: 1600 / 261; margin: 0 0 12px; }
+.mpp-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
 .mpp-lead { margin: 18px 0 10px; line-height: 1.6; text-align: justify; }
 .mpp-id { display: grid; gap: 6px; margin: 0 0 14px 24px; }
 .mpp-id div { display: flex; gap: 8px; }
@@ -224,5 +220,25 @@ function itemNo(form, pi, ii) {
   .mpp { display: block; gap: 0; }
   .mpp-page { box-shadow: none; border-radius: 0; padding: 0; min-height: 0; max-width: none; break-after: page; }
   .mpp-page:last-child { break-after: auto; }
+  /* each section must stay on its one A4 sheet, letterhead included (printable 186 x 273 mm) */
+  .mpp { font-size: 12.5px; }
+  .mpp-kop { margin-bottom: 8px; }
+  .mpp-title { font-size: 16px; }
+  .mpp-lead { margin: 12px 0 8px; line-height: 1.45; }
+  .mpp-id { gap: 3px; margin-bottom: 8px; }
+  .mpp-verdict { margin: 4px 0 10px 24px; }
+  .mpp-verdict strong { font-size: 17px; }
+  .mpp-table { margin: 4px 0 2px; }
+  .mpp-table th, .mpp-table td { padding: 3px 6px; line-height: 1.3; }
+  .mpp-group span, .mpp-ket { font-size: 11px; }
+  .mpp-advice { margin: 10px 0; line-height: 1.45; }
+  .mpp-sign { margin-top: 14px; }
+  .mpp-foot { margin-top: 12px; font-size: 10px; }
+  .mpp-code { font-size: 10.5px; }
+  .mpp-h2 { margin: 0 0 5px; font-size: 13px; }
+  .mpp-who { margin-bottom: 4px; }
+  .mpp-munaqis { margin: 2px 0 8px; font-size: 10.5px; }
+  .mpp-sum-line { margin-top: 6px; }
+  .mpp-sk img { max-height: 820px; }
 }
 </style>

@@ -225,6 +225,21 @@
           <span class="mq-count">♥ {{ talk.likes }} · {{ talk.total }} komentar<template v-if="newCount"> · <strong class="mq-new">{{ newCount }} baru</strong></template></span>
         </div>
         <p class="mq-hint">Wali berkomentar dari link pribadi; komentar tampil di halaman grup dan halaman pribadi. Balasan Antum dikirim juga lewat WA ke wali tersebut.</p>
+        <details v-if="talk.likers?.length" class="mq-likers">
+          <summary><span aria-hidden="true">♥</span> Yang menyukai ({{ talk.likers.length }})</summary>
+          <ul>
+            <li v-for="(l, i) in talk.likers" :key="i">
+              <div class="mq-liker-head">
+                <strong>{{ l.name }}</strong>
+                <span v-if="LIKER_KIND[l.kind]" class="mq-liker-kind" :class="`is-${l.kind}`">{{ LIKER_KIND[l.kind] }}</span>
+                <span v-if="l.flagged" class="kg-pill is-danger">⚠ Perlu dicek</span>
+              </div>
+              <small>{{ likerLine(l) }}</small>
+            </li>
+          </ul>
+          <p class="mq-hint">Hanya terlihat guru Munaqosyah dan admin. Nama yang diketik sendiri tidak bisa dipastikan. Suka sebelum pencatatan nama tidak diketahui orangnya.</p>
+        </details>
+
         <p v-if="!talk.comments.length" class="kg-empty">Belum ada komentar.</p>
         <ul class="mq-talk">
           <li v-for="c in talk.comments" :key="c.id">
@@ -681,6 +696,18 @@ async function renewGroup() {
 }
 
 /* ---- likes and comments */
+const LIKER_KIND = { link_pribadi: 'Link pribadi', akun: 'Sedang login', diketik: 'Nama diketik', pengunjung: 'Tanpa nama' }
+function likerLine(l) {
+  return [
+    l.also ? `menulis "${l.also}"` : '',
+    l.from === 'santri' ? 'dari link pribadi' : l.from === 'kegiatan' ? 'dari link grup' : '',
+    l.device,
+    l.place ? `sekitar ${l.place}` : '',
+    l.at ? timeLabel(l.at) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 const talk = ref({ likes: 0, total: 0, comments: [] })
 const talkReply = ref({ thread: null, target: null, text: '' })
 const SEEN_KEY = () => `tpq.munaqosyah.commentsSeen.${props.activityId}`
