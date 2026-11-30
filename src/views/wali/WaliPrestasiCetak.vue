@@ -27,7 +27,7 @@
         <div><dt>No. Induk</dt><dd>{{ data.santri.nomorInduk || '-' }}</dd></div>
         <div><dt>Bulan</dt><dd>{{ monthLabel(data.month) }}</dd></div>
         <div><dt>Wali</dt><dd>{{ waliName || '-' }}</dd></div>
-        <div><dt>Jumlah tes</dt><dd>{{ data.stats.count }}× ({{ data.stats.lanjut }} lanjut, {{ data.stats.ulang }} ulang)</dd></div>
+        <div><dt>Jumlah tes</dt><dd>{{ data.stats.count }}× ({{ data.stats.lanjut }} lanjut, {{ data.stats.ulang }} ulang)<template v-if="data.stats.drills"> · drill {{ data.stats.drills }}×</template></dd></div>
       </dl>
 
       <table class="kc-table">
@@ -47,10 +47,10 @@
           <tr v-for="(t, i) in rows" :key="t.id">
             <td class="c-no">{{ i + 1 }}</td>
             <td class="c-date">{{ dayLabel(t.date) }}</td>
-            <td class="c-jilid">{{ t.kind === 'jilid' ? t.jilid : (t.kind === 'hafalan' ? 'Hafalan ' : '') + t.surahName }}</td>
-            <td class="c-page">{{ t.kind === 'jilid' ? t.page : ayat(t) }}</td>
+            <td class="c-jilid">{{ isPaged(t) ? t.jilid : (t.kind === 'hafalan' ? 'Hafalan ' : '') + t.surahName }}</td>
+            <td class="c-page">{{ isPaged(t) ? pages(t) : ayat(t) }}</td>
             <td class="c-score">{{ t.grade ? `${t.scoreText} ${t.grade}` : '' }}</td>
-            <td>{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}<template v-if="t.notes"> · {{ t.notes }}</template></td>
+            <td>{{ resultText(t) }}<template v-if="t.notes"> · {{ t.notes }}</template></td>
             <td class="c-guru">
               <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="66" :height="28" color="#111" :stroke="8" :label="`Paraf ${t.guruName}`" />
               <!-- no drawn signature yet: a small name, so it stays known who tested -->
@@ -95,6 +95,10 @@ const route = useRoute()
 const santriId = route.params.santriId
 const month = String(route.query.month || '')
 const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` : '')
+// a jilid page (the child's own test, or a drill of a range of pages)
+const isPaged = (t) => t.kind === 'jilid' || (t.kind === 'drill' && t.base === 'jilid')
+const pages = (t) => (t.pageTo && t.pageTo !== t.page ? `${t.page}-${t.pageTo}` : `${t.page}`)
+const resultText = (t) => (t.kind === 'drill' ? `Drill · ${t.result === 'ulang' ? 'perlu diulang' : 'lancar'}` : t.result === 'lanjut' ? 'Lanjut' : 'Ulang')
 const ayat = (t) => (t.ayatTo && t.ayatTo !== t.ayatFrom ? `${t.ayatFrom}-${t.ayatTo}` : `${t.ayatFrom}`)
 
 const res = useWaliResource(() => WALI_KEYS.prestasi(santriId, month), () => waliFetch.prestasi(santriId, month))

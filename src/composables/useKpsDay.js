@@ -143,6 +143,24 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
     if (day.value?.date === body.date && day.value?.slot === body.slot) setLocal(body.santriId, data.test.kind, data.test, data.position)
     return data
   }
+  // "Drill bersama": every child's row of one reading, in one go. Answers { saved, failed, removed }.
+  async function saveDrill(body) {
+    const { data } = await api.post('/kps/drill', { ...body, ...extra })
+    if (day.value?.date === body.date && day.value?.slot === body.slot) {
+      for (const t of data.saved) setLocal(t.santriId, 'drill', t)
+      for (const id of data.removed) setLocal(id, 'drill', null)
+      // the next drill of this jilid starts after these pages
+      if (data.saved.length) {
+        const place = data.saved[0]
+        const quran = place.base === 'quran'
+        const next = quran
+          ? { base: 'quran', surah: place.surah, surahName: place.surahName, ayatFrom: place.ayatFrom, ayatTo: place.ayatTo }
+          : { base: 'jilid', jilid: place.jilid, page: Math.min(36, place.pageTo + 1), pageTo: Math.min(36, place.pageTo + 1) }
+        day.value = { ...day.value, drills: { ...(day.value.drills || {}), [quran ? 'quran' : place.jilid]: { last: place, next, date: body.date, slot: body.slot } } }
+      }
+    }
+    return data
+  }
   async function removeDetail(body) {
     const { data } = await api.delete('/kps/tests', { data: body })
     if (day.value?.date === body.date && day.value?.slot === body.slot) setLocal(body.santriId, body.kind, null, data.position || undefined)
@@ -157,5 +175,5 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
   const testedCount = computed(() => Object.values(day.value?.tests || {}).filter((m) => Object.keys(m).length).length)
   const stop = () => clearTimeout(retryTimer)
 
-  return { day, loading, error, state, pendingCount, load, quick, flush, retryNow, saveDetail, removeDetail, setPosition, testOf, positionOf, placeFor, testedCount, stop }
+  return { day, loading, error, state, pendingCount, load, quick, flush, retryNow, saveDrill, saveDetail, removeDetail, setPosition, testOf, positionOf, placeFor, testedCount, stop }
 }

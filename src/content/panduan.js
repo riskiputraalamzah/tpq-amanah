@@ -232,6 +232,8 @@ const GURU = {
       steps: [
         'Paling mudah saat mengisi KBM: di Daily Workspace, di bawah tiap santri yang Hadir ada baris "Tes mengaji". Tersimpan saat diketuk, lalu tekan "Isi dari tes" untuk menuliskannya ke jurnal.',
         'KBM yang sudah tersimpan: buka tanggalnya di kalender KBM, tekan "Tes mengaji".',
+        'Drill bersama (satu jilid membaca halaman yang sama): pilih "Drill bersama", atur halaman dari–sampai dan nilai untuk semua, ubah hanya santri yang berbeda ("Perlu ulang" bila perlu), lalu "Simpan drill". Di Absen Santri tombolnya ada di tiap kelompok jilid.',
+        'Drill tidak menggeser halaman pribadi santri dan tidak dihitung dalam rata-rata; di Kartu Prestasi wali tampil dengan label Drill.',
         'Bisa juga di Absen Santri, mode "Tes mengaji" (untuk guru pengganti atau yang membantu). Yang tampil hanya santri yang sudah ditandai hadir.',
         'Ketuk Lanjut (lanjut halaman berikutnya) atau Ulang (mengulang halaman yang sama). Halaman terisi otomatis dari tes terakhir.',
         'Santri yang belum pernah dites: ketuk "Atur hal." sekali untuk memilih jilid & halamannya.',

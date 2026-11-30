@@ -378,10 +378,25 @@
           </div>
 
           <!-- Tes mengaji in the KBM: saved at the tap, apart from "Simpan KBM" -->
-          <p v-if="kpsNote" class="kbm-tes-note" :class="{ 'is-warn': !kpsCan }" role="status">
+          <div v-if="kpsCan" class="kbm-tes-mode" role="group" aria-label="Cara tes mengaji">
+            <button type="button" :aria-pressed="tesMode === 'satu'" @click="tesMode = 'satu'">Tes satu-satu</button>
+            <button type="button" :aria-pressed="tesMode === 'drill'" @click="tesMode = 'drill'">Drill bersama</button>
+          </div>
+          <p v-if="kpsNote && !(kpsCan && tesMode === 'drill')" class="kbm-tes-note" :class="{ 'is-warn': !kpsCan }" role="status">
             {{ kpsNote }}
             <strong v-if="kpsCan">{{ testedCount }} dari {{ hadirRoster.length }} dites.</strong>
           </p>
+
+          <KpsDrill
+            v-if="kpsCan"
+            v-show="tesMode === 'drill'"
+            :key="`${targetDate}|${selectedSlotId}|${selectedLevelId}`"
+            class="kbm-drill"
+            :students="hadirRoster.map(kpsSantri)"
+            :kps="kps"
+            :level="String(selectedLevelId)"
+            @saved="(ids) => ids.forEach(markTested)"
+          />
 
           <!-- Santri Search -->
           <div v-if="roster.length > 6" class="roster-search-box">
@@ -469,7 +484,7 @@
                 </button>
               </div>
 
-              <KpsRow v-if="kpsCan && santri.status === 'hadir'" :santri="kpsSantri(santri)" :kps="kps" @open="openKps" @tested="markTested" />
+              <KpsRow v-if="kpsCan && tesMode === 'satu' && santri.status === 'hadir'" :santri="kpsSantri(santri)" :kps="kps" @open="openKps" @tested="markTested" />
             </div>
           </div>
 
@@ -821,6 +836,7 @@ import { normalizeStudentStatus } from '@/utils/journalState';
 import { normalizeLevel } from '@/utils/kbmCalendar';
 import KpsRow from '@/components/kps/KpsRow.vue';
 import KpsTestSheet from '@/components/kps/KpsTestSheet.vue';
+import KpsDrill from '@/components/kps/KpsDrill.vue';
 import { useKpsDay } from '@/composables/useKpsDay';
 import { journalFromTests, applyJournalLine } from '@/utils/kpsJournal';
 import { placeText } from '@/utils/kps';
@@ -1330,6 +1346,7 @@ async function setSantriStatus(santriId, status) {
 /* ---------------------------------------------------------------- tes mengaji in the KBM (composables/useKpsDay.js) */
 const kps = useKpsDay({ onRefused: (msg) => showError(msg), extra: { markHadir: true } });
 const kpsSheet = ref({ open: false, santri: null });
+const tesMode = ref('satu'); // 'satu' per child, 'drill' the jilid together
 const kpsSantri = (s) => ({ id: s.santriId, name: s.name, classId: String(s.titip?.classId || selectedLevelId.value) });
 const kpsReady = computed(() => !!kps.day.value && kps.day.value.date === targetDate.value && kps.day.value.slot === selectedSlotId.value);
 const kpsCan = computed(() => !!selectedLevelId.value && kpsReady.value && !!kps.day.value.canEdit);
@@ -2804,6 +2821,39 @@ onMounted(async () => {
   border-color: #f4c95d;
   background: #fffaeb;
   color: #7c3a0d;
+}
+
+.kbm-tes-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-width: 420px;
+  margin-bottom: 0.75rem;
+  padding: 4px;
+  border-radius: 14px;
+  background: #efe9db;
+}
+
+.kbm-tes-mode button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475a50;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kbm-tes-mode button[aria-pressed='true'] {
+  background: #fff;
+  color: #0a5c40;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.kbm-drill {
+  margin-bottom: 1rem;
 }
 
 .journal-from-test {

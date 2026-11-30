@@ -28,6 +28,17 @@
       @done="onTakeoverDone"
     />
     <PjRecheckSheet :open="recheckOpen" :items="recheckItems" :takeover="recheckTakeover" @pick="onRecheckPick" @close="recheckOpen = false" />
+    <Teleport to="body">
+      <div v-if="drillGroup" class="as-drill-overlay" @click.self="drillFor = ''" @keydown.esc="drillFor = ''">
+        <section class="as-drill" role="dialog" aria-modal="true" aria-labelledby="as-drill-title">
+          <header>
+            <h2 id="as-drill-title">Drill bersama · {{ drillGroup.titip ? 'Titipan' : levelName(drillGroup.classId) }}</h2>
+            <button type="button" class="as-drill-x" aria-label="Tutup" @click="drillFor = ''">✕</button>
+          </header>
+          <KpsDrill :students="drillStudents(drillGroup)" :kps="kps" :level="String(drillGroup.titip ? drillStudents(drillGroup)[0]?.classId : drillGroup.classId)" />
+        </section>
+      </div>
+    </Teleport>
     <KpsTestSheet
       :open="kpsSheet.open"
       :santri="kpsSheet.santri"
@@ -379,6 +390,9 @@
               <span class="as-group-count">{{ groupCountText(g) }}</span>
               <span class="as-chevron" aria-hidden="true">{{ isOpen(g) ? '▾' : '▸' }}</span>
             </button>
+            <button v-if="mode === 'tes' && kpsCan && drillStudents(g).length" type="button" class="as-all" :aria-label="`Drill bersama ${g.titip ? 'Titipan' : levelName(g.classId)}`" @click="drillFor = g.classId">
+              Drill bersama
+            </button>
             <button v-if="mode !== 'tes' && canMark && isOpen(g) && g.own && g.recorded < g.items.length" type="button" class="as-all" @click="markRest(g)">
               Tandai sisanya hadir
             </button>
@@ -455,6 +469,7 @@ import PjOpenCard from '@/components/absen/PjOpenCard.vue'
 import PjTakeoverSheet from '@/components/absen/PjTakeoverSheet.vue'
 import PjRecheckSheet from '@/components/absen/PjRecheckSheet.vue'
 import KpsTestSheet from '@/components/kps/KpsTestSheet.vue'
+import KpsDrill from '@/components/kps/KpsDrill.vue'
 import { useKpsDay } from '@/composables/useKpsDay'
 import { mainKind, placeChip, scoreText, shortDay } from '@/utils/kps'
 import { useAuthStore } from '@/stores/auth'
@@ -832,6 +847,10 @@ const listGroups = computed(() => {
     .filter((g) => g.items.length)
 })
 const kpsTest = (s) => testsOf(s.id)[mainKind(s.classId)] || null
+// "Drill bersama" of one jilid group: the children of the group who came
+const drillFor = ref('')
+const drillStudents = (g) => g.items.filter((s) => statusOf(s.id) === 'hadir').map((s) => ({ id: s.id, name: s.name, classId: String(s.classId) }))
+const drillGroup = computed(() => (mode.value === 'tes' && drillFor.value ? listGroups.value.find((g) => g.classId === drillFor.value) || null : null))
 const tesResult = (s) => kpsTest(s)?.result || ''
 const tesPlace = (s) => (kpsReady.value ? kps.placeFor(s) : null)
 const tesPlaceOk = (s) => {
@@ -844,18 +863,21 @@ const tesPlaceLabel = (s) => (!kpsReady.value ? '…' : tesPlaceOk(s) ? placeChi
 function tesSub(s) {
   if (!kpsReady.value) return ''
   const t = kpsTest(s)
-  const others = Object.values(testsOf(s.id)).filter((x) => x !== t)
+  const others = Object.values(testsOf(s.id)).filter((x) => x !== t && x.kind !== 'drill')
+  const drill = testsOf(s.id).drill
+  const drilled = drill ? `Drill ✓ ${drill.score !== null && drill.score !== undefined ? scoreText(drill.score) : drill.result === 'ulang' ? 'perlu ulang' : 'lancar'}` : ''
   if (t) {
     const parts = []
     if (statusOf(s.id) !== 'hadir') parts.push('Tidak tercatat hadir')
     if (t.score !== null && t.score !== undefined) parts.push(`Nilai ${scoreText(t.score)}${t.grade ? ` (${t.grade})` : ''}`)
     if (t.notes) parts.push(t.notes)
     if (others.length) parts.push(`+${others.length} tes lain`)
+    if (drilled) parts.push(drilled)
     return parts.join(' · ')
   }
-  if (others.length) return `${others.length} tes lain hari ini`
+  if (others.length) return [`${others.length} tes lain hari ini`, drilled].filter(Boolean).join(' · ')
   const last = kps.positionOf(s.id, mainKind(s.classId))?.last
-  return last ? `Terakhir: ${last.text} · ${last.result === 'lanjut' ? 'Lanjut' : 'Ulang'} · ${shortDay(last.date)}` : ''
+  return [drilled, last ? `Terakhir: ${last.text} · ${last.result === 'lanjut' ? 'Lanjut' : 'Ulang'} · ${shortDay(last.date)}` : ''].filter(Boolean).join(' · ')
 }
 function openKps(s) {
   kpsSheet.value = { open: true, santri: s, hadir: statusOf(s.id) === 'hadir' }
@@ -2629,6 +2651,70 @@ onBeforeUnmount(() => {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Drill bersama in a sheet */
+.as-drill-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(3, 41, 29, 0.55);
+}
+
+.as-drill {
+  --dr-bottom: 0px;
+  --dr-top: 72px; /* under the sheet title */
+  width: 100%;
+  max-width: 1040px;
+  max-height: 94dvh;
+  overflow-y: auto;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: #fbf9f3;
+}
+
+.as-drill header {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 0 10px;
+  background: #fbf9f3;
+}
+
+.as-drill h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0b3b2a;
+}
+
+.as-drill-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(11, 59, 42, 0.15);
+  border-radius: 12px;
+  background: #fff;
+  color: #0b3b2a;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .as-drill-overlay {
+    align-items: center;
+    padding: 20px;
+  }
+
+  .as-drill {
+    border-radius: 22px;
+  }
 }
 
 /* Kartu Prestasi ("Tes mengaji") */

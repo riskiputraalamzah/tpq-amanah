@@ -20,8 +20,15 @@ export function journalFromTests(tests = []) {
   const jilid = new Map()
   const quran = new Map()
   const hafalan = new Map()
+  const drillJilid = new Map()
+  const drillQuran = new Map()
   for (const t of tests) {
-    if (t.kind === 'jilid') {
+    if (t.kind === 'drill' && t.base === 'quran') {
+      drillQuran.set(`${t.surah}:${t.ayatFrom}:${t.ayatTo}`, `${t.surahName} ayat ${t.ayatFrom === (t.ayatTo || t.ayatFrom) ? t.ayatFrom : `${t.ayatFrom}–${t.ayatTo}`}`)
+    } else if (t.kind === 'drill') {
+      if (!drillJilid.has(String(t.jilid))) drillJilid.set(String(t.jilid), [])
+      for (let p = Number(t.page); p <= Number(t.pageTo || t.page); p += 1) drillJilid.get(String(t.jilid)).push(p)
+    } else if (t.kind === 'jilid') {
       if (!jilid.has(String(t.jilid))) jilid.set(String(t.jilid), [])
       jilid.get(String(t.jilid)).push(t.page)
     } else if (t.kind === 'quran') {
@@ -33,6 +40,8 @@ export function journalFromTests(tests = []) {
       hafalan.set(t.surah, t.surahName)
     }
   }
+  for (const [j, pages] of [...drillJilid].sort((a, b) => Number(a[0]) - Number(b[0]))) parts.push(`Drill Tartil Jilid ${j} hal ${pageRanges(pages)}`)
+  if (drillQuran.size) parts.push(`Drill Al-Qur'an Surat ${[...drillQuran.values()].join(', ')}`)
   for (const [j, pages] of [...jilid].sort((a, b) => Number(a[0]) - Number(b[0]))) parts.push(`Baca Tartil Jilid ${j} hal ${pageRanges(pages)}`)
   const surahs = [...quran].sort((a, b) => a[0] - b[0]).map(([, e]) => `${e.name} ayat ${e.from === e.to ? e.from : `${e.from}–${e.to}`}`)
   if (surahs.length) parts.push(`Tadarus Al-Qur'an Surat ${surahs.join(', ')}`)

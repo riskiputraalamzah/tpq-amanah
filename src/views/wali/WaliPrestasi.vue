@@ -38,7 +38,7 @@
         </template>
         <p v-else class="kp-hero-empty">Posisi halaman muncul setelah ustadz/ustadzah mencatat tes pertama ananda.</p>
         <div class="kp-stats">
-          <div><strong>{{ data.stats.count }}×</strong><span>dites {{ monthShort }}</span></div>
+          <div><strong>{{ data.stats.count }}×</strong><span>dites {{ monthShort }}<template v-if="data.stats.drills"> · {{ data.stats.drills }}× drill</template></span></div>
           <div><strong>{{ data.stats.average !== null ? `${data.stats.averageText} ${data.stats.grade}` : '–' }}</strong><span>rata-rata nilai</span></div>
           <div><strong>{{ data.stats.ulang }}×</strong><span>mengulang</span></div>
         </div>
@@ -79,7 +79,8 @@
           <span v-if="t.grade" class="kp-grade" :class="`is-${t.grade}`">{{ t.scoreText }} {{ t.grade }}</span>
         </div>
         <div class="kp-item-mid">
-          <span class="kp-result" :class="`is-${t.result}`">{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}</span>
+          <span v-if="t.kind === 'drill'" class="kp-result is-drill">Drill</span>
+          <span v-else class="kp-result" :class="`is-${t.result}`">{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}</span>
           <span class="kp-next">{{ capital(t.next) }}</span>
         </div>
         <p v-if="t.notes" class="kp-notes">{{ t.notes }}</p>
@@ -277,6 +278,7 @@ const signOne = (t) => sign([t.id])
 .kp-result { padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800; }
 .kp-result.is-lanjut { background: #0a5c40; color: #fff; }
 .kp-result.is-ulang { background: #fde4e1; color: #a3261b; }
+.kp-result.is-drill { background: #fef3c7; color: #7c3a0d; }
 .kp-next { font-size: 0.86rem; color: var(--w-body); }
 .kp-notes { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--w-body); white-space: pre-line; }
 .kp-paraf {

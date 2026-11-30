@@ -36,6 +36,11 @@ export const mainKind = (classId) => (normalizeLevel(classId) === '7' ? 'quran' 
 const rangeText = (p = {}) => (p.ayatTo && Number(p.ayatTo) !== Number(p.ayatFrom) ? `${p.ayatFrom}-${p.ayatTo}` : `${p.ayatFrom}`)
 export function placeText(kind, p = {}) {
   if (!p) return ''
+  // "drill": the whole jilid read the same pages together
+  if (kind === 'drill') {
+    if (p.base === 'quran') return `Drill QS ${p.surahName || surahName(p.surah)} ayat ${rangeText(p)}`
+    return `Drill Jilid ${p.jilid} hal. ${p.page}${p.pageTo && Number(p.pageTo) !== Number(p.page) ? `-${p.pageTo}` : ''}`
+  }
   if (kind === 'jilid') return `Jilid ${p.jilid} hal. ${p.page}`
   const name = p.surahName || surahName(p.surah)
   return kind === 'hafalan' ? `Hafalan ${name} ayat ${rangeText(p)}` : `QS ${name} ayat ${rangeText(p)}`
@@ -68,6 +73,7 @@ export function nextPosition(test) {
   return next ? { surah: next, surahName: surahName(next), ayatFrom: 1, ayatTo: null } : { surah, surahName: surahName(surah), ayatFrom: to, ayatTo: to, done: true }
 }
 export function nextText(test) {
+  if (test.kind === 'drill') return test.result === 'ulang' ? 'perlu diulang' : 'lancar'
   const next = nextPosition(test)
   if (next.done) return test.kind === 'jilid' ? `selesai Jilid ${test.jilid}` : test.kind === 'hafalan' ? "hafalan Juz 'Amma selesai" : 'khatam'
   if (test.result !== 'lanjut') return test.kind === 'jilid' ? `mengulang hal. ${test.page}` : `mengulang ayat ${rangeText(test)}`

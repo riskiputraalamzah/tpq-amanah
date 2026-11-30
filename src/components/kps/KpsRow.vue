@@ -1,7 +1,7 @@
 <template>
   <!-- One child's reading test inside a KBM: the place, Lanjut / Ulang (saved at the tap), and the full form -->
   <div class="kr">
-    <span class="kr-title">Tes mengaji<small v-if="sub">{{ sub }}</small></span>
+    <span v-if="!hideTitle || sub" class="kr-title"><template v-if="!hideTitle">Tes mengaji</template><small v-if="sub">{{ sub }}</small></span>
     <div class="kr-actions" role="group" :aria-label="`Tes mengaji ${santri.name}`">
       <button type="button" class="kr-place" :class="{ 'is-empty': !placeOk }" :aria-label="`Halaman tes ${santri.name}: ${placeLabel}`" @click="emit('open', santri)">{{ placeLabel }}</button>
       <button type="button" class="kr-btn is-lanjut" :aria-pressed="result === 'lanjut'" @click="tap('lanjut')">Lanjut</button>
@@ -20,6 +20,7 @@ import { mainKind, placeChip, scoreText, shortDay } from '@/utils/kps'
 const props = defineProps({
   santri: { type: Object, required: true }, // { id, name, classId }
   kps: { type: Object, required: true }, // useKpsDay(), loaded for this day and sesi
+  hideTitle: { type: Boolean, default: false }, // on a page already called "Tes mengaji"
 })
 const emit = defineEmits(['open', 'tested'])
 
@@ -33,17 +34,20 @@ const placeLabel = computed(() => (placeOk.value ? placeChip(kind.value, place.v
 // what was written today, else the last test
 const sub = computed(() => {
   const t = test.value
-  const others = Object.values(tests.value).filter((x) => x !== t)
+  const others = Object.values(tests.value).filter((x) => x !== t && x.kind !== 'drill')
+  const drill = tests.value.drill
+  const drilled = drill ? `Drill ✓ ${drill.score !== null && drill.score !== undefined ? scoreText(drill.score) : drill.result === 'ulang' ? 'perlu ulang' : 'lancar'}` : ''
   if (t) {
     const parts = []
     if (t.score !== null && t.score !== undefined) parts.push(`Nilai ${scoreText(t.score)}${t.grade ? ` (${t.grade})` : ''}`)
     if (t.notes) parts.push(t.notes)
     if (others.length) parts.push(`+${others.length} tes lain`)
+    if (drilled) parts.push(drilled)
     return parts.join(' · ')
   }
-  if (others.length) return `${others.length} tes lain hari ini`
+  if (others.length) return [`${others.length} tes lain hari ini`, drilled].filter(Boolean).join(' · ')
   const last = props.kps.positionOf(props.santri.id, kind.value)?.last
-  return last ? `Terakhir: ${last.text} · ${last.result === 'lanjut' ? 'Lanjut' : 'Ulang'} · ${shortDay(last.date)}` : ''
+  return [drilled, last ? `Terakhir: ${last.text} · ${last.result === 'lanjut' ? 'Lanjut' : 'Ulang'} · ${shortDay(last.date)}` : ''].filter(Boolean).join(' · ')
 })
 
 function tap(value) {
