@@ -569,6 +569,11 @@ watch(
   color: #fff;
 }
 
+/* the small description has its own colour: it must turn light with the card */
+.action-card:hover .access-hint {
+  color: rgba(255, 255, 255, 0.86);
+}
+
 .action-card:focus-visible {
   outline: 3px solid var(--lp-gold-deep);
   outline-offset: 2px;
