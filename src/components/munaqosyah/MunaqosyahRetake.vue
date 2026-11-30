@@ -96,6 +96,8 @@ async function send() {
 .mqr-advice small,
 .mqr-done small { font-size: 0.76rem; font-weight: 700; }
 .mqr-done strong { font-size: 1.05rem; }
+.mqr-advice span,
+.mqr-done span { white-space: pre-line; overflow-wrap: anywhere; }
 .mqr-form { display: grid; gap: 10px; }
 .mqr-form fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .mqr-form legend { margin-bottom: 8px; padding: 0; font-weight: 700; }

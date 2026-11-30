@@ -81,7 +81,8 @@
                 <option value="siap">Siap ikut susulan</option>
                 <option value="perkuat">Disarankan memperkuat dulu</option>
               </select>
-              <input v-model="form.advice[r.santriId].note" class="kg-input" maxlength="200" :aria-label="`Alasan saran untuk ${r.name}`" placeholder="Alasan singkat, contoh: latihan Fashohah" />
+              <textarea v-model="form.advice[r.santriId].note" class="kg-input mqx-long" rows="3" maxlength="600" :aria-label="`Penjelasan saran untuk ${r.name}`" placeholder="Penjelasan, contoh: kurang 2 poin lagi, perbanyak latihan Fashohah"></textarea>
+              <small class="mqx-count">{{ (form.advice[r.santriId].note || '').length }}/600</small>
             </div>
             <label class="kg-check">
               <input v-model="form.sendWa" type="checkbox" />
@@ -114,7 +115,7 @@
             </label>
             <div class="kg-field">
               <label class="kg-label" for="mqx-rec-note">Keterangan{{ rec.value === 'tanya' ? '' : ' (opsional)' }}</label>
-              <input id="mqx-rec-note" v-model="rec.note" class="kg-input" maxlength="600" />
+              <textarea id="mqx-rec-note" v-model="rec.note" class="kg-input mqx-long" rows="3" maxlength="600"></textarea>
             </div>
             <p v-if="formError" class="kg-note is-danger" role="alert">{{ formError }}</p>
           </div>
@@ -261,10 +262,10 @@ async function enroll() {
 .mqx-tiles .is-tanya strong { color: var(--gold); }
 .mqx-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mqx-list li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: #fff; }
-.mqx-list small { color: var(--muted); font-size: 0.78rem; }
+.mqx-list small { color: var(--muted); font-size: 0.78rem; white-space: pre-line; overflow-wrap: anywhere; }
 .mqx-row { display: flex; align-items: center; gap: 8px; }
 .mqx-row strong { flex: 1; min-width: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
-.mqx-quote { color: #7c3a0d; font-style: italic; }
+.mqx-quote { color: #7c3a0d; font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
 .mqx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .mqx-actions .kg-btn { min-height: 40px; }
 .mqx-buttons { display: grid; gap: 6px; justify-items: stretch; }
@@ -272,6 +273,8 @@ async function enroll() {
 .mqx-buttons .mq-link { justify-self: center; }
 .mqx-enroll { display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .mqx-advice { display: grid; gap: 6px; margin: 8px 0; padding: 10px; border: 1px solid rgba(11, 59, 42, 0.12); border-radius: 12px; background: #fff; }
+.mqx-long { min-height: 96px; max-height: 260px; padding-block: 10px; line-height: 1.5; resize: vertical; field-sizing: content; }
+.mqx-count { justify-self: end; margin-top: -2px; color: var(--muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; }
 .mqx-choice { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; margin-bottom: 6px; border: 1px solid rgba(11, 59, 42, 0.15); border-radius: 12px; background: #fff; font-weight: 600; }
 .mqx-choice input { width: 18px; height: 18px; accent-color: #0a5c40; }
 </style>
