@@ -50,7 +50,7 @@
             <td class="c-jilid">{{ isPaged(t) ? t.jilid : (t.kind === 'hafalan' ? 'Hafalan ' : '') + t.surahName }}</td>
             <td class="c-page">{{ isPaged(t) ? pages(t) : ayat(t) }}</td>
             <td class="c-score">{{ t.grade ? `${t.scoreText} ${t.grade}` : '' }}</td>
-            <td>{{ resultText(t) }}<template v-if="t.notes"> · {{ t.notes }}</template></td>
+            <td>{{ resultText(t) }}<template v-if="t.notes && !repeatsResult(t)"> · {{ t.notes }}</template></td>
             <td class="c-guru">
               <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="66" :height="28" color="#111" :stroke="8" :label="`Paraf ${t.guruName}`" />
               <!-- no drawn signature yet: a small name, so it stays known who tested -->
@@ -89,7 +89,7 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import SignatureImage from '@/components/signature/SignatureImage.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
-import { dayLabel, monthLabel } from '@/utils/kps'
+import { dayLabel, monthLabel, repeatsResult } from '@/utils/kps'
 
 const route = useRoute()
 const santriId = route.params.santriId

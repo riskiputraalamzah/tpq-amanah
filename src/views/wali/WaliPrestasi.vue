@@ -83,7 +83,7 @@
           <span v-else class="kp-result" :class="`is-${t.result}`">{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}</span>
           <span class="kp-next">{{ capital(t.next) }}</span>
         </div>
-        <p v-if="t.notes" class="kp-notes">{{ t.notes }}</p>
+        <p v-if="t.notes && !repeatsResult(t)" class="kp-notes">{{ t.notes }}</p>
         <div class="kp-paraf">
           <div class="kp-guru">
             <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="44" :height="22" :label="`Paraf ${t.guruName}`" />
@@ -116,7 +116,7 @@ import WaliChildSwitch from './WaliChildSwitch.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
 import { useAuthStore } from '@/stores/auth'
-import { PAGES, SESI, dayLabel, monthLabel, mainKind } from '@/utils/kps'
+import { PAGES, SESI, dayLabel, monthLabel, mainKind, repeatsResult } from '@/utils/kps'
 
 const route = useRoute()
 const authStore = useAuthStore()

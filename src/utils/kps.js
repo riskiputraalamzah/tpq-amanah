@@ -105,3 +105,6 @@ export const dayLabel = (iso) => {
 export const shortDay = (iso) => (iso ? `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}` : '')
 export const monthLabel = (ym) => (ym ? `${MONTHS_LONG[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}` : '')
 export const SESI = { wave_1: 'Sore', wave_2: 'Malam' }
+
+// a drill's note that only says its result again ("Lancar" under a lancar drill) is not written twice
+export const repeatsResult = (t) => t.kind === 'drill' && String(t.notes || '').trim().toLowerCase() === (t.result === 'ulang' ? 'perlu diulang' : 'lancar')

@@ -15,7 +15,7 @@
     <!-- what is new for this role -->
     <section v-if="releases.length" class="pg-section" aria-labelledby="pg-new">
       <h2 id="pg-new" class="pg-title">Yang baru</h2>
-      <article v-for="rel in releases" :key="rel.id" class="pg-release">
+      <article v-for="rel in shownReleases" :key="rel.id" class="pg-release">
         <div class="pg-release-top">
           <span class="pg-date">{{ longDate(rel.date) }}</span>
           <span v-if="unseenIds.has(rel.id)" class="pg-new">Baru</span>
@@ -26,6 +26,10 @@
         </ul>
         <a v-if="rel.topics[role]" :href="`#${anchor(rel.topics[role])}`" class="pg-link" @click.prevent="jump(rel.topics[role])">Lihat caranya ›</a>
       </article>
+      <!-- the older ones stay folded, so "Cara melakukan" is not far down -->
+      <button v-if="releases.length > NEWEST" type="button" class="pg-older" :aria-expanded="allReleases" @click="allReleases = !allReleases">
+        {{ allReleases ? 'Tutup pembaruan lama' : `Lihat ${releases.length - NEWEST} pembaruan lainnya` }}
+      </button>
     </section>
 
     <!-- find a topic -->
@@ -44,6 +48,13 @@
     <section v-for="t in shownTopics" :id="anchor(t.id)" :key="t.id" class="pg-topic" :class="{ 'is-flash': flashed === t.id }">
       <h3>{{ t.title }}</h3>
       <p class="pg-summary">{{ t.summary }}</p>
+      <!-- who does what, in order -->
+      <ol v-if="t.flow?.length" class="pg-flow" aria-label="Alur singkat">
+        <li v-for="(f, i) in t.flow" :key="i" :class="`is-${f.who.toLowerCase()}`">
+          <span class="pg-flow-no" aria-hidden="true">{{ i + 1 }}</span>
+          <span class="pg-flow-body"><small>{{ f.who }}</small>{{ f.text }}</span>
+        </li>
+      </ol>
       <ol v-if="t.steps?.length" class="pg-steps">
         <li v-for="(s, i) in t.steps" :key="i">{{ s }}</li>
       </ol>
@@ -53,10 +64,11 @@
           <li v-for="(s, i) in t.tips" :key="i">{{ s }}</li>
         </ul>
       </div>
+      <p v-if="t.shots?.length" class="pg-shots-hint">Ketuk gambar untuk memperbesar.</p>
       <div v-if="t.shots?.length" class="pg-shots">
-        <figure v-for="sh in t.shots" :key="sh.src" class="pg-shot">
+        <figure v-for="sh in t.shots" :key="sh.src" class="pg-shot" :class="{ 'is-wide': sh.wide }">
           <button type="button" class="pg-shot-btn" :aria-label="`Perbesar: ${sh.caption}`" @click="open = sh">
-            <img :src="sh.src" :alt="sh.caption" loading="lazy" decoding="async" width="390" height="780" />
+            <img :src="sh.src" :alt="sh.caption" loading="lazy" decoding="async" :width="sh.wide ? 1280 : 390" :height="sh.wide ? 800 : 780" />
           </button>
           <figcaption>{{ sh.caption }}</figcaption>
         </figure>
@@ -84,7 +96,7 @@
 
     <Teleport to="body">
       <div v-if="open" class="pg-overlay" role="dialog" aria-modal="true" :aria-label="open.caption" @click.self="open = null" @keydown.esc="open = null">
-        <figure class="pg-big">
+        <figure class="pg-big" :class="{ 'is-wide': open.wide }">
           <img :src="open.src" :alt="open.caption" />
           <figcaption>{{ open.caption }}</figcaption>
         </figure>
@@ -113,6 +125,9 @@ const wanted = String(route.query.peran || '')
 const role = ref(props.roles.includes(wanted) ? wanted : props.roles.includes(props.ownRole) ? props.ownRole : props.roles[0])
 const guide = computed(() => GUIDES[role.value])
 const releases = computed(() => RELEASES.filter((r) => r.roles.includes(role.value)))
+const NEWEST = 3
+const allReleases = ref(false)
+const shownReleases = computed(() => (allReleases.value ? releases.value : releases.value.slice(0, NEWEST)))
 // what was new when the page opened (it is marked seen right away, the "Baru" stays for this visit)
 const unseenIds = ref(new Set(unseenReleases(role.value).map((r) => r.id)))
 const query = ref('')
@@ -122,13 +137,14 @@ const norm = (s) => String(s || '').toLowerCase()
 const shownTopics = computed(() => {
   const q = norm(query.value)
   if (!q) return guide.value.topics
-  return guide.value.topics.filter((t) => norm([t.title, t.summary, ...(t.steps || []), ...(t.tips || [])].join(' ')).includes(q))
+  return guide.value.topics.filter((t) => norm([t.title, t.summary, ...(t.flow || []).map((f) => f.text), ...(t.steps || []), ...(t.tips || [])].join(' ')).includes(q))
 })
 const anchor = (id) => `${role.value}-${id}`
 
 function setRole(r) {
   role.value = r
   query.value = ''
+  allReleases.value = false
   unseenIds.value = new Set(unseenReleases(r).map((x) => x.id))
   markReleasesSeen(r)
   router.replace({ query: { ...route.query, peran: r }, hash: '' })
@@ -183,10 +199,11 @@ onMounted(() => {
 }
 .pg-release + .pg-release { margin-top: 10px; }
 .pg-release-top { display: flex; align-items: center; gap: 8px; }
+.pg-older { width: 100%; min-height: 46px; margin-top: 10px; border: 1.5px dashed rgba(11, 59, 42, 0.25); border-radius: 14px; background: #fff; font: inherit; font-size: 0.88rem; font-weight: 700; color: var(--emerald); cursor: pointer; }
 .pg-date { font-size: 0.78rem; color: #b6d3c4; }
 .pg-new { padding: 2px 9px; border-radius: 999px; background: #e9c46a; color: #3a2405; font-size: 0.72rem; font-weight: 800; }
 .pg-release h3 { margin: 0; font-size: 1.02rem; }
-.pg-release ul { margin: 0; padding-left: 18px; font-size: 0.88rem; line-height: 1.5; color: #d6e9de; }
+.pg-release ul { margin: 0; padding-left: 18px; list-style: disc; font-size: 0.88rem; line-height: 1.5; color: #d6e9de; }
 .pg-link { justify-self: start; min-height: 40px; display: inline-flex; align-items: center; font-weight: 800; color: #e9c46a; text-decoration: none; }
 .pg-search { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; margin-bottom: 10px; border-radius: 14px; border: 1.5px solid #e4ded1; background: #fff; }
 .pg-search svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
@@ -210,6 +227,14 @@ onMounted(() => {
 .pg-topic.is-flash { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.2); }
 .pg-topic h3 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 800; }
 .pg-summary { margin: 0 0 10px; color: var(--body); line-height: 1.5; }
+.pg-flow { display: grid; gap: 14px; margin: 0 0 14px; padding: 0; list-style: none; }
+.pg-flow li { --tone: var(--emerald); --soft: #eaf5ef; position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--tone) 28%, #fff); background: var(--soft); }
+.pg-flow li.is-wali { --tone: var(--gold); --soft: #fff6e8; }
+.pg-flow li.is-admin { --tone: #1e4f8a; --soft: #edf4fc; }
+.pg-flow li + li::before { content: '↓'; position: absolute; left: 16px; top: -16px; font-size: 0.8rem; font-weight: 800; line-height: 14px; color: var(--muted); }
+.pg-flow-no { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--tone); color: #fff; font-size: 0.78rem; font-weight: 800; }
+.pg-flow-body { min-width: 0; display: grid; font-size: 0.88rem; line-height: 1.4; color: var(--ink); }
+.pg-flow-body small { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tone); }
 .pg-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 8px; }
 .pg-steps li { position: relative; padding-left: 36px; line-height: 1.5; counter-increment: step; }
 .pg-steps li::before {
@@ -229,12 +254,16 @@ onMounted(() => {
 }
 .pg-tips { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #fffaf0; border: 1px solid #f1d9a8; color: #5c3b0b; }
 .pg-tips strong { font-size: 0.82rem; }
-.pg-tips ul { margin: 4px 0 0; padding-left: 18px; font-size: 0.86rem; line-height: 1.5; }
-.pg-shots { display: flex; gap: 12px; margin-top: 14px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+.pg-tips ul { display: grid; gap: 4px; margin: 4px 0 0; padding-left: 18px; list-style: disc; font-size: 0.86rem; line-height: 1.5; }
+.pg-shots-hint { margin: 14px 0 6px; font-size: 0.78rem; color: var(--muted); }
+.pg-shots { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
 .pg-shot { flex: none; width: min(62vw, 230px); margin: 0; scroll-snap-align: start; }
 .pg-shot-btn { display: block; width: 100%; padding: 0; border: 0; border-radius: 22px; background: #111; overflow: hidden; cursor: zoom-in; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.5); outline-offset: 3px; }
 .pg-shot-btn img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 2; object-fit: cover; object-position: top; border: 5px solid #111; border-radius: 22px; box-sizing: border-box; }
 .pg-shot figcaption { margin-top: 6px; font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
+.pg-shot.is-wide { width: min(86vw, 100%); }
+.pg-shot.is-wide .pg-shot-btn, .pg-shot.is-wide img { border-radius: 12px; }
+.pg-shot.is-wide img { aspect-ratio: 16 / 10; }
 .pg-menu { margin-bottom: 8px; border-radius: 16px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
 .pg-menu summary { display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 0 16px; font-weight: 800; cursor: pointer; list-style: none; }
 .pg-menu summary::-webkit-details-marker { display: none; }
@@ -252,9 +281,20 @@ onMounted(() => {
 .pg-big { margin: 0; display: grid; gap: 8px; justify-items: center; max-height: 100%; }
 .pg-big img { max-width: min(92vw, 420px); max-height: 82vh; border-radius: 18px; border: 5px solid #111; background: #111; }
 .pg-big figcaption { color: #e8efe9; font-size: 0.88rem; text-align: center; }
+.pg-big.is-wide { max-width: 100%; overflow: auto; justify-items: start; }
+.pg-big.is-wide img { max-width: min(96vw, 1180px); border-radius: 12px; }
 .pg-close { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 48px; height: 48px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 1.2rem; cursor: pointer; }
 .pg button:focus-visible, .pg a:focus-visible, .pg summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 719px) {
+  /* a laptop screen on a phone: enlarged, it is read by sliding sideways */
+  .pg-big.is-wide img { max-width: none; width: 820px; max-height: none; }
+}
 @media (min-width: 720px) {
   .pg-shot { width: 220px; }
+  .pg-shot.is-wide { width: 100%; }
+  .pg-shots { flex-wrap: wrap; overflow: visible; }
+  .pg-flow { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  .pg-flow li { align-items: flex-start; }
+  .pg-flow li + li::before { display: none; }
 }
 </style>

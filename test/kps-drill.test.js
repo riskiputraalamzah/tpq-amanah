@@ -41,3 +41,11 @@ test('the drill is offered in the KBM form, the KBM test page and Absen Santri; 
   assert.match(read('views/wali/WaliPrestasi.vue'), /kind === 'drill'/)
   assert.match(read('views/wali/WaliPrestasiCetak.vue'), /kind === 'drill'/)
 })
+
+test("a drill note that repeats the result is written once", async () => {
+  const { repeatsResult } = await import("../src/utils/kps.js");
+  assert.equal(repeatsResult({ kind: "drill", result: "lanjut", notes: " Lancar " }), true);
+  assert.equal(repeatsResult({ kind: "drill", result: "lanjut", notes: "Lancar, mad pas" }), false);
+  assert.equal(repeatsResult({ kind: "drill", result: "ulang", notes: "Lancar" }), false);
+  assert.equal(repeatsResult({ kind: "jilid", result: "lanjut", notes: "Lancar" }), false);
+});

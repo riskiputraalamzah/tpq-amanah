@@ -1,22 +1,83 @@
 // Panduan (user guide) per role: what each menu is for, the main tasks step by step with phone screenshots, and
 // "Yang baru" (release notes) at the top. One place to edit: add a release here when a feature ships.
 //
-// Screenshots: public/panduan/<file>.jpg, taken on a 390px phone from the emulator with made-up names
-// (scratchpad e2e/shots-panduan.cjs). A test checks every menu of the dashboard is described here.
+// Screenshots: public/panduan/<file>.jpg, taken from the emulator with made-up names (390px phone; `wide` = laptop),
+// numbered marks drawn on the buttons the caption talks about (scratchpad e2e/shots-panduan.cjs).
+// `flow` draws who does what, in order. A test checks every menu of the dashboard is described here.
 
 export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-11-drill',
+    date: '2026-11-30',
+    title: 'Drill bersama: satu jilid membaca halaman yang sama',
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'drill', guru: 'drill', wali: 'kps-wali' },
+    points: {
+      admin: ['Guru bisa mengetes satu jilid sekaligus: atur halaman dan nilai sekali, ubah yang berbeda saja, simpan sekali'],
+      guru: ['Pilih "Drill bersama" saat mengisi KBM, di halaman Tes mengaji, atau di Absen Santri', 'Halaman pribadi dan rata-rata nilai santri tidak berubah'],
+      wali: ['Tes bersama tampil di Kartu Prestasi dengan label "Drill", dalam pesan WA harian yang sama'],
+    },
+  },
+  {
+    id: '2026-11-tes-kbm',
+    date: '2026-11-30',
+    title: 'Tes mengaji langsung saat mengisi KBM',
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'kps-admin', guru: 'kps-guru', wali: 'kps-wali' },
+    points: {
+      admin: ['Guru mengetes santri dari layar KBM; Absen Santri tetap bisa dipakai'],
+      guru: ['Lanjut / Ulang ada di bawah tiap santri yang hadir saat mengisi KBM', 'Tombol "Isi dari tes" menuliskan hasilnya ke jurnal', 'KBM yang sudah tersimpan: tombol "Tes mengaji" di kalender KBM'],
+      wali: ['Cetak Kartu Prestasi lebih rapi: berkop TPQ, paraf berupa tanda tangan, diketahui Kepala TPQ'],
+    },
+  },
+  {
+    id: '2026-11-susulan',
+    date: '2026-11-30',
+    title: 'Ujian susulan: konfirmasi wali dan surat pernyataan bertanda tangan',
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'susulan', guru: 'susulan', wali: 'susulan-wali' },
+    points: {
+      admin: ['Tanyakan dulu ke wali santri yang belum lulus sebelum mengikutkan ulang', 'Hanya yang sudah tanda tangan yang bisa diikutkan'],
+      guru: ['Buka konfirmasi dari panel Munaqosyah, beri saran per santri', 'Jawaban wali dikirim ke WA Antum'],
+      wali: ['Jawab ikut / belum / bertanya dari portal', 'Bila ikut: baca surat pernyataan lalu tanda tangan dari HP'],
+    },
+  },
+  {
+    id: '2026-11-tautkan',
+    date: '2026-11-30',
+    title: 'Pengurus bisa menautkan nomor WA wali',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'tautkan-wali', guru: 'tautkan-wali' },
+    points: {
+      admin: ['Ketik nomor wali, periksa, tautkan; kabar TPQ langsung masuk ke WA beliau'],
+      guru: ['Untuk santri jilid Antum: tombol "Tautkan nomor" di Data Wali Santri dan panel Munaqosyah'],
+    },
+  },
+  {
+    id: '2026-11-nyaman',
+    date: '2026-11-30',
+    title: 'Isian tidak mudah hilang, angka Kegiatan lebih tepat',
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'isian-aman', guru: 'isian-aman', wali: 'kegiatan-wali' },
+    points: {
+      admin: ['Pop-up berisi tulisan tidak tertutup karena tersenggol; membatalkan selalu ditanya dulu'],
+      guru: ['Pop-up berisi tulisan tidak tertutup karena tersenggol; membatalkan selalu ditanya dulu'],
+      wali: ['Angka di "Kegiatan & tabungan" hanya untuk yang perlu Ayah/Bunda lakukan atau hasil baru', 'Tulisan yang belum dikirim tidak hilang karena tersenggol'],
+    },
+  },
+  {
     id: '2026-11-munaqosyah',
     date: '2026-11-29',
     title: 'Munaqosyah: dari nomor peserta sampai PDF hasil dan naik Marhalah',
-    roles: ['admin', 'guru'],
-    topics: { admin: 'munaqosyah-admin', guru: 'munaqosyah-guru' },
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'munaqosyah-admin', guru: 'munaqosyah-guru', wali: 'munaqosyah-wali' },
     points: {
       admin: ['Menu Munaqosyah dengan tahapan dari persiapan sampai umumkan hasil', 'Link grup WA (hanya yang lulus) dan link pribadi rincian nilai per santri, tanpa login', 'Akses khusus baru "Munaqosyah" untuk guru pengurus'],
-      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes', 'Umumkan hasil: WA otomatis ke wali tertaut + link grup untuk dibagikan', 'Wali bisa menyukai dan berkomentar di halaman hasil; balas dari tab Munaqosyah (komentar wali juga dikirim lewat WA)', 'Unggah foto SK, PDF hasil, naikkan ke Marhalah', 'Konfirmasi susulan ke wali sebelum mengikutkan ulang; jawaban wali dikirim ke WA Antum'],
+      guru: ['Bagi yang diberi akses Munaqosyah: nomor peserta otomatis dan input nilai + / − di HP setelah tes', 'Umumkan hasil: WA otomatis ke wali tertaut + link grup untuk dibagikan', 'Wali bisa menyukai dan berkomentar di halaman hasil; balas dari tab Munaqosyah (komentar wali juga dikirim lewat WA)', 'Unggah foto SK, PDF hasil, naikkan ke Marhalah'],
+      wali: ['Hasil munaqosyah ananda lewat link pribadi di WA dan di portal', 'Unduh PDF Laporan Hasil Munaqosyah, suka dan beri komentar'],
     },
   },
   {
@@ -58,6 +119,104 @@ export const RELEASES = [
 ]
 
 const shot = (file, caption) => ({ src: `/panduan/${file}.jpg`, caption })
+const wideShot = (file, caption) => ({ ...shot(file, caption), wide: true }) // a laptop screen
+const by = (who, text) => ({ who, text }) // one step of a `flow`
+
+/* ------------------------------------------------------------------ admin + guru */
+const DRILL = {
+  id: 'drill',
+  title: 'Drill bersama (tes satu jilid sekaligus)',
+  summary: 'Satu jilid membaca halaman yang sama. Atur sekali untuk semua, ubah hanya santri yang berbeda, simpan sekali.',
+  flow: [
+    by('Guru', 'Atur halaman dari–sampai'),
+    by('Guru', 'Beri nilai dan catatan untuk semua'),
+    by('Guru', 'Ubah yang berbeda saja, lalu "Simpan drill"'),
+    by('Wali', 'Melihat di Kartu Prestasi berlabel Drill'),
+  ],
+  steps: [
+    'Pilih "Drill bersama" (di sebelah "Tes satu-satu") saat mengisi KBM atau di halaman Tes mengaji. Di Absen Santri, mode "Tes mengaji", tombolnya ada di tiap kelompok jilid.',
+    'Di bagian "Yang dibaca": pilih jilid dan halaman dari–sampai. Untuk Marhalah: surat serta ayatnya.',
+    'Di bagian "Nilai untuk semua": ketuk nilai dan catatan cepat (boleh dikosongkan).',
+    'Di bagian "Santri": hilangkan centang yang tidak ikut. Untuk yang berbeda, tekan "Ubah" (di layar yang lebar nilainya langsung ada di baris) lalu pilih nilai, "Perlu ulang", atau catatan.',
+    'Tekan "Simpan drill". Di KBM, "Isi dari tes" menuliskannya ke jurnal.',
+  ],
+  tips: [
+    'Drill tidak disimpan otomatis: belum ada yang tercatat sebelum "Simpan drill" ditekan.',
+    'Santri yang tidak diubah dianggap lancar dengan nilai bersama. Mengganti nilai bersama tidak menimpa santri yang sudah dibedakan.',
+    'Halaman pribadi santri tidak bergeser dan nilai drill tidak masuk rata-rata tes pribadi.',
+    'Santri titipan dari jilid lain tidak dicentang otomatis.',
+    'Drill berikutnya dimulai dari halaman setelah drill terakhir. Waktu pengisian sama dengan tes biasa.',
+  ],
+  shots: [
+    shot('guru-drill-atur', '① pilih Drill bersama ② halaman dari–sampai ③ nilai untuk semua'),
+    shot('guru-drill-santri', '① hilangkan centang yang tidak ikut ② "Ubah" yang berbeda ③ simpan'),
+    wideShot('guru-drill-laptop', 'Di laptop (halaman Tes mengaji): pengaturan di kiri, santri di kanan'),
+  ],
+}
+
+const SUSULAN = {
+  id: 'susulan',
+  title: 'Ujian susulan: konfirmasi wali & tanda tangan',
+  summary: 'Sebelum santri yang belum lulus diikutkan ulang, walinya ditanya dulu dan menandatangani surat pernyataan.',
+  flow: [
+    by('Guru', 'Buka konfirmasi dan beri saran'),
+    by('Wali', 'Menjawab: ikut, belum, atau bertanya'),
+    by('Wali', 'Bila ikut: tanda tangan surat di portal'),
+    by('Guru', 'Setelah jadwal keluar: ikutkan yang sudah tanda tangan'),
+  ],
+  steps: [
+    'Setelah hasil diumumkan, buka kegiatan di menu Munaqosyah lalu cari "Konfirmasi susulan".',
+    'Tekan "Buka konfirmasi susulan": tulis catatan untuk wali, periksa poin surat pernyataan (satu baris = satu poin), beri saran per santri bila perlu.',
+    'Wali tertaut dikirimi WA. Untuk yang belum tertaut: "Tautkan nomor", atau "Salin pesan" lalu kirim sendiri (jangan ke grup).',
+    'Pantau kotak rekap: Sudah TTD, Belum TTD, Menunggu, dan yang bertanya. "Ingatkan yang belum menjawab" mengirim WA pengingat.',
+    'Wali menjawab lewat telepon atau langsung: "Catat jawaban". Jawaban ikut tetap perlu tanda tangan wali.',
+    '"Tutup konfirmasi" bila sudah selesai. Setelah jadwal dari pusat keluar, pilih kegiatan susulannya lalu "Ikutkan yang sudah tanda tangan".',
+  ],
+  tips: [
+    '"Lihat surat" membuka surat berkop TPQ yang sudah ditandatangani wali dan Kepala TPQ; bisa dicetak.',
+    'Mengubah poin tidak mengubah surat yang sudah ditandatangani. Bila wali berganti jawaban, suratnya batal.',
+    'Kepala TPQ dipilih admin di menu Rapor, dan beliau menyimpan tanda tangannya di Profil Saya.',
+  ],
+  shots: [
+    shot('guru-susulan-buka', '① catatan ② poin surat ③ saran per santri'),
+    shot('guru-susulan', '① rekap jawaban ② tindakan per santri'),
+  ],
+}
+
+const TAUTKAN = {
+  id: 'tautkan-wali',
+  title: 'Menautkan nomor WA wali',
+  summary: 'Admin atau guru jilidnya bisa menautkan nomor wali, agar kabar TPQ masuk ke WA beliau tanpa menunggu wali memasukkan kode.',
+  flow: [
+    by('Guru', 'Ketik nomor WA wali'),
+    by('Guru', 'Periksa, lalu tautkan'),
+    by('Wali', 'Menerima WA sekitar 2 menit kemudian'),
+    by('Wali', 'Masuk portal dengan nomor itu'),
+  ],
+  steps: [
+    'Buka Data Wali Santri, cari santrinya, tekan "Tautkan nomor" (juga ada di panel Munaqosyah dan Konfirmasi susulan).',
+    'Ketik nomor WhatsApp, pilih Ibu / Ayah / Wali, isi nama bila tahu.',
+    'Tekan "Periksa & tautkan", cocokkan nomornya dan anak lain yang sudah memakai nomor itu, lalu setujui.',
+  ],
+  tips: [
+    'Pemilik nomor bisa melihat data ananda, jadi pastikan nomornya benar. Paling banyak 2 nomor wali per santri.',
+    'Salah nomor? Tekan "Lepas". Bila dilepas sebelum WA terkirim, pesannya ikut batal.',
+  ],
+  shots: [shot('guru-tautkan', '① nomor ② hubungan ③ periksa & tautkan')],
+}
+
+const ISIAN_AMAN = {
+  id: 'isian-aman',
+  title: 'Isian yang belum disimpan aman',
+  summary: 'Tulisan Antum tidak hilang karena tersenggol di luar pop-up.',
+  steps: [
+    'Mengetuk area gelap di luar pop-up yang sudah diisi tidak menutupnya; pop-up hanya bergoyang.',
+    'Untuk membatalkan, tekan × atau Batal. Muncul pertanyaan "Buang isian ini?": pilih "Lanjut mengisi" bila tidak sengaja.',
+    'Pindah halaman, tombol kembali, atau menutup tab saat masih ada isian juga ditanya dulu.',
+  ],
+  tips: ['Ini bukan simpan otomatis: tetap tekan tombol Simpan / Kirim.'],
+  shots: [shot('guru-isian-aman', 'Pertanyaan sebelum isian dibuang')],
+}
 
 /* ------------------------------------------------------------------ wali */
 const WALI = {
@@ -79,7 +238,7 @@ const WALI = {
         { label: 'Kartu prestasi', desc: 'Catatan tes mengaji harian, posisi halaman, dan paraf.' },
         { label: 'Izin / sakit', desc: 'Ajukan atau batalkan izin ananda.' },
         { label: 'Rapor & jilid', desc: 'Rapor yang sudah terbit dan riwayat jilid.' },
-        { label: 'Kegiatan & tabungan', desc: 'Kegiatan yang diikuti (munaqosyah, dll) dan tabungannya.' },
+        { label: 'Kegiatan & tabungan', desc: 'Kegiatan yang diikuti (munaqosyah, dll) dan tabungannya. Angka oranye = ada yang perlu dilihat.' },
         { label: 'Riwayat & materi', desc: 'Kehadiran per bulan dan materi yang diajarkan.' },
       ],
     },
@@ -97,7 +256,7 @@ const WALI = {
       title: 'Beranda: semua tentang ananda',
       summary: 'Setiap ananda punya satu kartu: kehadiran bulan ini dan empat tombol cepat.',
       steps: ['Lihat jumlah hadir, izin, sakit, dan alfa bulan ini.', 'Tombol Kartu prestasi menampilkan angka bila ada tes yang belum diparaf.', 'Ketuk "Riwayat & materi" untuk melihat materi yang diajarkan.'],
-      shots: [shot('wali-beranda', 'Beranda wali dengan kartu ananda')],
+      shots: [shot('wali-beranda', '① kartu prestasi ② izin ③ rapor ④ kegiatan & tabungan')],
     },
     {
       id: 'kps-wali',
@@ -107,11 +266,12 @@ const WALI = {
         'Dari Beranda, ketuk "Kartu prestasi".',
         'Lihat posisi ananda sekarang (misalnya Jilid 3 halaman 16 dari 36) dan riwayat tes.',
         'Setiap tes berisi halaman, Lanjut / Ulang, nilai (bila diisi), catatan, dan paraf ustadz/ustadzah.',
+        'Berlabel "Drill" artinya ananda membaca bersama teman sejilidnya pada halaman yang sama. Posisi halaman ananda sendiri tidak berubah.',
         'Tekan "Paraf" pada satu tes, atau "Paraf semua" untuk semua yang belum.',
         'Butuh versi kertas? Tekan "Cetak / PDF" lalu pilih "Simpan sebagai PDF".',
       ],
-      tips: ['Kriteria nilai: A 8,6–10, B 7,6–8,5, C 7,5 ke bawah. Nilai boleh tidak diisi ustadz/ustadzah.', 'Paraf tercatat atas akun dan waktunya.'],
-      shots: [shot('wali-kartu', 'Kartu prestasi ananda'), shot('wali-kartu-cetak', 'Kartu prestasi versi cetak (A4)')],
+      tips: ['Kriteria nilai: A 8,6–10, B 7,6–8,5, C 7,5 ke bawah. Nilai boleh tidak diisi ustadz/ustadzah.', 'Nilai drill dihitung terpisah dari tes pribadi.', 'Paraf tercatat atas akun dan waktunya.'],
+      shots: [shot('wali-kartu', 'Kartu prestasi, termasuk tes berlabel Drill'), shot('wali-kartu-cetak', 'Kartu prestasi versi cetak (A4)')],
     },
     {
       id: 'kabar-wa',
@@ -164,6 +324,46 @@ const WALI = {
       steps: ['Akun > pilih nama ananda untuk melihat / mengubah data.', 'Akun > Tambah anak lain: ketik kode dari slip kertas, atau minta kodenya ke ustadz/ustadzah.'],
     },
     {
+      id: 'kegiatan-wali',
+      title: 'Kegiatan: arti angka oranye',
+      summary: 'Angka di "Kegiatan & tabungan" menunjukkan hal yang menunggu Ayah/Bunda.',
+      steps: [
+        'Angka muncul bila ada konfirmasi ujian susulan atau surat yang belum ditandatangani, biaya yang belum lunas, atau hasil yang baru diumumkan.',
+        'Ketuk baris di bawah tombol untuk langsung ke halamannya.',
+        'Angka "hasil baru" hilang setelah halaman Kegiatan dibuka; yang lain hilang setelah urusannya selesai.',
+      ],
+      tips: ['Kegiatan yang sudah selesai tanpa tanggungan tidak tampil lagi di Beranda setelah 14 hari.'],
+      shots: [shot('wali-kegiatan', '① angka yang perlu dilihat ② ketuk barisnya')],
+    },
+    {
+      id: 'munaqosyah-wali',
+      title: 'Hasil munaqosyah ananda',
+      summary: 'Hasil ujian bisa dibuka dari link pribadi di WhatsApp atau dari portal.',
+      steps: [
+        'Sebelum jam pengumuman, halaman hasil menampilkan hitung mundur.',
+        'Setelah diumumkan, buka link pribadi dari WA, atau di portal: Kegiatan & tabungan > "Lihat rincian hasil".',
+        'Tekan "Unduh Hasil Munaqosyah (PDF)" lalu pilih "Simpan sebagai PDF".',
+        'Gulir untuk melihat nilai tiap formulir beserta keterangan penguji.',
+        'Boleh disukai. Komentar ditulis lewat link pribadi ananda; balasan pengurus juga dikirim ke WA.',
+      ],
+      tips: ['Link pribadi memuat nilai ananda, jadi jangan diteruskan ke grup. Halaman untuk grup hanya menampilkan santri yang lulus.'],
+      shots: [shot('wali-hasil', 'Halaman hasil pribadi dan tombol unduh PDF')],
+    },
+    {
+      id: 'susulan-wali',
+      title: 'Ujian susulan: menjawab & tanda tangan',
+      summary: 'Bila ananda belum lulus, ustadz/ustadzah menanyakan apakah ananda ikut ujian susulan.',
+      flow: [by('Guru', 'Bertanya lewat WA dan portal'), by('Wali', 'Pilih: ikut, belum, atau bertanya'), by('Wali', 'Bila ikut: tanda tangan surat'), by('Guru', 'Mendaftarkan saat jadwal keluar')],
+      steps: [
+        'Buka link di WA, atau di Beranda ketuk "Konfirmasi susulan" pada kartu ananda.',
+        'Baca saran ustadz/ustadzah, lalu pilih jawaban.',
+        'Memilih ikut: masuk portal dengan nomor WhatsApp, baca surat pernyataan, centang setuju, tulis nama lengkap, tanda tangan, lalu "Tanda tangani & kirim".',
+        'Surat bisa dibuka dan diunduh kapan saja lewat "Lihat / unduh surat".',
+      ],
+      tips: ['Belum punya tanda tangan digital? Gambar langsung di halaman itu.', 'Jawaban masih bisa diubah selama konfirmasi dibuka. Mengubah dari ikut membuat surat batal.', 'Nomor belum tertaut? Minta ustadz/ustadzah menautkannya.'],
+      shots: [shot('wali-susulan', '① saran ② pilih jawaban'), shot('wali-susulan-ttd', '① centang setuju ② nama ③ tanda tangan, lalu kirim'), shot('wali-susulan-surat', 'Surat yang sudah ditandatangani')],
+    },
+    {
       id: 'lainnya-wali',
       title: 'Pengumuman, kegiatan, tabungan, saran',
       summary: 'Info lain dari TPQ dalam satu portal.',
@@ -181,8 +381,8 @@ const GURU = {
       title: 'Mengajar',
       items: [
         { label: 'Absensi Saya', to: '/dashboard/attendance', desc: 'Tandai hadir / izin / sakit Antum. Hadir dibuka saat sesi Antum dimulai.' },
-        { label: 'KBM / Mengajar', to: '/dashboard/kbm', desc: 'Kalender KBM; isi KBM: absen santri + jurnal (materi, catatan untuk wali).' },
-        { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen santri per sesi (PJ Absen), titip santri, dan mode "Tes mengaji".' },
+        { label: 'KBM / Mengajar', to: '/dashboard/kbm', desc: 'Kalender KBM; isi KBM: absen santri, tes mengaji / drill, dan jurnal (materi, catatan untuk wali).' },
+        { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen santri per sesi (PJ Absen), titip santri, dan mode "Tes mengaji" (satu-satu atau drill).' },
         { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Izin/sakit dari wali dan yang dicatat guru.' },
         { label: 'Rapor', to: '/dashboard/rapor', desc: 'Isi rapor santri jilid Antum saat periode dibuka admin.' },
       ],
@@ -229,20 +429,20 @@ const GURU = {
       id: 'kps-guru',
       title: 'Tes mengaji (Kartu Prestasi)',
       summary: 'Pengganti kartu prestasi kertas. Isi yang dites saja, tidak wajib semua santri.',
+      flow: [by('Guru', 'Absen santri'), by('Guru', 'Ketuk Lanjut / Ulang (tersimpan)'), by('Guru', '"Isi dari tes" ke jurnal, simpan KBM'), by('Wali', 'Dikabari sekitar 45 menit setelah sesi')],
       steps: [
         'Paling mudah saat mengisi KBM: di Daily Workspace, di bawah tiap santri yang Hadir ada baris "Tes mengaji". Tersimpan saat diketuk, lalu tekan "Isi dari tes" untuk menuliskannya ke jurnal.',
         'KBM yang sudah tersimpan: buka tanggalnya di kalender KBM, tekan "Tes mengaji".',
-        'Drill bersama (satu jilid membaca halaman yang sama): pilih "Drill bersama", atur halaman dari–sampai dan nilai untuk semua, ubah hanya santri yang berbeda ("Perlu ulang" bila perlu), lalu "Simpan drill". Di Absen Santri tombolnya ada di tiap kelompok jilid.',
-        'Drill tidak menggeser halaman pribadi santri dan tidak dihitung dalam rata-rata; di Kartu Prestasi wali tampil dengan label Drill.',
         'Bisa juga di Absen Santri, mode "Tes mengaji" (untuk guru pengganti atau yang membantu). Yang tampil hanya santri yang sudah ditandai hadir.',
         'Ketuk Lanjut (lanjut halaman berikutnya) atau Ulang (mengulang halaman yang sama). Halaman terisi otomatis dari tes terakhir.',
         'Santri yang belum pernah dites: ketuk "Atur hal." sekali untuk memilih jilid & halamannya.',
         'Ikon pensil: isi nilai (boleh kosong, kriteria A/B/C otomatis), catatan cepat, atau tes Al-Qur\'an / hafalan (surat & ayat).',
         'Ketuk pilihan yang sama lagi untuk membatalkan tes.',
       ],
-      tips: ['Paraf ustadz/ustadzah otomatis atas nama Antum.', 'Lupa saat KBM? Bisa diisi sampai 24.00, atau besok sampai 12.00 dengan memilih tanggal kemarin.', 'Wali dikabari lewat WA sekitar 45 menit setelah sesi; masih bisa dibetulkan sebelum itu.', 'Sinyal putus? Ketukan disimpan dan dikirim ulang otomatis.'],
-      shots: [shot('guru-tes', 'Mode Tes mengaji: Lanjut / Ulang'), shot('guru-tes-sheet', 'Nilai, catatan, dan jenis tes')],
+      tips: ['Satu jilid membaca halaman yang sama? Pakai "Drill bersama" (topik di bawah).', 'Paraf ustadz/ustadzah otomatis atas nama Antum.', 'Lupa saat KBM? Bisa diisi sampai 24.00, atau besok sampai 12.00 dengan memilih tanggal kemarin.', 'Wali dikabari lewat WA sekitar 45 menit setelah sesi; masih bisa dibetulkan sebelum itu.', 'Sinyal putus? Ketukan disimpan dan dikirim ulang otomatis.'],
+      shots: [shot('guru-tes-kbm', 'Saat mengisi KBM: ① cara tes ② halaman ③ Lanjut / Ulang'), shot('guru-tes', 'Di Absen Santri: ① Tes mengaji ② Drill per jilid'), shot('guru-tes-sheet', 'Nilai, catatan, dan jenis tes')],
     },
+    DRILL,
     {
       id: 'kbm',
       title: 'KBM & jurnal',
@@ -253,16 +453,20 @@ const GURU = {
       id: 'munaqosyah-guru',
       title: 'Munaqosyah (akses khusus)',
       summary: 'Guru yang diberi akses Munaqosyah mengurus seluruh kegiatan munaqosyah dari HP.',
+      flow: [by('Guru', 'Peserta & data tes'), by('Guru', 'Nomor peserta'), by('Guru', 'Input nilai setelah tes'), by('Guru', 'Pratinjau, lalu umumkan'), by('Wali', 'Melihat hasil'), by('Guru', 'SK, PDF, naik Marhalah / susulan')],
       steps: [
         'Buka Munaqosyah, tekan "+ Munaqosyah baru", isi biaya dan buku tabungan bila ada, lalu tambah peserta.',
         'Tab Munaqosyah: isi Data tes (tanggal, tempat, penyelenggara, nomor SK).',
         'Saat panitia memberi nomor: tekan "Atur nomor", isi nomor pertama (mis. 290) dan urutannya; nomor berikutnya terisi sendiri. Tekan "Umumkan ke wali" bila sudah waktunya.',
         'Setelah tes: tekan nama santri, lalu isi tiap formulir dengan tombol + / − untuk salah Jali (×3) dan Khofi (×1). Nilai dan Lulus / Belum lulus (Program Inti ≥ 70) terhitung sendiri.',
         'Bila semua nilai lengkap: tekan "Pratinjau tampilan wali" untuk melihat halaman yang nanti dibuka wali, lalu "Jadwalkan pengumuman" (pilih jam tayang; Antum langsung menerima WA pratinjau, wali menunggu jamnya) atau "Umumkan sekarang".',
-        'Saat diumumkan: tekan "Umumkan sekarang" atau tunggu jadwalnya. Wali tertaut menerima WA berisi hasil dan link rincian nilai. Salin "pesan grup" untuk grup WA wali (hanya menampilkan yang lulus), dan "Salin" per santri untuk wali yang belum tertaut.',
+        'Saat diumumkan, wali tertaut menerima WA berisi hasil dan link rincian nilai. Salin "pesan grup" untuk grup WA wali (hanya menampilkan yang lulus), dan "Salin" per santri untuk wali yang belum tertaut.',
+        'Sesudahnya: unggah foto SK, naikkan yang lulus ke Marhalah, dan tanyakan susulan untuk yang belum lulus (topik di bawah).',
       ],
       tips: ['Input nilai terkunci sampai tanggal tes; bila tes sudah lewat tapi tanggal belum diisi, tekan "Tes sudah selesai".', 'Nilai tersimpan otomatis dan belum terlihat wali sampai hasil diumumkan.', 'Formulir tanpa salah: tekan "Tandai sudah dinilai".'],
+      shots: [shot('guru-munaq', 'Tahapan munaqosyah di satu halaman'), shot('guru-munaq-nilai', 'Mengisi nilai dengan tombol + / −')],
     },
+    SUSULAN,
     {
       id: 'rapor-guru',
       title: 'Mengisi rapor',
@@ -287,8 +491,9 @@ const GURU = {
       id: 'wali-guru',
       title: 'Data wali & menghubungi wali',
       summary: 'Bantu wali tertaut ke portal dan periksa data ananda.',
-      steps: ['Data Wali Santri: periksa data yang dikirim wali (verifikasi / minta perbaikan), buat kode tautan, atau "Tautkan nomor": ketik nomor WA wali (diperiksa dulu), wali dikabari lewat WA; salah nomor dibatalkan lewat "Lepas".', 'Hubungi Wali: chat WhatsApp atau telepon dari HP Antum.'],
+      steps: ['Data Wali Santri: periksa data yang dikirim wali (verifikasi / minta perbaikan), buat kode tautan, atau tautkan nomor wali (topik di bawah).', 'Hubungi Wali: chat WhatsApp atau telepon dari HP Antum.'],
     },
+    TAUTKAN,
     {
       id: 'ttd',
       title: 'Tanda tangan saya',
@@ -297,6 +502,7 @@ const GURU = {
       tips: ['Kepala TPQ yang dipilih admin punya kotak kedua: tanda tangan resmi untuk rapor.'],
       shots: [shot('guru-ttd', 'Tanda tangan di Profil Saya')],
     },
+    ISIAN_AMAN,
   ],
 }
 
@@ -319,7 +525,7 @@ const ADMIN = {
     {
       title: 'Belajar Mengajar',
       items: [
-        { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen semua sesi, audit, liburkan sesi, mode Tes mengaji.' },
+        { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen semua sesi, audit, liburkan sesi, mode Tes mengaji (satu-satu atau drill).' },
         { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Semua izin/sakit santri.' },
         { label: 'Monitor KBM', to: '/dashboard/kbm-monitor', desc: 'Kelengkapan KBM setiap guru.' },
         { label: 'Rekap Absensi Guru', to: '/dashboard/admin-attendance', desc: 'Absensi guru per bulan, unduh PDF/Excel.' },
@@ -363,15 +569,20 @@ const ADMIN = {
     {
       id: 'munaqosyah-admin',
       title: 'Munaqosyah',
-      summary: 'Kegiatan munaqosyah punya tahapan sendiri: persiapan, nomor peserta, hari tes, input nilai.',
+      summary: 'Kegiatan munaqosyah punya tahapan sendiri, dari persiapan sampai pengumuman dan tindak lanjut.',
+      flow: [by('Admin', 'Peserta & data tes'), by('Guru', 'Nomor peserta'), by('Guru', 'Input nilai setelah tes'), by('Guru', 'Pratinjau, lalu umumkan'), by('Wali', 'Melihat hasil'), by('Admin', 'SK, PDF, naik Marhalah / susulan')],
       steps: [
         'Menu Munaqosyah: buat munaqosyah, peserta, dan biaya (tersambung ke buku tabungan) seperti kegiatan biasa.',
         'Tab Munaqosyah menampilkan tahapan. Nomor peserta disembunyikan dari wali sampai ditekan "Umumkan ke wali".',
         'Nilai baru bisa diisi setelah tes; hasilnya belum terlihat wali.',
-        'Beri guru akses khusus "Munaqosyah" di Akun Pengguna agar ia bisa mengurus semua munaqosyah.',
+        'Umumkan sekarang atau jadwalkan. Status Lulus / Belum lulus tampil di portal, wali tertaut menerima WA, grup mendapat link berisi yang lulus saja. Pengumuman bisa ditarik kembali.',
+        'Dokumen & tindak lanjut: unggah foto SK per santri (terlampir di PDF), naikkan yang lulus ke Marhalah, dan tanyakan susulan (topik di bawah).',
+        'Beri guru akses khusus "Munaqosyah" di Akun Pengguna agar bisa mengurus semua munaqosyah.',
       ],
-      tips: ['Lulus bila Program Inti ≥ 70.', 'Komentar & suka: tekan "Yang menyukai" untuk melihat siapa saja (hanya guru Munaqosyah dan admin).', 'Pengumuman bisa dijadwalkan: guru yang menjadwalkan dan pembuat kegiatan menerima WA pratinjau, wali melihat hasil dan menerima WA tepat pada jamnya.', 'Umumkan hasil: status Lulus / Belum lulus ke portal wali, WA ke wali tertaut, link grup (hanya yang lulus) dan link pribadi per santri. Bisa ditarik kembali.', 'Halaman hasil bisa disukai dan dikomentari wali (dari link pribadi). Balas atau hapus di bagian Komentar & suka; balasan juga dikirim lewat WA ke wali itu.', 'Konfirmasi susulan: tanyakan wali santri yang belum lulus (saran per santri, WA ke wali tertaut, salin pesan untuk yang belum tertaut, pengingat, catat jawaban lisan), jawaban "ikut" disahkan wali dengan tanda tangan di surat pernyataan berkop TPQ (poinnya bisa diedit guru), tutup bila selesai, lalu "Ikutkan yang sudah tanda tangan" setelah jadwal dari pusat keluar.', 'Dokumen & tindak lanjut: unggah foto SK asli per santri (terlampir di PDF), naikkan yang lulus ke Marhalah sekaligus. Wali mengunduh PDF Laporan Hasil Munaqosyah dari link pribadinya (ditandatangani Kepala TPQ seperti rapor).'],
+      tips: ['Lulus bila Program Inti ≥ 70.', 'Jadwal pengumuman: yang menjadwalkan dan pembuat kegiatan menerima WA pratinjau; wali melihat hasil tepat pada jamnya.', 'Halaman hasil bisa disukai dan dikomentari wali. Balas atau hapus di bagian Komentar & suka; "Yang menyukai" hanya untuk pengurus.', 'PDF Laporan Hasil Munaqosyah ditandatangani Kepala TPQ seperti rapor.'],
+      shots: [shot('guru-munaq', 'Tahapan munaqosyah di satu halaman'), shot('guru-munaq-nilai', 'Mengisi nilai dengan tombol + / −')],
     },
+    SUSULAN,
     {
       id: 'rapor-admin',
       title: 'Rapor: dari membuka periode sampai kenaikan jilid',
@@ -391,15 +602,19 @@ const ADMIN = {
       id: 'kps-admin',
       title: 'Kartu Prestasi (tes mengaji harian)',
       summary: 'Diisi guru saat KBM atau di Absen Santri > Tes mengaji; wali melihat dan memaraf di portal.',
+      flow: [by('Guru', 'Mengetes saat KBM'), by('Wali', 'Dikabari WA sekitar 45 menit setelah sesi'), by('Wali', 'Melihat dan memaraf di portal')],
       steps: ['Admin bisa mengisi atau membetulkan tes kapan saja dari Absen Santri (pilih tanggal & sesi, mode Tes mengaji).', 'Pesan WA ke wali tampil di Pusat WhatsApp > Riwayat & Antrean (kategori Info wali).'],
-      tips: ['Wali memilih sendiri kabar harian / mingguan / tidak usah di portal.'],
+      tips: ['Wali memilih sendiri kabar harian / mingguan / tidak usah di portal.', 'Cetak Kartu Prestasi memuat tanda tangan guru (tanpa nama) dan Mengetahui Kepala TPQ.'],
+      shots: [shot('guru-tes', '① mode Tes mengaji ② Drill per jilid')],
     },
+    DRILL,
     {
       id: 'pendaftaran-admin',
       title: 'Pendaftaran santri baru',
       summary: 'Dari pendaftar online sampai menjadi santri dengan nomor induk.',
       steps: ['Pendaftaran: hubungi, beri jadwal, lalu "Terima" (nomor induk, wali tertaut otomatis).', '"Daftarkan langsung" untuk pendaftar yang datang ke TPQ.'],
     },
+    TAUTKAN,
     {
       id: 'absen-admin',
       title: 'Absen Santri, izin, dan libur sesi',
@@ -424,6 +639,7 @@ const ADMIN = {
       summary: 'Admin juga bisa menyimpan tanda tangan di Profil (ketuk foto di pojok kanan atas).',
       steps: ['Buka Profil, gulir ke "Tanda tangan saya", coret lalu simpan.'],
     },
+    ISIAN_AMAN,
   ],
 }
 
