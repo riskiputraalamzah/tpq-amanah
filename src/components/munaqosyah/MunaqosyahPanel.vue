@@ -809,7 +809,8 @@ function followLine(r) {
   if (f?.kind === 'ulang') return `Ikut: ${f.targetTitle}`
   if (r.status === 'lulus') return 'Lulus · belum dinaikkan'
   const answer = r.retake?.answer?.value
-  return answer === 'ikut' ? 'Belum lulus · wali: ikut susulan' : answer === 'belum' ? 'Belum lulus · wali: belum dulu' : 'Belum lulus · belum diikutkan'
+  if (r.retake?.signed) return 'Belum lulus · wali: ikut (sudah TTD)'
+  return answer === 'ikut' ? 'Belum lulus · wali setuju, belum TTD' : answer === 'belum' ? 'Belum lulus · wali: belum dulu' : 'Belum lulus · belum diikutkan'
 }
 
 async function promote() {

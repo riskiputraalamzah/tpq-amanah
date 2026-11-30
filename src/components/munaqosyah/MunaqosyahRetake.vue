@@ -11,12 +11,22 @@
 
     <p v-if="retake.enrolled" class="mqr-done" role="status">Alhamdulillah, ananda sudah didaftarkan di <strong>{{ retake.enrolled }}</strong>.</p>
 
+    <template v-else-if="retake.signed">
+      <div class="mqr-done" role="status">
+        <small>Surat pernyataan sudah ditandatangani</small>
+        <strong>Ananda ikut susulan</strong>
+        <span>Oleh {{ retake.signed.by }}</span>
+      </div>
+      <router-link :to="portal" class="mqr-link">Lihat surat atau ubah lewat portal wali</router-link>
+    </template>
+
     <template v-else-if="retake.answer && !editing">
       <div class="mqr-done" role="status">
         <small>Jawaban Bapak/Ibu sudah diterima</small>
         <strong>{{ retake.answer.label }}</strong>
         <span v-if="retake.answer.note">“{{ retake.answer.note }}”</span>
       </div>
+      <router-link v-if="retake.open && retake.answer.value === 'ikut'" :to="portal" class="mqr-btn">Tanda tangani surat pernyataan</router-link>
       <button v-if="retake.open" type="button" class="mqr-link" @click="edit">Ubah jawaban</button>
       <p v-else class="mqr-muted">Konfirmasi sudah ditutup. Hubungi ustadz/ustadzah bila ingin mengubah.</p>
     </template>
@@ -29,11 +39,15 @@
           <span>{{ o.label }}</span>
         </label>
       </fieldset>
-      <template v-if="value">
+      <template v-if="value === 'ikut'">
+        <p class="mqr-sign">Persetujuan ikut disahkan dengan <strong>tanda tangan</strong> di surat pernyataan. Lanjutkan di portal wali (masuk dengan nomor WhatsApp Bapak/Ibu).</p>
+        <router-link :to="portal" class="mqr-btn">Lanjut: baca & tanda tangani</router-link>
+      </template>
+      <template v-else-if="value">
         <label for="mqr-text">{{ value === 'tanya' ? 'Pertanyaan Bapak/Ibu' : 'Pesan untuk ustadz/ustadzah (boleh dikosongkan)' }}</label>
         <textarea id="mqr-text" v-model="note" rows="3" maxlength="600" :required="value === 'tanya'"></textarea>
       </template>
-      <button type="submit" class="mqr-btn" :disabled="sending || !value || (value === 'tanya' && note.trim().length < 3)">{{ sending ? 'Mengirim…' : 'Kirim jawaban' }}</button>
+      <button v-if="value !== 'ikut'" type="submit" class="mqr-btn" :disabled="sending || !value || (value === 'tanya' && note.trim().length < 3)">{{ sending ? 'Mengirim…' : 'Kirim jawaban' }}</button>
       <p v-if="error" class="mqr-error" role="alert">{{ error }}</p>
     </form>
 
@@ -42,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import api from '@/services/api'
 
 const props = defineProps({
@@ -51,6 +65,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved'])
 
+const portal = computed(() => `/wali/santri/${props.retake.santriId}/susulan/${props.retake.activityId}`)
 const editing = ref(false)
 const value = ref(props.retake.answer?.value || '')
 const note = ref(props.retake.answer?.note || '')
@@ -108,6 +123,9 @@ async function send() {
 .mqr-form textarea { width: 100%; padding: 10px 12px; border: 1px solid rgba(11, 59, 42, 0.22); border-radius: 12px; background: #fff; font: inherit; font-size: 1rem; resize: vertical; }
 .mqr-btn { min-height: 52px; border: 0; border-radius: 14px; background: #0a5c40; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
 .mqr-btn:disabled { opacity: 0.5; cursor: default; }
+a.mqr-btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+a.mqr-link { display: flex; align-items: center; justify-content: center; text-align: center; }
+.mqr-sign { text-align: center; }
 .mqr-link { min-height: 44px; border: 0; background: none; color: #0a5c40; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .mqr-muted { color: #5b6b62; font-size: 0.86rem; text-align: center; }
 .mqr-error { color: #8e1b12; font-size: 0.86rem; }

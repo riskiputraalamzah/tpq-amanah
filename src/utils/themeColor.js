@@ -15,6 +15,7 @@ export const THEME = {
 
 export function themeColorFor(path = '') {
   const p = String(path).split('?')[0]
+  if (p.startsWith('/munaqosyah/surat/') || p.startsWith('/wali/surat-susulan/')) return THEME.print
   if (p === '/dashboard' || p.startsWith('/dashboard/')) return THEME.dashboard
   if (p === '/wali' || p.startsWith('/wali/')) return THEME.wali
   if (p.startsWith('/tabungan/')) return THEME.light

@@ -110,6 +110,8 @@ export function susulanMessage(title, name, note, advice, url) {
     'Mohon konfirmasinya apakah ananda akan ikut:',
     url,
     '',
+    'Bila ikut, Bapak/Ibu menandatangani surat pernyataan di portal wali TPQ (masuk dengan nomor WhatsApp). Bila ananda belum tertaut, mintalah kode tautan ke ustadz/ustadzah.',
+    '',
     'InsyaAllah kami dampingi persiapannya 🤲',
   ].join('\n')
 }

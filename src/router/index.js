@@ -49,6 +49,21 @@ const routes = [
     component: () => import("../views/MunaqosyahPublicView.vue"),
     props: (r) => ({ token: String(r.params.token), mode: "result" }),
   },
+  // The wali's retake statement on the TPQ letterhead (print / PDF): the teacher's copy and the wali's own
+  {
+    path: "/munaqosyah/surat/:activityId/:santriId",
+    name: "SusulanSuratGuru",
+    component: () => import("../views/SusulanSuratView.vue"),
+    meta: { requiresAuth: true, role: "admin", feature: "munaqosyah" },
+    props: (r) => ({ activityId: String(r.params.activityId), santriId: String(r.params.santriId), staff: true }),
+  },
+  {
+    path: "/wali/surat-susulan/:activityId/:santriId",
+    name: "SusulanSuratWali",
+    component: () => import("../views/SusulanSuratView.vue"),
+    meta: { requiresAuth: true, wali: true },
+    props: (r) => ({ activityId: String(r.params.activityId), santriId: String(r.params.santriId) }),
+  },
   {
     path: "/munaqosyah/:token",
     name: "MunaqosyahPublik",
@@ -407,6 +422,8 @@ const routes = [
       { path: "santri/:santriId/progres", name: "WaliProgress", component: () => import("../views/wali/WaliProgress.vue") },
       { path: "santri/:santriId/kegiatan", name: "WaliKegiatan", component: () => import("../views/wali/WaliKegiatan.vue") },
       { path: "santri/:santriId/kegiatan/:activityId/info", name: "WaliKegiatanInfo", component: () => import("../views/wali/WaliKegiatanInfo.vue") },
+      // konfirmasi ujian susulan: answer, and the statement signed with "Tanda tangan saya"
+      { path: "santri/:santriId/susulan/:activityId", name: "WaliSusulan", component: () => import("../views/wali/WaliSusulan.vue"), meta: { hideNav: true } },
       { path: "santri/:santriId/rapor", name: "WaliRapor", component: () => import("../views/wali/WaliRapor.vue") },
       { path: "santri/:santriId/rapor/:periodId", name: "WaliRaporDetail", component: () => import("../views/wali/WaliRaporDetail.vue") },
       { path: "santri/:santriId/rapor/:periodId/cetak", name: "WaliRaporCetak", component: () => import("../views/wali/WaliRaporCetak.vue"), meta: { hideNav: true } },

@@ -26,7 +26,7 @@
           <div class="mqx-row">
             <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
             <strong>{{ r.name }}</strong>
-            <span class="kg-pill" :class="TONE[r.retake.answer?.value || '']">{{ SHORT[r.retake.answer?.value || ''] }}</span>
+            <span class="kg-pill" :class="TONE[stateOf(r)]">{{ PILL[stateOf(r)] }}</span>
           </div>
           <p v-if="r.retake.answer?.note" class="mqx-quote">“{{ r.retake.answer.note }}”</p>
           <small>{{ answerLine(r) }}</small>
@@ -34,6 +34,7 @@
           <div class="mqx-actions">
             <button type="button" class="kg-btn kg-btn-sm" @click="openRecord(r)">Catat jawaban</button>
             <button v-if="confirm.open && r.resultToken" type="button" class="kg-btn kg-btn-sm" :aria-label="`Salin pesan susulan untuk wali ${r.name}`" @click="copy(r)">Salin pesan</button>
+            <router-link :to="letterUrl(r)" class="kg-btn kg-btn-sm mqx-letter" :aria-label="`${r.retake.signed ? 'Lihat surat' : 'Contoh surat'} ${r.name}`">{{ r.retake.signed ? 'Lihat surat' : 'Contoh surat' }}</router-link>
           </div>
         </li>
       </ul>
@@ -47,18 +48,25 @@
       <!-- once the centre has given a date -->
       <div class="mqx-enroll">
         <strong>Setelah jadwal dari pusat keluar</strong>
-        <p v-if="!agreed.length">Belum ada wali yang menjawab <em>ikut</em>.</p>
+        <p v-if="unsigned" class="kg-note is-warn">{{ unsigned }} santri walinya setuju tetapi <strong>belum tanda tangan</strong> di portal wali, jadi belum bisa diikutkan.</p>
+        <p v-if="!agreed.length">Belum ada wali yang menandatangani surat pernyataan.</p>
         <template v-else-if="data.otherMunaqosyah.length">
           <label class="sr-only" for="mqx-next">Kegiatan ujian susulan</label>
           <select id="mqx-next" v-model="target" class="kg-input">
             <option value="" disabled>Pilih kegiatan ujian susulan…</option>
             <option v-for="o in data.otherMunaqosyah" :key="o.id" :value="o.id">{{ o.title }}<template v-if="o.date"> · {{ o.date }}</template></option>
           </select>
-          <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !target" @click="enroll">Ikutkan yang setuju ({{ agreed.length }})</button>
+          <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !target" @click="enroll">Ikutkan yang sudah tanda tangan ({{ agreed.length }})</button>
         </template>
         <p v-else class="kg-note is-warn">Buat dulu kegiatan susulannya di <router-link to="/dashboard/munaqosyah">menu Munaqosyah</router-link>, lalu kembali ke sini.</p>
       </div>
     </template>
+
+    <!-- the signed statements of those already enrolled -->
+    <p v-if="enrolledSigned.length" class="mqx-letters">
+      Surat pernyataan:
+      <router-link v-for="r in enrolledSigned" :key="r.santriId" :to="letterUrl(r)">{{ r.name }}</router-link>
+    </p>
 
     <!-- sheet: open / edit the question -->
     <Teleport to="body">
@@ -72,6 +80,11 @@
             <div class="kg-field">
               <label class="kg-label" for="mqx-note">Catatan untuk wali</label>
               <textarea id="mqx-note" v-model="form.note" class="kg-input" rows="3" maxlength="600" placeholder="Contoh: Jadwal menunggu info dari pusat, biaya menyusul."></textarea>
+            </div>
+            <div class="kg-field">
+              <label class="kg-label" for="mqx-points">Isi surat pernyataan yang ditandatangani wali (satu baris = satu poin)</label>
+              <textarea id="mqx-points" v-model="form.points" class="kg-input mqx-points" rows="7" maxlength="3600"></textarea>
+              <span class="mq-hint">Nomor urut ditambahkan otomatis. Paling banyak 12 poin. Surat yang sudah ditandatangani tidak berubah.</span>
             </div>
             <span class="kg-label">Saran ustadz/ustadzah per santri (boleh dikosongkan)</span>
             <div v-for="r in targets" :key="r.santriId" class="mqx-advice">
@@ -108,7 +121,8 @@
             <button type="button" class="kg-close" aria-label="Tutup" @click="rec = null">×</button>
           </header>
           <div class="kg-sheet-body">
-            <p class="mq-hint">Untuk wali yang menjawab lewat telepon atau langsung.</p>
+            <p class="mq-hint">Untuk wali yang menjawab lewat telepon atau langsung. Jawaban “ikut” tetap perlu tanda tangan wali di portal.</p>
+            <p v-if="rec.saved && rec.signed && rec.value !== 'ikut'" class="kg-note is-warn">Surat pernyataan yang sudah ditandatangani akan menjadi batal.</p>
             <label v-for="o in CHOICES" :key="o.value" class="mqx-choice">
               <input v-model="rec.value" type="radio" name="mqx-value" :value="o.value" @change="pickRecord" />
               <span>{{ o.label }}</span>
@@ -150,8 +164,11 @@ const rec = ref(null)
 const formError = ref('')
 const target = ref('')
 
-const SHORT = { ikut: 'Ikut', belum: 'Belum dulu', tanya: 'Bertanya', '': 'Menunggu' }
-const TONE = { ikut: 'is-ok', belum: 'is-idle', tanya: 'is-warn', '': 'is-info' }
+// a yes counts once the statement is signed
+const stateOf = (r) => (r.retake.signed ? 'ttd' : r.retake.answer?.value === 'ikut' ? 'setuju' : r.retake.answer?.value || '')
+const SHORT = { ttd: 'Sudah TTD', setuju: 'Belum TTD', belum: 'Belum dulu', tanya: 'Bertanya', '': 'Menunggu' }
+const PILL = { ...SHORT, ttd: 'Ikut · TTD ✓', setuju: 'Setuju, belum TTD' }
+const TONE = { ttd: 'is-ok', setuju: 'is-warn', belum: 'is-idle', tanya: 'is-warn', '': 'is-info' }
 const CHOICES = [
   { value: 'ikut', label: 'Ya, ananda ikut susulan' },
   { value: 'belum', label: 'Belum dulu, ingin belajar lagi' },
@@ -164,18 +181,24 @@ const confirm = computed(() => props.data.retakeConfirm)
 const notPassed = computed(() => props.data.participants.filter((r) => r.status === 'tidak_lulus'))
 const targets = computed(() => notPassed.value.filter((r) => r.followUp?.kind !== 'ulang'))
 const enrolledCount = computed(() => notPassed.value.length - targets.value.length)
-const agreed = computed(() => targets.value.filter((r) => r.retake.answer?.value === 'ikut'))
-const silent = computed(() => targets.value.filter((r) => !r.retake.answer && r.waliCount))
+const agreed = computed(() => targets.value.filter((r) => r.retake.signed))
+const unsigned = computed(() => targets.value.filter((r) => stateOf(r) === 'setuju').length)
+const silent = computed(() => targets.value.filter((r) => (!r.retake.answer || stateOf(r) === 'setuju') && r.waliCount))
+const enrolledSigned = computed(() => notPassed.value.filter((r) => r.followUp?.kind === 'ulang' && r.retake.signed))
+const letterUrl = (r) => `/munaqosyah/surat/${props.activityId}/${r.santriId}`
 const toInvite = computed(() => targets.value.filter((r) => !r.retake.invitedAt && r.waliCount).length)
 const tiles = computed(() =>
-  ['ikut', 'belum', 'tanya', ''].map((key) => ({ key, label: SHORT[key], count: targets.value.filter((r) => (r.retake.answer?.value || '') === key).length })),
+  ['ttd', 'setuju', 'belum', 'tanya', ''].map((key) => ({ key, label: SHORT[key], count: targets.value.filter((r) => stateOf(r) === key).length })),
 )
 
 const when = (iso) => new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
 function answerLine(r) {
   const a = r.retake.answer
-  if (a) return `${a.via === 'guru' ? `${VIA.guru} ${a.by}` : `${a.by} ${VIA[a.via] || ''}`} · ${when(a.at)}`
-  if (!r.waliCount) return 'Wali belum tertaut: salin pesan lalu kirim manual'
+  if (a) {
+    const signed = r.retake.signed ? ` · tanda tangan ${when(r.retake.signed.at)}` : !r.waliCount && a.value === 'ikut' ? ' · wali belum tertaut' : ''
+    return `${a.via === 'guru' ? `${VIA.guru} ${a.by}` : `${a.by} ${VIA[a.via] || ''}`} · ${when(a.at)}${signed}`
+  }
+  if (!r.waliCount) return 'Wali belum tertaut: salin pesan, dan tautkan dulu agar bisa tanda tangan'
   if (r.retake.remindedAt) return `Diingatkan ${when(r.retake.remindedAt)}`
   if (r.retake.invitedAt) return `WA terkirim ke antrean ${when(r.retake.invitedAt)}`
   return 'Belum dikirimi WA'
@@ -204,6 +227,7 @@ function openSheet() {
   form.value = {
     note: confirm.value ? confirm.value.note : 'Jadwal ujian susulan menunggu info dari pusat.',
     sendWa: true,
+    points: (props.data.retakePoints || []).join('\n'),
     advice: Object.fromEntries(targets.value.map((r) => [r.santriId, { value: r.retake.advice?.value || '', note: r.retake.advice?.note || '' }])),
   }
 }
@@ -214,7 +238,7 @@ async function submitOpen() {
 function openRecord(r) {
   if (!confirm.value) return
   formError.value = ''
-  rec.value = { santriId: r.santriId, name: r.name, value: r.retake.answer?.value || 'ikut', note: r.retake.answer?.note || '', saved: r.retake.answer }
+  rec.value = { santriId: r.santriId, name: r.name, value: r.retake.answer?.value || 'ikut', note: r.retake.answer?.note || '', saved: r.retake.answer, signed: !!r.retake.signed }
 }
 // a note belongs to the answer it was written with
 function pickRecord() {
@@ -243,7 +267,7 @@ async function close() {
 }
 async function enroll() {
   const to = props.data.otherMunaqosyah.find((o) => o.id === target.value)
-  const ok = await ask({ title: 'Ikutkan yang setuju?', message: `${agreed.value.map((r) => r.name).join(', ')} ditambahkan sebagai peserta "${to?.title}".`, confirmText: 'Ikutkan' })
+  const ok = await ask({ title: 'Ikutkan yang sudah tanda tangan?', message: `${agreed.value.map((r) => r.name).join(', ')} ditambahkan sebagai peserta "${to?.title}".`, confirmText: 'Ikutkan' })
   if (!ok) return
   await run(() => api.post(`${base()}/retake`, { targetActivityId: target.value }), (d) => `${d.added.length} santri diikutkan ke ${to?.title}.`)
 }
@@ -254,12 +278,17 @@ async function enroll() {
 .mqx p { margin: 0; font-size: 0.9rem; }
 .mqx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mqx-note { padding: 8px 12px; border-radius: 12px; background: #fff; white-space: pre-line; }
-.mqx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mqx-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .mqx-tiles div { display: grid; justify-items: center; padding: 8px 2px; border-radius: 12px; background: #fff; }
 .mqx-tiles strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .mqx-tiles span { color: var(--muted); font-size: 0.72rem; text-align: center; }
-.mqx-tiles .is-ikut strong { color: var(--emerald); }
+.mqx-tiles .is-ttd strong { color: var(--emerald); }
+.mqx-tiles .is-setuju strong,
 .mqx-tiles .is-tanya strong { color: var(--gold); }
+.mqx-letter { text-decoration: none; display: inline-flex; align-items: center; }
+.mqx-letters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 0.86rem; }
+.mqx-letters a { display: inline-flex; align-items: center; min-height: 36px; color: var(--emerald); font-weight: 700; }
+.mqx-points { min-height: 150px; line-height: 1.5; resize: vertical; }
 .mqx-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mqx-list li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: #fff; }
 .mqx-list small { color: var(--muted); font-size: 0.78rem; white-space: pre-line; overflow-wrap: anywhere; }

@@ -1,6 +1,6 @@
 <template>
-  <!-- Laporan Hasil Munaqosyah as on paper: print / save as PDF (A4 portrait). Opened from the private result link. -->
   <div class="mqc">
+    <!-- Laporan Hasil Munaqosyah as on paper: print / save as PDF (A4 portrait). Opened from the private result link. -->
     <div class="mqc-tools no-print">
       <router-link :to="`/munaqosyah/hasil/${token}`" class="mqc-back">‹ Kembali ke hasil</router-link>
       <button type="button" class="mqc-btn" :disabled="!d" @click="print">Cetak / Simpan PDF</button>

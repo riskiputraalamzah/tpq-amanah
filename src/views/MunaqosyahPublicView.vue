@@ -112,7 +112,10 @@ const waitMeta = computed(() => [days.value, d.value?.place, d.value?.organizer]
 const clockOffset = ref(0) // server clock minus this phone's, so the countdown ends on time
 const celebrate = ref(0) // each new number is a new shower of stars
 // the teacher is waiting for an answer about the retake
-const askRetake = computed(() => !props.preview && props.mode === 'result' && !!d.value?.retake?.open && !d.value.retake.answer)
+const askRetake = computed(() => {
+  const r = d.value?.retake
+  return !props.preview && props.mode === 'result' && !!r?.open && (!r.answer || (r.answer.value === 'ikut' && !r.signed))
+})
 const toRetakeCard = () => document.getElementById('susulan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 const tiles = computed(() => {
   const forms = d.value.template.forms

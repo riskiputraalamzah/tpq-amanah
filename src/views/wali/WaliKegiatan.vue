@@ -32,10 +32,11 @@
         </div>
         <p v-if="k.description" class="k-desc">{{ k.description }}</p>
         <p v-if="k.pesertaNo != null" class="k-number">Nomor peserta <strong>{{ k.pesertaNo }}</strong></p>
-        <router-link v-if="k.retakeAsk" :to="`/munaqosyah/hasil/${k.resultToken}?susulan=1`" class="k-retake" :class="{ 'is-answered': k.retakeAsk.answer }">
-          <strong>{{ k.retakeAsk.answer ? 'Jawaban susulan terkirim' : 'Konfirmasi ujian susulan' }}</strong>
-          <span>{{ k.retakeAsk.answer ? `${RETAKE_ANSWER[k.retakeAsk.answer]} · ketuk untuk mengubah` : 'Mohon jawab: apakah ananda ikut? ›' }}</span>
+        <router-link v-if="k.retakeAsk" :to="`/wali/santri/${santriId}/susulan/${k.id}`" class="k-retake" :class="{ 'is-answered': retakeDone(k.retakeAsk) }">
+          <strong>{{ retakeTitle(k.retakeAsk) }}</strong>
+          <span>{{ retakeHint(k.retakeAsk) }}</span>
         </router-link>
+        <router-link v-else-if="k.retakeLetter" :to="`/wali/surat-susulan/${k.id}/${santriId}`" class="k-result-link">Surat pernyataan susulan ›</router-link>
         <router-link v-if="k.resultToken" :to="`/munaqosyah/hasil/${k.resultToken}`" class="k-result-link">Lihat rincian hasil munaqosyah ›</router-link>
 
         <div v-if="k.payment.state !== 'gratis'" class="k-block">
@@ -114,7 +115,15 @@ import { formatWibDateTime, renderWaMarkdownHtml } from '@/utils/waFormat'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
 
-const RETAKE_ANSWER = { ikut: 'Ikut susulan', belum: 'Belum dulu', tanya: 'Bertanya' }
+// the retake question: unanswered, agreed but not signed, or done
+const retakeDone = (q) => !!q.answer && (q.answer !== 'ikut' || q.signed)
+const retakeTitle = (q) => (!q.answer ? 'Konfirmasi ujian susulan' : q.signed ? 'Surat susulan sudah ditandatangani ✓' : q.answer === 'ikut' ? 'Tinggal tanda tangan' : 'Jawaban susulan terkirim')
+const retakeHint = (q) => {
+  if (!q.answer) return 'Mohon jawab: apakah ananda ikut? ›'
+  if (q.signed) return 'Ketuk untuk melihat surat atau mengubah jawaban'
+  if (q.answer === 'ikut') return 'Surat pernyataan susulan belum ditandatangani ›'
+  return `${q.answer === 'belum' ? 'Belum dulu' : 'Bertanya'} · ketuk untuk mengubah`
+}
 
 const route = useRoute()
 // shown at once from the last visit, refreshed in the background (utils/waliCache.js)
