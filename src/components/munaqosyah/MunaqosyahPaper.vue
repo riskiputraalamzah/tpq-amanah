@@ -186,8 +186,8 @@ function itemNo(form, pi, ii) {
 .mpp-lead { margin: 18px 0 10px; line-height: 1.6; text-align: justify; }
 .mpp-id { display: grid; gap: 6px; margin: 0 0 14px 24px; }
 .mpp-id div { display: flex; gap: 8px; }
-.mpp-id dt { width: 110px; flex: none; }
-.mpp-id dt::after { content: ' :'; }
+.mpp-id dt { display: flex; justify-content: space-between; width: 104px; flex: none; }
+.mpp-id dt::after { content: ':'; }
 .mpp-id dd { margin: 0; font-weight: 700; }
 .mpp-verdict { display: flex; align-items: baseline; gap: 16px; margin: 6px 0 16px 24px; }
 .mpp-verdict strong { font-size: 20px; letter-spacing: 0.04em; }

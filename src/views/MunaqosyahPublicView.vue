@@ -28,9 +28,13 @@
         />
         <MunaqosyahBurst v-if="celebrate" :key="celebrate" />
 
+        <button v-if="askRetake" type="button" class="mqp-ask" @click="toRetakeCard">Mohon konfirmasi ujian susulan ↓</button>
+
         <template v-if="!waiting">
           <MunaqosyahAnnounce :d="d" :mode="mode" @cheer="celebrate += 1" />
         </template>
+
+        <MunaqosyahRetake v-if="!waiting && mode === 'result' && d.retake && !preview" :token="token" :retake="d.retake" @saved="(r) => (d.retake = r)" />
 
         <!-- private link: PDF and the whole sheet -->
         <template v-if="!waiting && mode === 'result'">
@@ -83,6 +87,7 @@ import MunaqosyahSocial from '@/components/munaqosyah/MunaqosyahSocial.vue'
 import MunaqosyahCountdown from '@/components/munaqosyah/MunaqosyahCountdown.vue'
 import MunaqosyahBurst from '@/components/munaqosyah/MunaqosyahBurst.vue'
 import MunaqosyahAnnounce from '@/components/munaqosyah/MunaqosyahAnnounce.vue'
+import MunaqosyahRetake from '@/components/munaqosyah/MunaqosyahRetake.vue'
 import { partValue, testDaysLabel } from '@/utils/munaqosyah'
 
 const props = defineProps({
@@ -106,6 +111,9 @@ const waitSub = computed(() => {
 const waitMeta = computed(() => [days.value, d.value?.place, d.value?.organizer].filter(Boolean).join(' · '))
 const clockOffset = ref(0) // server clock minus this phone's, so the countdown ends on time
 const celebrate = ref(0) // each new number is a new shower of stars
+// the teacher is waiting for an answer about the retake
+const askRetake = computed(() => !props.preview && props.mode === 'result' && !!d.value?.retake?.open && !d.value.retake.answer)
+const toRetakeCard = () => document.getElementById('susulan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 const tiles = computed(() => {
   const forms = d.value.template.forms
   const sholat = forms.filter((f) => f.group === 'sholat')
@@ -145,6 +153,8 @@ async function load() {
     if (data.now) clockOffset.value = new Date(data.now).getTime() - Date.now()
     d.value = data
     error.value = ''
+    // opened from the WhatsApp question (?susulan=1): go straight to the answer card
+    if (first && data.retake && new URLSearchParams(window.location.search).has('susulan')) setTimeout(toRetakeCard, 600)
     // the results are on screen (opened, or arrived while waiting): celebrate, but never over a "belum lulus"
     if (first && data.published && (props.mode === 'group' ? data.passed?.length : data.result?.passed)) celebrate.value += 1
   } catch (err) {
@@ -190,6 +200,16 @@ onBeforeUnmount(() => robots?.remove())
     radial-gradient(120% 70% at 50% 18%, #0d6b4b 0%, #053d2c 55%, #022418 100%);
 }
 .mqp ::selection { background: #fcd34d; color: #053d2c; }
+.mqp-ask {
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: #f59e0b;
+  color: #3b1d02;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
 .mqp-preview {
   margin: 0;
   padding: 10px 14px;

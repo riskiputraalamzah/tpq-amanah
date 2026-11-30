@@ -98,6 +98,22 @@ export function groupScheduledMessage(title, url, when) {
   ].join('\n')
 }
 
+// the teacher copies this to a wali the bot cannot reach
+export function susulanMessage(title, name, note, advice, url) {
+  return [
+    "Assalamu'alaikum, Bapak/Ibu.",
+    '',
+    `Menindaklanjuti hasil *${title}*, ada kesempatan *ujian susulan* untuk ananda *${name}*.`,
+    ...(note ? ['', note] : []),
+    ...(advice ? ['', `Saran ustadz/ustadzah: ${advice}`] : []),
+    '',
+    'Mohon konfirmasinya apakah ananda akan ikut:',
+    url,
+    '',
+    'InsyaAllah kami dampingi persiapannya 🤲',
+  ].join('\n')
+}
+
 export function personalMessage(title, name, passed, url) {
   return [
     "Assalamu'alaikum, Bapak/Ibu.",

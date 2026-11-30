@@ -32,6 +32,10 @@
         </div>
         <p v-if="k.description" class="k-desc">{{ k.description }}</p>
         <p v-if="k.pesertaNo != null" class="k-number">Nomor peserta <strong>{{ k.pesertaNo }}</strong></p>
+        <router-link v-if="k.retakeAsk" :to="`/munaqosyah/hasil/${k.resultToken}?susulan=1`" class="k-retake" :class="{ 'is-answered': k.retakeAsk.answer }">
+          <strong>{{ k.retakeAsk.answer ? 'Jawaban susulan terkirim' : 'Konfirmasi ujian susulan' }}</strong>
+          <span>{{ k.retakeAsk.answer ? `${RETAKE_ANSWER[k.retakeAsk.answer]} · ketuk untuk mengubah` : 'Mohon jawab: apakah ananda ikut? ›' }}</span>
+        </router-link>
         <router-link v-if="k.resultToken" :to="`/munaqosyah/hasil/${k.resultToken}`" class="k-result-link">Lihat rincian hasil munaqosyah ›</router-link>
 
         <div v-if="k.payment.state !== 'gratis'" class="k-block">
@@ -109,6 +113,8 @@ import { PAYMENT_TONE, STATUS_TONE, dayLabel, formatRupiah, paymentLine } from '
 import { formatWibDateTime, renderWaMarkdownHtml } from '@/utils/waFormat'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
+
+const RETAKE_ANSWER = { ikut: 'Ikut susulan', belum: 'Belum dulu', tanya: 'Bertanya' }
 
 const route = useRoute()
 // shown at once from the last visit, refreshed in the background (utils/waliCache.js)
@@ -203,6 +209,29 @@ const shortDay = (iso) => (iso ? dayLabel(new Date(new Date(iso).getTime() + 7 *
   background: #e3f1ea;
   color: #0a5c40;
   font-size: 0.9rem;
+}
+
+.k-retake {
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+  background: #fef3c7;
+  color: #7c3a0d;
+  text-decoration: none;
+}
+
+.k-retake span {
+  font-size: 0.86rem;
+}
+
+.k-retake.is-answered {
+  border-color: #9fd9bd;
+  background: #e3f1ea;
+  color: #0a5c40;
 }
 
 .k-result-link {

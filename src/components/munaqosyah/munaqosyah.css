@@ -239,6 +239,7 @@
 .mq-follow { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #f6f5f0; }
 .mq-follow p { margin: 0; font-size: 0.9rem; }
 .mq-done { color: var(--emerald); font-weight: 700; }
+.mq-follow + .mq-follow-susulan { margin-top: 10px; }
 .mq-doc-actions { display: flex; gap: 6px; flex: none; }
 .mq-upload { position: relative; cursor: pointer; }
 .mq-upload.is-busy { opacity: 0.6; }

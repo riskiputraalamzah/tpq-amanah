@@ -286,26 +286,17 @@
           <h2>Dokumen & tindak lanjut</h2>
         </div>
 
-        <div class="mq-follow">
+        <div v-if="toPromote.length || passedCount" class="mq-follow">
           <template v-if="toPromote.length">
             <p>{{ toPromote.length }} santri lulus belum dinaikkan.</p>
             <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy" @click="promote">Naikkan {{ toPromote.length }} santri ke Marhalah</button>
           </template>
-          <p v-else-if="passedCount" class="mq-done">✓ Semua santri yang lulus sudah naik ke Marhalah.</p>
+          <p v-else class="mq-done">✓ Semua santri yang lulus sudah naik ke Marhalah.</p>
+        </div>
 
-          <template v-if="toRetake.length">
-            <p>{{ toRetake.length }} santri belum lulus: ikutkan ke munaqosyah berikutnya.</p>
-            <template v-if="d.otherMunaqosyah.length">
-              <label class="sr-only" for="mq-next">Munaqosyah berikutnya</label>
-              <select id="mq-next" v-model="retakeTarget" class="kg-input">
-                <option value="" disabled>Pilih munaqosyah berikutnya…</option>
-                <option v-for="o in d.otherMunaqosyah" :key="o.id" :value="o.id">{{ o.title }}<template v-if="o.date"> · {{ o.date }}</template></option>
-              </select>
-              <button type="button" class="kg-btn kg-btn-primary mq-wide" :disabled="busy || !retakeTarget" @click="retake">Ikutkan {{ toRetake.length }} santri</button>
-            </template>
-            <p v-else class="kg-note is-warn">Belum ada munaqosyah berikutnya. Buat dulu di <router-link to="/dashboard/munaqosyah">menu Munaqosyah</router-link>, lalu kembali ke sini.</p>
-          </template>
-          <p v-else-if="notPassedCount" class="mq-done">✓ Semua santri yang belum lulus sudah diikutkan munaqosyah berikutnya.</p>
+        <!-- the wali of those who did not pass are asked about a retake -->
+        <div v-if="d.participants.some((r) => r.status === 'tidak_lulus')" id="mq-susulan" class="mq-follow mq-follow-susulan">
+          <MunaqosyahSusulan :activity-id="activityId" :data="d" @data="(x) => (d = x)" />
         </div>
 
         <h3 class="mq-sub">Foto SK asli & PDF hasil</h3>
@@ -473,6 +464,7 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
+import MunaqosyahSusulan from '@/components/munaqosyah/MunaqosyahSusulan.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { RESULT_LABEL, testDaysLabel, copyText, groupMessage, groupScheduledMessage, personalMessage } from '@/utils/munaqosyah'
@@ -501,6 +493,8 @@ const sum = computed(() => d.value?.summary || {})
 const open = computed(() => d.value?.activity.status === 'open')
 const allNumbered = computed(() => rows.value.length > 0 && rows.value.every((r) => r.pesertaNo != null))
 
+// nothing left to do for this santri: moved up, enrolled again, or the wali chose to wait
+const settled = (r) => !!r.followUp || r.retake?.answer?.value === 'belum'
 const steps = computed(() => {
   if (!d.value) return []
   const n = rows.value.length
@@ -537,8 +531,8 @@ const steps = computed(() => {
     {
       key: 'lanjut',
       label: 'Tindak lanjut',
-      state: !m.value.resultsPublishedAt ? 'todo' : rows.value.every((r) => r.followUp) ? 'done' : 'now',
-      hint: !m.value.resultsPublishedAt ? 'Setelah diumumkan' : `${rows.value.filter((r) => r.followUp).length}/${n} selesai`,
+      state: !m.value.resultsPublishedAt ? 'todo' : rows.value.every(settled) ? 'done' : 'now',
+      hint: !m.value.resultsPublishedAt ? 'Setelah diumumkan' : `${rows.value.filter(settled).length}/${n} selesai`,
       target: m.value.resultsPublishedAt ? 'mq-lanjut' : null,
     },
   ]
@@ -805,10 +799,7 @@ async function cancelSchedule() {
 
 /* ---- documents and follow-up */
 const toPromote = computed(() => rows.value.filter((r) => r.status === 'lulus' && !r.followUp))
-const toRetake = computed(() => rows.value.filter((r) => r.status === 'tidak_lulus' && !r.followUp))
 const passedCount = computed(() => rows.value.filter((r) => r.status === 'lulus').length)
-const notPassedCount = computed(() => rows.value.filter((r) => r.status === 'tidak_lulus').length)
-const retakeTarget = ref('')
 const uploading = ref('')
 const skView = ref(null)
 
@@ -816,7 +807,9 @@ function followLine(r) {
   const f = r.followUp
   if (f?.kind === 'naik') return `Naik ke Marhalah · ${timeLabel(f.at)}`
   if (f?.kind === 'ulang') return `Ikut: ${f.targetTitle}`
-  return r.status === 'lulus' ? 'Lulus · belum dinaikkan' : 'Belum lulus · belum diikutkan'
+  if (r.status === 'lulus') return 'Lulus · belum dinaikkan'
+  const answer = r.retake?.answer?.value
+  return answer === 'ikut' ? 'Belum lulus · wali: ikut susulan' : answer === 'belum' ? 'Belum lulus · wali: belum dulu' : 'Belum lulus · belum diikutkan'
 }
 
 async function promote() {
@@ -833,22 +826,6 @@ async function promote() {
     toast.success(`${data.moved.length} santri naik ke Marhalah.` + (data.skipped.length ? ` Dilewati (jilid sudah berubah / tidak aktif): ${data.skipped.join(', ')}.` : ''))
   } catch (err) {
     toast.error(err.response?.data?.error || 'Belum bisa dinaikkan.')
-  } finally {
-    busy.value = false
-  }
-}
-
-async function retake() {
-  const target = d.value.otherMunaqosyah.find((o) => o.id === retakeTarget.value)
-  const ok = await ask({ title: 'Ikutkan munaqosyah berikutnya?', message: `${toRetake.value.map((r) => r.name).join(', ')} ditambahkan sebagai peserta "${target?.title}".`, confirmText: 'Ikutkan' })
-  if (!ok) return
-  busy.value = true
-  try {
-    const { data } = await api.post(`/munaqosyah/${props.activityId}/retake`, { targetActivityId: retakeTarget.value })
-    d.value = data
-    toast.success(`${data.added.length} santri diikutkan ke ${target?.title}.`)
-  } catch (err) {
-    toast.error(err.response?.data?.error || 'Belum bisa diikutkan.')
   } finally {
     busy.value = false
   }
