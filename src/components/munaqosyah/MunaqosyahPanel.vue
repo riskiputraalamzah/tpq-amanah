@@ -187,7 +187,7 @@
           </div>
 
           <h3 class="mq-sub">Link pribadi per santri</h3>
-          <p class="mq-hint">Berisi rincian nilai lengkap. Untuk wali yang belum tertaut, salin pesannya lalu kirim manual.</p>
+          <p class="mq-hint">Berisi rincian nilai lengkap. Untuk wali yang belum tertaut: tautkan nomornya, atau salin pesannya lalu kirim manual.</p>
           <ul class="mq-private">
             <li v-for="r in rows" :key="r.santriId">
               <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
@@ -196,6 +196,7 @@
                 <small :class="{ 'is-warn': !r.waliCount || !r.resultToken }">{{ waLine(r) }}</small>
               </span>
               <span v-if="r.passed != null" class="kg-pill" :class="r.passed ? 'is-ok' : 'is-warn'">{{ RESULT_LABEL[r.passed] }}</span>
+              <button v-if="!r.waliCount" type="button" class="kg-btn kg-btn-sm" :aria-label="`Tautkan nomor wali ${r.name}`" @click="linkFor = { santriId: r.santriId, name: r.name }">Tautkan</button>
               <button
                 v-if="r.resultToken"
                 type="button"
@@ -457,6 +458,8 @@
         </form>
       </div>
     </Teleport>
+
+    <LinkWaliSheet v-if="linkFor" :santri="linkFor" @close="linkFor = null" @linked="reloadLinked" />
   </div>
 </template>
 
@@ -465,6 +468,7 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import MunaqosyahSusulan from '@/components/munaqosyah/MunaqosyahSusulan.vue'
+import LinkWaliSheet from '@/components/santri/LinkWaliSheet.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { RESULT_LABEL, testDaysLabel, copyText, groupMessage, groupScheduledMessage, personalMessage } from '@/utils/munaqosyah'
@@ -709,6 +713,15 @@ const seenAt = ref(Number(localStorage.getItem(SEEN_KEY()) || 0))
 const isNew = (c) => !c.byStaff && new Date(c.createdAt).getTime() > seenAt.value
 const newCount = computed(() => talk.value.comments.flatMap((c) => [c, ...c.replies]).filter(isNew).length)
 
+// a parent's number was just linked: the rows show it without redrawing the page
+async function reloadLinked() {
+  try {
+    d.value = (await api.get(`/munaqosyah/${props.activityId}`, { cache: false })).data
+  } catch {
+    /* the next visit shows it */
+  }
+}
+
 async function loadTalk() {
   try {
     const { data } = await api.get(`/munaqosyah/${props.activityId}/comments`, { cache: false })
@@ -801,6 +814,7 @@ async function cancelSchedule() {
 const toPromote = computed(() => rows.value.filter((r) => r.status === 'lulus' && !r.followUp))
 const passedCount = computed(() => rows.value.filter((r) => r.status === 'lulus').length)
 const uploading = ref('')
+const linkFor = ref(null) // "Tautkan": a santri without a wali gets the parent's number
 const skView = ref(null)
 
 function followLine(r) {

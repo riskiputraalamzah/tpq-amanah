@@ -34,6 +34,7 @@
           <div class="mqx-actions">
             <button type="button" class="kg-btn kg-btn-sm" @click="openRecord(r)">Catat jawaban</button>
             <button v-if="confirm.open && r.resultToken" type="button" class="kg-btn kg-btn-sm" :aria-label="`Salin pesan susulan untuk wali ${r.name}`" @click="copy(r)">Salin pesan</button>
+            <button v-if="!r.waliCount" type="button" class="kg-btn kg-btn-sm" :aria-label="`Tautkan nomor wali ${r.name}`" @click="linkFor = { santriId: r.santriId, name: r.name }">Tautkan nomor</button>
             <router-link :to="letterUrl(r)" class="kg-btn kg-btn-sm mqx-letter" :aria-label="`${r.retake.signed ? 'Lihat surat' : 'Contoh surat'} ${r.name}`">{{ r.retake.signed ? 'Lihat surat' : 'Contoh surat' }}</router-link>
           </div>
         </li>
@@ -67,6 +68,8 @@
       Surat pernyataan:
       <router-link v-for="r in enrolledSigned" :key="r.santriId" :to="letterUrl(r)">{{ r.name }}</router-link>
     </p>
+
+    <LinkWaliSheet v-if="linkFor" :santri="linkFor" @close="linkFor = null" @linked="linked" />
 
     <!-- sheet: open / edit the question -->
     <Teleport to="body">
@@ -149,6 +152,7 @@ import api from '@/services/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { copyText, susulanMessage } from '@/utils/munaqosyah'
+import LinkWaliSheet from '@/components/santri/LinkWaliSheet.vue'
 
 const props = defineProps({
   activityId: { type: String, required: true },
@@ -161,6 +165,7 @@ const toast = useToast()
 const busy = ref(false)
 const form = ref(null)
 const rec = ref(null)
+const linkFor = ref(null)
 const formError = ref('')
 const target = ref('')
 
@@ -198,7 +203,7 @@ function answerLine(r) {
     const signed = r.retake.signed ? ` · tanda tangan ${when(r.retake.signed.at)}` : !r.waliCount && a.value === 'ikut' ? ' · wali belum tertaut' : ''
     return `${a.via === 'guru' ? `${VIA.guru} ${a.by}` : `${a.by} ${VIA[a.via] || ''}`} · ${when(a.at)}${signed}`
   }
-  if (!r.waliCount) return 'Wali belum tertaut: salin pesan, dan tautkan dulu agar bisa tanda tangan'
+  if (!r.waliCount) return 'Wali belum tertaut: tautkan nomornya agar bisa tanda tangan'
   if (r.retake.remindedAt) return `Diingatkan ${when(r.retake.remindedAt)}`
   if (r.retake.invitedAt) return `WA terkirim ke antrean ${when(r.retake.invitedAt)}`
   return 'Belum dikirimi WA'
@@ -221,6 +226,16 @@ async function run(request, okText) {
   }
 }
 const base = () => `/munaqosyah/${props.activityId}`
+// a number was just linked: show it, and offer to send the question to it
+async function linked() {
+  try {
+    const { data } = await api.get(base(), { cache: false })
+    emit('data', data)
+    if (data.retakeConfirm?.open) toast.info('Tekan “Ingatkan” agar link konfirmasi susulan terkirim ke nomor itu.')
+  } catch {
+    /* the next visit shows it */
+  }
+}
 
 function openSheet() {
   formError.value = ''

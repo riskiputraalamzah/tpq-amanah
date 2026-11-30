@@ -173,6 +173,9 @@
               <button v-if="canAct(r.classId) && r.guardians.length < 2" type="button" class="wv-btn wv-btn-ghost" @click="makeCode(r)">
                 <LineIcon name="link" :size="16" /> Kode
               </button>
+              <button v-if="canAct(r.classId) && r.guardians.length < 2" type="button" class="wv-btn wv-btn-ghost" :aria-label="`Tautkan nomor wali ${r.name}`" @click="linkFor = { santriId: r.santriId, name: r.name }">
+                Tautkan nomor
+              </button>
               <button v-if="canAct(r.classId) && needsReminder(r)" type="button" class="wv-btn wv-btn-ghost wv-btn-remind" @click="openRemind(r)">
                 Ingatkan
               </button>
@@ -309,6 +312,8 @@
       </div>
     </Teleport>
 
+    <LinkWaliSheet v-if="linkFor" :santri="linkFor" @close="linkFor = null" @linked="load({ quiet: true })" />
+
     <!-- code for one santri -->
     <Teleport to="body">
       <div v-if="codeSheet" class="wv-overlay" @click.self="codeSheet = null">
@@ -397,7 +402,7 @@
               <li v-for="g in guardianSheet.guardians" :key="g.waliId" class="wv-guardian-item">
                 <div class="wv-guardian-meta">
                   <strong>{{ relationLabel(g.relation) }} · {{ displayPhone(g.phone) }}</strong>
-                  <span class="wv-sub">Tertaut lewat {{ g.via === 'code' ? 'kode slip' : 'pengajuan' }}</span>
+                  <span class="wv-sub">{{ g.via === 'staff' ? 'Ditautkan pengurus' : `Tertaut lewat ${g.via === 'code' ? 'kode slip' : 'pengajuan'}` }}</span>
                 </div>
                 <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="unlink(g, guardianSheet)">Lepas tautan</button>
               </li>
@@ -489,7 +494,7 @@
                 <li v-for="g in review.guardians" :key="g.waliId" class="wv-guardian-item">
                   <div class="wv-guardian-meta">
                     <span>{{ relationLabel(g.relation) }} · WA {{ displayPhone(g.phone) }}</span>
-                    <span class="wv-sub">lewat {{ g.via === 'code' ? 'kode' : 'pengajuan' }}</span>
+                    <span class="wv-sub">{{ g.via === 'staff' ? 'ditautkan pengurus' : `lewat ${g.via === 'code' ? 'kode' : 'pengajuan'}` }}</span>
                   </div>
                   <button v-if="review.canUnlink" type="button" class="wv-link is-danger" :disabled="busy" @click="unlink(g)">Lepas</button>
                 </li>
@@ -540,6 +545,7 @@ import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
+import LinkWaliSheet from '@/components/santri/LinkWaliSheet.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useWaliBadge } from '@/composables/useWaliBadge'
 import PageSkeleton from '@/components/PageSkeleton.vue'
@@ -585,6 +591,7 @@ function jumpSummary(status) {
   statusFilter.value = status
 }
 const busy = ref(false)
+const linkFor = ref(null) // "Tautkan nomor": the santri whose parent's number is being typed
 const choice = ref({})
 const codeSheet = ref(null)
 const copied = ref(false)

@@ -90,7 +90,7 @@ const WALI = {
       title: 'Masuk ke portal wali',
       summary: 'Masuk dengan nomor WhatsApp yang terdaftar. Kode masuk dikirim lewat WhatsApp TPQ.',
       steps: ['Buka halaman Masuk, pilih "Wali santri".', 'Ketik nomor WhatsApp Ayah/Bunda, tekan kirim kode.', 'Masukkan 6 angka kode dari WhatsApp. Selesai, Ayah/Bunda tetap masuk sampai 30 hari.'],
-      tips: ['Belum melihat ananda? Tautkan dengan kode dari slip kertas (menu Akun > Tambah anak lain).'],
+      tips: ['Belum melihat ananda? Tautkan dengan kode dari slip kertas (menu Akun > Tambah anak lain), atau minta ustadz/ustadzah menautkan nomor WhatsApp Bapak/Ibu.'],
     },
     {
       id: 'beranda-wali',
@@ -191,7 +191,7 @@ const GURU = {
       title: 'Santri & Wali',
       items: [
         { label: 'Data Santri', to: '/dashboard/santri', desc: 'Santri jilid Antum: naik jilid, usulan santri baru, ubah nama panggilan.' },
-        { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Periksa data ananda dari wali, kode tautan untuk wali.' },
+        { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Periksa data ananda dari wali, kode tautan, tautkan nomor wali.' },
         { label: 'Hubungi Wali', to: '/dashboard/hubungi-wali', desc: 'Chat / telepon wali santri dari HP Antum.' },
         { label: 'Tabungan', to: '/dashboard/savings', desc: 'Buku tabungan yang Antum kelola.' },
       ],
@@ -283,7 +283,7 @@ const GURU = {
       id: 'wali-guru',
       title: 'Data wali & menghubungi wali',
       summary: 'Bantu wali tertaut ke portal dan periksa data ananda.',
-      steps: ['Data Wali Santri: periksa data yang dikirim wali (verifikasi / minta perbaikan), buat kode tautan.', 'Hubungi Wali: chat WhatsApp atau telepon dari HP Antum.'],
+      steps: ['Data Wali Santri: periksa data yang dikirim wali (verifikasi / minta perbaikan), buat kode tautan, atau "Tautkan nomor": ketik nomor WA wali (diperiksa dulu), wali dikabari lewat WA; salah nomor dibatalkan lewat "Lepas".', 'Hubungi Wali: chat WhatsApp atau telepon dari HP Antum.'],
     },
     {
       id: 'ttd',
@@ -305,7 +305,7 @@ const ADMIN = {
       items: [
         { label: 'Kelola Santri', to: '/dashboard/santri', desc: 'Tambah, ubah jilid/status, nonaktifkan santri; riwayat naik jilid.' },
         { label: 'Pendaftaran', to: '/dashboard/pendaftaran', desc: 'Pendaftar online, jadwal, terima santri; "Daftarkan langsung" untuk yang datang ke TPQ.' },
-        { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Verifikasi data ananda, kode tautan, wali tertaut.' },
+        { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Verifikasi data ananda, kode tautan, tautkan nomor wali, wali tertaut.' },
         { label: 'Hubungi Wali', to: '/dashboard/hubungi-wali', desc: 'Nomor wali tertaut, chat atau telepon.' },
         { label: 'Saran & Kritik Wali', to: '/dashboard/masukan-wali', desc: 'Masukan dari wali dan tanggapannya.' },
         { label: 'Kegiatan', to: '/dashboard/kegiatan', desc: 'Munaqosyah dan kegiatan lain: peserta, biaya, persyaratan, info ke wali.' },
