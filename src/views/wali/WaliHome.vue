@@ -167,18 +167,18 @@
             <router-link :to="`/wali/santri/${s.santriId}/kegiatan`" class="tile">
               <span class="tile-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4" /><path d="M4 6v12a2 2 0 0 0 2 2h14v-4" /><path d="M18 12a2 2 0 0 0 0 4h4v-4Z" /></svg>
-                <span v-if="s.activities?.length" class="tile-dot">{{ s.activities.length }}</span>
+                <span v-if="homeOf(s).count" class="tile-dot" :aria-label="`${homeOf(s).count} perlu perhatian`">{{ homeOf(s).count }}</span>
               </span>
               <span class="tile-label">Kegiatan &amp; tabungan</span>
             </router-link>
           </nav>
 
-          <!-- Open activities (clickable: opens Kegiatan & tabungan directly) -->
-          <div v-if="s.activities?.length" class="act-lines">
-            <router-link v-for="k in s.activities" :key="k.id" :to="`/wali/santri/${s.santriId}/kegiatan`" class="act-line">
+          <!-- Kegiatan: what needs attention first (utils/waliActivities.js) -->
+          <div v-if="homeOf(s).lines.length" class="act-lines">
+            <router-link v-for="k in homeOf(s).lines" :key="k.id" :to="k.to" class="act-line">
               <strong class="act-title">{{ k.title }}</strong>
               <span class="act-right">
-                <span class="w-pill" :class="`is-${k.paymentState === 'lunas' || k.paymentState === 'gratis' ? 'ok' : k.paymentState === 'sebagian' ? 'warn' : 'danger'}`">{{ k.payment }}</span>
+                <span class="w-pill" :class="`is-${k.tone}`">{{ k.text }}</span>
                 <svg class="w-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
               </span>
             </router-link>
@@ -282,6 +282,7 @@ import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch, warmUpWali } from '@/utils/waliData'
 import { put } from '@/utils/waliCache'
 import { unseenReleases } from '@/content/panduan'
+import { homeActivities } from '@/utils/waliActivities'
 
 // shown at once from the last visit (this phone), refreshed in the background (utils/waliCache.js)
 const me = useWaliResource(() => WALI_KEYS.me, () => waliFetch.me())
@@ -298,6 +299,14 @@ const registrations = computed(() =>
   (Array.isArray(regs.data.value) ? regs.data.value : []).filter((r) => r.status !== 'accepted' && !(r.status === 'cancelled' && r.cancelledBy === 'wali')),
 )
 const expanded = ref([])
+// the kegiatan of each child: the number on the tile and the rows under it (rebuilt on every visit of this page,
+// so a result opened on the Kegiatan page is no longer counted)
+const homeCache = new WeakMap()
+function homeOf(child) {
+  if (!homeCache.has(child)) homeCache.set(child, homeActivities(child.santriId, child.activities || []))
+  return homeCache.get(child)
+}
+
 // announcements: shared with the Pengumuman tab and its badge (closed ones are remembered on this phone)
 const { onHome: annOnHome, refresh: refreshAnnouncements, dismiss } = useWaliAnnouncements()
 const toggleMore = (id) => {

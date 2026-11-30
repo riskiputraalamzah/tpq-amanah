@@ -106,7 +106,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import WaliChildSwitch from './WaliChildSwitch.vue'
@@ -114,6 +114,7 @@ import { PAYMENT_TONE, STATUS_TONE, dayLabel, formatRupiah, paymentLine } from '
 import { formatWibDateTime, renderWaMarkdownHtml } from '@/utils/waFormat'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
+import { markResultsSeen } from '@/utils/waliActivities'
 
 // the retake question: unanswered, agreed but not signed, or done
 const retakeDone = (q) => !!q.answer && (q.answer !== 'ikut' || q.signed)
@@ -132,6 +133,8 @@ const res = useWaliResource(() => WALI_KEYS.kegiatan(santriId), () => waliFetch.
 const data = computed(() => res.data.value)
 const loading = computed(() => res.loading.value)
 const loadError = computed(() => res.error.value)
+// the results shown here are opened: the number on Beranda drops
+watch(data, (v) => v && markResultsSeen(santriId, v.activities || []), { immediate: true })
 
 // "Lunas" is already the label next to it: say what it rests on instead of repeating it
 const waliPaymentLine = (p) => (p.state === 'lunas'
