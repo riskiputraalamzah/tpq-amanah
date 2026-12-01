@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { LIST_FILTERS, validDates, isToday, isUpcoming, nextDates, matchTab, focusDate, sortForTab } from "../src/utils/izinList.js";
+import { LIST_FILTERS, validDates, isToday, isUpcoming, nextDates, matchTab, countsFor, focusDate, sortForTab, awayOn, typeOn, cameDays } from "../src/utils/izinList.js";
 
 const today = "2026-12-02";
 const izin = (id, dates, extra = {}) => ({ id, dates, status: "active", createdAt: "2026-11-26T08:00:00Z", ...extra });
@@ -46,4 +46,18 @@ test("the page opens on 'Hari ini' and the calendar keeps the held days", () => 
   const view = fs.readFileSync(new URL("../src/views/dashboard/guru/IzinSantriView.vue", import.meta.url), "utf8");
   assert.ok(view.includes("const listStatusFilter = ref('today')"));
   assert.ok(view.includes("const held = validDates(item)"));
+});
+
+test("a teacher recorded the child present after all: listed with a mark, not counted", () => {
+  const came = izin("came", [today, "2026-12-03"], { teacherDays: { [today]: { status: "hadir", byName: "Ustadz Riski" } } });
+  const swapped = izin("swap", [today], { type: "izin", teacherDays: { [today]: { status: "sakit", byName: "Ustadzah Aini" } } });
+  assert.ok(matchTab(came, "today", today), "still listed under Hari ini");
+  assert.ok(!countsFor(came, "today", today), "not counted");
+  assert.ok(countsFor(came, "upcoming", today), "the next day is still izin");
+  assert.ok(!awayOn(came, today) && awayOn(came, "2026-12-03"));
+  assert.deepEqual(cameDays(came), [{ date: today, status: "hadir", byName: "Ustadz Riski" }]);
+  assert.ok(awayOn(swapped, today) && countsFor(swapped, "today", today), "changed to sakit: still away");
+  assert.equal(typeOn(swapped, today), "sakit");
+  assert.deepEqual(sortForTab([came, now], "today", today).map((x) => x.id), ["now", "came"], "the ones who came go last");
+  assert.deepEqual(nextDates(izin("x", ["2026-12-03"], { teacherDays: { "2026-12-03": { status: "hadir" } } }), today), []);
 });

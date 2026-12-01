@@ -49,17 +49,17 @@
         <button
           type="button"
           class="iz-today-strip"
-          :class="{ 'has-items': todayItems.length > 0 }"
+          :class="{ 'has-items': todayAway.length > 0 }"
           @click="openTodayDrawer"
         >
           <div class="iz-today-strip-text">
             <strong>Hari ini · {{ longDayLabel(today) }}</strong>
             <span v-if="todayIsWeekend">Akhir pekan · ketuk tanggal aktif di kalender</span>
-            <span v-else-if="todayItems.length">{{ todayUniqueSantriCount }} santri {{ activeScopeText }} · ketuk untuk rincian</span>
+            <span v-else-if="todayAway.length">{{ todayUniqueSantriCount }} santri {{ activeScopeText }} · ketuk untuk rincian</span>
             <span v-else>Tidak ada yang izin/sakit · semua terjadwal masuk</span>
           </div>
           <div class="iz-today-strip-right">
-            <template v-if="!todayIsWeekend && todayItems.length">
+            <template v-if="!todayIsWeekend && todayAway.length">
               <span v-if="todayIzinCount" class="iz-pill is-info">{{ todayIzinCount }} Izin</span>
               <span v-if="todaySakitCount" class="iz-pill is-warn">{{ todaySakitCount }} Sakit</span>
             </template>
@@ -154,7 +154,7 @@
         </div>
 
         <!-- Right: Selected Date Detail Panel (auto-defaults to Hari Ini) -->
-        <div class="iz-day-panel" :class="{ 'has-items': selectedDayItems.length > 0 }">
+        <div class="iz-day-panel" :class="{ 'has-items': selectedAway.length > 0 }">
           <div class="iz-day-head">
             <div class="iz-day-title-wrap">
               <div class="iz-day-title-row">
@@ -165,7 +165,7 @@
               <p v-if="selectedIsWeekend" class="iz-day-sub">
                 TPQ aktif Senin–Jumat. Ketuk tanggal hari aktif di kalender untuk melihat atau mencatat izin.
               </p>
-              <p v-else-if="selectedDayItems.length" class="iz-day-sub">
+              <p v-else-if="selectedAway.length" class="iz-day-sub">
                 <strong>{{ selectedUniqueSantriCount }} santri</strong>
                 {{ activeScopeText }} tercatat izin/sakit pada tanggal ini.
               </p>
@@ -174,7 +174,7 @@
               </p>
             </div>
 
-            <div v-if="!selectedIsWeekend && selectedDayItems.length" class="iz-today-badges">
+            <div v-if="!selectedIsWeekend && selectedAway.length" class="iz-today-badges">
               <span v-if="selectedIzinCount" class="iz-pill is-info">{{ selectedIzinCount }} Izin</span>
               <span v-if="selectedSakitCount" class="iz-pill is-warn">{{ selectedSakitCount }} Sakit</span>
             </div>
@@ -186,15 +186,16 @@
               v-for="item in selectedDayItems"
               :key="`sel-${item.id}`"
               class="iz-day-row"
-              :class="{ 'is-highlighted': highlightedId === item.id, 'is-multi': (item.dates || []).length > 1 }"
+              :class="{ 'is-highlighted': highlightedId === item.id, 'is-multi': (item.dates || []).length > 1, 'is-came': !awayOn(item, selectedDate) }"
               @click="toggleHighlight(item)"
             >
               <div class="iz-item-main">
                 <div class="iz-item-top">
                   <strong>{{ item.santriName }}</strong>
-                  <span class="iz-pill" :class="item.type === 'sakit' ? 'is-warn' : 'is-info'">
-                    {{ item.type === 'sakit' ? 'Sakit' : 'Izin' }}
+                  <span class="iz-pill" :class="typeOn(item, selectedDate) === 'sakit' ? 'is-warn' : 'is-info'">
+                    {{ typeOn(item, selectedDate) === 'sakit' ? 'Sakit' : 'Izin' }}
                   </span>
+                  <span v-if="!awayOn(item, selectedDate)" class="iz-pill is-came">{{ cameLabel(teacherDay(item, selectedDate)) }}</span>
                   <span class="iz-meta-tag">{{ levelName(item.classId) }} · {{ slotLabel(item.slot) }}</span>
                 </div>
 
@@ -317,7 +318,8 @@
                 <span class="iz-pill" :class="item.type === 'sakit' ? 'is-warn' : 'is-info'">
                   {{ item.type === 'sakit' ? 'Sakit' : 'Izin' }}
                 </span>
-                <span v-if="listStatusFilter !== 'today' && isToday(item, today)" class="iz-pill is-today">
+                <span v-if="listStatusFilter === 'today' && !awayOn(item, today)" class="iz-pill is-came">{{ cameLabel(teacherDay(item, today)) }}</span>
+                <span v-else-if="listStatusFilter !== 'today' && isToday(item, today) && awayOn(item, today)" class="iz-pill is-today">
                   Hari ini
                 </span>
                 <span v-if="item.status !== 'active'" class="iz-pill is-idle">
@@ -327,6 +329,7 @@
               <span class="iz-sub">
                 {{ levelName(item.classId) }} · {{ slotLabel(item.slot) }} · {{ spanText(item.dates) }}
               </span>
+              <span v-if="cameText(item)" class="iz-sub iz-came-line">{{ cameText(item) }}</span>
               <span v-if="listStatusFilter === 'upcoming' && nextDates(item, today).length < item.dates.length" class="iz-sub iz-next">
                 Masih berlanjut: {{ spanText(nextDates(item, today)) }}
               </span>
@@ -390,7 +393,7 @@
                   <span v-if="selectedDate === today" class="iz-pill is-today">Hari ini</span>
                   <span v-else-if="selectedIsWeekend" class="iz-pill is-idle">Akhir pekan</span>
                 </div>
-                <div v-if="!selectedIsWeekend && selectedDayItems.length" class="iz-today-badges">
+                <div v-if="!selectedIsWeekend && selectedAway.length" class="iz-today-badges">
                   <span v-if="selectedIzinCount" class="iz-pill is-info">{{ selectedIzinCount }} Izin</span>
                   <span v-if="selectedSakitCount" class="iz-pill is-warn">{{ selectedSakitCount }} Sakit</span>
                 </div>
@@ -408,7 +411,7 @@
               <p v-if="selectedIsWeekend" class="iz-day-sub">
                 TPQ aktif Senin–Jumat. Pilih tanggal hari aktif di kalender untuk melihat atau mencatat izin.
               </p>
-              <p v-else-if="selectedDayItems.length" class="iz-day-sub">
+              <p v-else-if="selectedAway.length" class="iz-day-sub">
                 <strong>{{ selectedUniqueSantriCount }} santri</strong>
                 {{ activeScopeText }} tercatat izin/sakit pada tanggal ini.
               </p>
@@ -421,14 +424,15 @@
                   v-for="item in selectedDayItems"
                   :key="`drw-${item.id}`"
                   class="iz-day-row"
-                  :class="{ 'is-highlighted': highlightedId === item.id }"
+                  :class="{ 'is-highlighted': highlightedId === item.id, 'is-came': !awayOn(item, selectedDate) }"
                 >
                   <div class="iz-item-main">
                     <div class="iz-item-top">
                       <strong>{{ item.santriName }}</strong>
-                      <span class="iz-pill" :class="item.type === 'sakit' ? 'is-warn' : 'is-info'">
-                        {{ item.type === 'sakit' ? 'Sakit' : 'Izin' }}
-                      </span>
+                      <span class="iz-pill" :class="typeOn(item, selectedDate) === 'sakit' ? 'is-warn' : 'is-info'">
+                    {{ typeOn(item, selectedDate) === 'sakit' ? 'Sakit' : 'Izin' }}
+                  </span>
+                  <span v-if="!awayOn(item, selectedDate)" class="iz-pill is-came">{{ cameLabel(teacherDay(item, selectedDate)) }}</span>
                       <span class="iz-meta-tag">{{ levelName(item.classId) }} · {{ slotLabel(item.slot) }}</span>
                     </div>
 
@@ -761,7 +765,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { cancelPlan, noticeLine, cancelResultText, NOTE_INPUT } from '@/utils/izinNotice'
-import { LIST_FILTERS, validDates, isToday, nextDates, matchTab, focusDate, sortForTab } from '@/utils/izinList'
+import { LIST_FILTERS, validDates, isToday, nextDates, matchTab, countsFor, focusDate, sortForTab, awayOn, typeOn, teacherDay, cameDays, teacherWord } from '@/utils/izinList'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import AbsenReports from '@/components/absen/AbsenReports.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -977,15 +981,31 @@ const activeByDate = computed(() => {
 })
 
 const todayItems = computed(() => activeByDate.value.get(today.value) || [])
-const todayUniqueSantriCount = computed(() => new Set(todayItems.value.map((x) => x.santriId)).size)
+// the ones really away today (not the ones a teacher recorded present after all)
+const todayAway = computed(() => todayItems.value.filter((x) => awayOn(x, today.value)))
+const todayUniqueSantriCount = computed(() => new Set(todayAway.value.map((x) => x.santriId)).size)
 const todayIsWeekend = computed(() => isWeekendIso(today.value))
-const todayIzinCount = computed(() => todayItems.value.filter((x) => x.type !== 'sakit').length)
-const todaySakitCount = computed(() => todayItems.value.filter((x) => x.type === 'sakit').length)
-const selectedDayItems = computed(() => activeByDate.value.get(selectedDate.value) || [])
-const selectedUniqueSantriCount = computed(() => new Set(selectedDayItems.value.map((x) => x.santriId)).size)
+const todayIzinCount = computed(() => todayAway.value.filter((x) => typeOn(x, today.value) !== 'sakit').length)
+const todaySakitCount = computed(() => todayAway.value.filter((x) => typeOn(x, today.value) === 'sakit').length)
+// the ones who came after all are listed last, with a mark
+const selectedDayItems = computed(() =>
+  [...(activeByDate.value.get(selectedDate.value) || [])].sort((a, b) => Number(!awayOn(a, selectedDate.value)) - Number(!awayOn(b, selectedDate.value))),
+)
+const selectedAway = computed(() => selectedDayItems.value.filter((x) => awayOn(x, selectedDate.value)))
+const selectedUniqueSantriCount = computed(() => new Set(selectedAway.value.map((x) => x.santriId)).size)
 const selectedIsWeekend = computed(() => isWeekendIso(selectedDate.value))
-const selectedIzinCount = computed(() => selectedDayItems.value.filter((x) => x.type !== 'sakit').length)
-const selectedSakitCount = computed(() => selectedDayItems.value.filter((x) => x.type === 'sakit').length)
+const selectedIzinCount = computed(() => selectedAway.value.filter((x) => typeOn(x, selectedDate.value) !== 'sakit').length)
+const selectedSakitCount = computed(() => selectedAway.value.filter((x) => typeOn(x, selectedDate.value) === 'sakit').length)
+
+// "Datang · dicatat Ustadz Riski"
+const cameLabel = (t) => `${teacherWord(t)}${t?.byName ? ` · dicatat ${t.byName}` : ' · dicatat guru'}`
+// on the list cards: "Ternyata datang: Sel 1 Des (Ustadz Riski)"
+function cameText(item) {
+  const days = cameDays(item)
+  if (!days.length) return ''
+  const parts = days.map((x) => `${shortDayFull(x.date)}${x.status === 'alfa' ? ' (alfa)' : ''}${x.byName ? ` · ${x.byName}` : ''}`)
+  return `${days.every((x) => x.status === 'hadir') ? 'Ternyata datang' : 'Dicatat lain oleh guru'}: ${parts.join(', ')}`
+}
 const canCreateOnSelectedDate = computed(
   () => !selectedIsWeekend.value && selectedDate.value >= earliestDate.value && selectedDate.value <= maxAllowedDate.value,
 )
@@ -1018,9 +1038,10 @@ const calendarCells = computed(() => {
     const dt = new Date(startDate.getTime() + i * 86400000)
     const iso = dt.toISOString().slice(0, 10)
     const wd = dt.getUTCDay()
-    const items = activeByDate.value.get(iso) || []
-    const izinCount = items.filter((x) => x.type !== 'sakit').length
-    const sakitCount = items.filter((x) => x.type === 'sakit').length
+    // a child the teacher recorded present that day is not counted
+    const items = (activeByDate.value.get(iso) || []).filter((x) => awayOn(x, iso))
+    const izinCount = items.filter((x) => typeOn(x, iso) !== 'sakit').length
+    const sakitCount = items.filter((x) => typeOn(x, iso) === 'sakit').length
     out.push({
       iso,
       day: dt.getUTCDate(),
@@ -1236,7 +1257,7 @@ const searchedList = computed(() => {
     [x.santriName, x.reason, x.byName].some((v) => String(v || '').toLowerCase().includes(q)),
   )
 })
-const countListFor = (f) => searchedList.value.filter((x) => matchTab(x, f, today.value)).length
+const countListFor = (f) => searchedList.value.filter((x) => countsFor(x, f, today.value)).length
 
 const visibleList = computed(() =>
   sortForTab(searchedList.value.filter((x) => matchTab(x, listStatusFilter.value, today.value)), listStatusFilter.value, today.value),
@@ -2063,6 +2084,21 @@ onBeforeUnmount(() => {
   background: #fff;
   color: #0a5c40;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.iz-pill.is-came {
+  background: #e7f6ee;
+  color: #0a5c40;
+  border: 1px solid rgba(10, 92, 64, 0.25);
+}
+
+.iz-day-row.is-came {
+  opacity: 0.78;
+}
+
+.iz-came-line {
+  font-weight: 700;
+  color: #0a5c40;
 }
 
 .iz-next {
