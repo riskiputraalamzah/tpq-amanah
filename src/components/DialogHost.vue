@@ -22,8 +22,9 @@
           </span>
         </div>
 
-        <div class="dlg-actions">
+        <div class="dlg-actions" :class="{ 'is-stacked': dialogState.altText }">
           <button ref="cancelBtn" type="button" class="dlg-btn dlg-btn-ghost" @click="close(false)">{{ dialogState.cancelText }}</button>
+          <button v-if="dialogState.altText" type="button" class="dlg-btn dlg-btn-alt" @click="close('alt')">{{ dialogState.altText }}</button>
           <button type="button" class="dlg-btn" :class="dialogState.tone === 'danger' ? 'dlg-btn-danger' : 'dlg-btn-primary'" :disabled="!canConfirm" @click="confirm">
             {{ dialogState.confirmText }}
           </button>
@@ -128,6 +129,7 @@ watch(() => dialogState.open, async (open) => {
   line-height: 1.55;
   color: #475a50;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .dlg-field {
@@ -178,6 +180,21 @@ watch(() => dialogState.open, async (open) => {
 .dlg-actions {
   display: flex;
   gap: 10px;
+}
+
+/* three choices: one under the other, the main one on top */
+.dlg-actions.is-stacked {
+  flex-direction: column-reverse;
+}
+
+.is-stacked .dlg-btn {
+  flex: none;
+}
+
+.dlg-btn-alt {
+  border-color: #0a5c40;
+  background: #fff;
+  color: #0a5c40;
 }
 
 .dlg-btn {

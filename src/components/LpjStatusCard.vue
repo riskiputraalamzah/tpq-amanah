@@ -1,18 +1,32 @@
 <template>
-  <section v-if="status?.batch" class="lpj-card" :class="status.ready ? 'is-ready' : 'is-todo'" aria-labelledby="lpj-card-title">
+  <section v-if="status?.batch || status?.kepalaSignatureNeeded" class="lpj-card" :class="done ? 'is-ready' : 'is-todo'" aria-labelledby="lpj-card-title">
     <div class="lpj-head">
       <h2 id="lpj-card-title">Kelengkapan LPJ</h2>
-      <span class="period">{{ status.batch.rangeLabel }}</span>
+      <span class="period">{{ (status.batch || status.kepalaSignatureNeeded).rangeLabel }}</span>
     </div>
 
-    <p v-if="status.ready" class="done">
+    <p v-if="done" class="done">
       Alhamdulillah, data Anda untuk LPJ ini sudah lengkap. Jazakumullahu khairan. ✓
     </p>
 
     <template v-else>
       <p class="intro">Admin sedang menyiapkan LPJ. Mohon lengkapi yang berikut ini (ketuk bulannya untuk langsung membuka):</p>
       <ul class="todo">
-        <li v-if="status.missingProfile.length">
+        <li v-if="status.kepalaSignatureNeeded">
+          <div class="text">
+            <strong>Tanda tangan Kepala TPQ</strong>
+            <span>Belum disimpan. Dipakai di bagian "Mengetahui" pada LPJ dan rapor.</span>
+          </div>
+          <router-link to="/dashboard/profile#ttd-kepala" class="btn">Tanda tangani</router-link>
+        </li>
+        <li v-if="status.missingSignature">
+          <div class="text">
+            <strong>Tanda tangan digital belum dibuat</strong>
+            <span>Cukup gambar sekali; dipakai di daftar hadir dan jurnal mengajar LPJ.</span>
+          </div>
+          <router-link to="/dashboard/profile#ttd" class="btn">Buat Tanda Tangan</router-link>
+        </li>
+        <li v-if="status.missingProfile?.length">
           <div class="text">
             <strong>Data diri untuk SPTJM</strong>
             <span>{{ status.missingProfile.join(', ') }} belum diisi</span>
@@ -55,6 +69,7 @@ import { groupByMonth, kbmGapDates, kbmLink, attendanceLink } from '@/utils/lpjC
 // Loaded after the rest of the dashboard and never blocks it; shows nothing for teachers not in an LPJ.
 const status = ref(null)
 
+const done = computed(() => !!status.value?.batch && status.value.ready && !status.value.kepalaSignatureNeeded)
 const kbmDates = computed(() => kbmGapDates(status.value?.gaps))
 const kbmMonths = computed(() => groupByMonth(kbmDates.value))
 const attendanceMonths = computed(() => groupByMonth(status.value?.gaps?.missingAttendance || []))

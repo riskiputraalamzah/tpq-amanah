@@ -26,5 +26,24 @@ export function kbmGapDates(gaps) {
   return [...new Set([...(gaps.missingKbm || []), ...(gaps.incompleteKbm || []).map((i) => i.date)])].sort()
 }
 
+// What is still missing to sign the documents, from the teacher documents about to be printed.
+// -> null when everything is there
+export function signatureProblems(documents = []) {
+  const name = (d) => d.guru.displayName || d.guru.name
+  const teachers = documents.filter((d) => !d.guru.signature)
+  const fullNames = documents.filter((d) => !String(d.guru.fullName || '').trim())
+  const kepala = documents.length > 0 && !documents[0].tpq.headSignature
+  if (!teachers.length && !fullNames.length && !kepala) return null
+  const lines = []
+  if (teachers.length) lines.push(`Belum punya tanda tangan digital: ${teachers.map(name).join(', ')}.`)
+  if (kepala) lines.push('Tanda tangan Kepala TPQ belum ada.')
+  if (fullNames.length) lines.push(`Nama lengkap sesuai KTP belum diisi: ${fullNames.map(name).join(', ')}.`)
+  return {
+    guruIds: [...new Set([...teachers, ...fullNames].map((d) => d.guru.id))],
+    kepala,
+    message: `${lines.join('\n')}\n\nKalau tetap dicetak, tempat tanda tangannya kosong.`,
+  }
+}
+
 export const kbmLink = (date) => `/dashboard/kbm?date=${date}`
 export const attendanceLink = (period) => `/dashboard/attendance?month=${period}`

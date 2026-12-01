@@ -2,15 +2,19 @@
 //
 // Whole TPQ ("lembaga", the default), following the numbering of the official list of attachments:
 //   Cover LPJ
-//   1. SPTJM                  - one per receiving teacher, with a box for the 10.000 materai
-//   2. Daftar Hadir Santri    - per teacher, per month and class (badal included)
-//   3. Daftar Hadir Guru      - ONE recap for the TPQ: all receiving teachers x days, per month
+//   1. SPTJM                  - one per receiving teacher, with a box for the 10.000 materai (signed by hand)
+//   2. Daftar Hadir Santri    - per teacher: a cover, then per month and class (badal included)
+//   3. Daftar Hadir Guru      - a cover, then ONE recap for the TPQ: all receiving teachers x days, per month
 //   4. Jurnal Mengajar        - per teacher: a cover plus the first 3 sheets from the start of the period,
 //                               laid out like the paper "Buku Jurnal & Berita Acara"
 // One teacher ("guru"): their cover, SPTJM, Daftar Hadir Santri and Jurnal Mengajar.
 //
-// Every page carries the kop surat; tables that run long continue on pages with the kop.
-// The builder takes jsPDF, autoTable and the kop image as arguments, so it also runs in Node for the tests.
+// Parts 2-4 carry the digital signatures of the teacher and of the Kepala TPQ; the SPTJM stays blank.
+// Covers are decorated full pages (lpjCover.js); every other page carries the kop surat, also where a table
+// continues. The builder takes jsPDF, autoTable, the kop and logo images as arguments, so it also runs in Node.
+
+import { drawCover } from './lpjCover.js'
+import { drawSignature } from './lpjSignature.js'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -22,6 +26,7 @@ const TEACHER_CODE = { hadir: 'H', izin: 'I', sakit: 'S', alfa: 'A', alpa: 'A', 
 const GREEN = [27, 94, 32]
 const GREY_TEXT = [110, 110, 110]
 const GREY_FILL = [235, 235, 235]
+const SIGNATURE_COLUMN = 24
 const KOP_RATIO = 261 / 1600
 const KOP_WIDTH = 180
 const KOP_HEIGHT = KOP_WIDTH * KOP_RATIO
@@ -45,14 +50,10 @@ export function tanggalPanjang(date) {
 
 const hari = (date) => DAYS[parts(date).weekday]
 
+// "Isi Laporan" on the covers
 const SECTIONS = {
-  lembaga: [
-    'Surat Pernyataan Tanggung Jawab Mutlak (SPTJM) tiap guru penerima',
-    'Daftar Hadir Santri tiap guru penerima',
-    'Daftar Hadir Guru',
-    'Jurnal Mengajar tiap guru penerima',
-  ],
-  guru: ['Surat Pernyataan Tanggung Jawab Mutlak (SPTJM)', 'Daftar Hadir Santri', 'Jurnal Mengajar'],
+  lembaga: 'SPTJM, Daftar Hadir Santri, Daftar Hadir Guru, Jurnal Mengajar',
+  guru: 'SPTJM, Daftar Hadir Santri, Jurnal Mengajar',
 }
 
 /* ---------------------------------------------------------------- page helpers */
@@ -117,6 +118,7 @@ function titleBlock(ctx, y, title, lines) {
 
 const tableTheme = (ctx, topY) => ({
   theme: 'grid',
+  rowPageBreak: 'avoid', // a row (and the signature in it) is never cut in two
   startY: topY,
   margin: { top: 8 + KOP_HEIGHT + 8, left: 12, right: 12, bottom: 16 },
   styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.6, lineColor: [200, 200, 200], lineWidth: 0.2, textColor: [33, 33, 33], valign: 'middle' },
@@ -127,128 +129,119 @@ const tableTheme = (ctx, topY) => ({
   },
 })
 
-function signatures(ctx, y, { orientation, left, right }) {
+// compact: a lower signing space, used under the student lists so a class fits one page with its signatures
+function signatures(ctx, y, { orientation, left, right, compact = false }) {
   const { doc } = ctx
   const { w } = pageSize(doc)
-  y = ensureSpace(ctx, y, 36, orientation)
+  const space = compact ? 12 : 18 // between the last line above and the name: where the signature goes
+  const height = 11 + space // from the first line to the name
+  y = ensureSpace(ctx, y, height, orientation)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   const colLeft = 25
   const colRight = w - 85
-  const block = (x, lines, name, sub) => {
+  const block = (x, lines, name, sub, sig) => {
     let yy = y
     for (const line of lines) {
       doc.text(line, x, yy)
       yy += 5
     }
-    yy += 18
+    drawSignature(doc, sig, { x, y: yy - 3, w: 45, h: space - 1.5, align: 'left' })
+    yy += space
     doc.setFont('helvetica', 'bold')
     doc.text(name || BLANK, x, yy)
     doc.setFont('helvetica', 'normal')
     if (sub) doc.text(sub, x, yy + 5)
   }
-  if (left) block(colLeft, left.lines, left.name, left.sub)
-  if (right) block(colRight, right.lines, right.name, right.sub)
-  return y + 36
+  if (left) block(colLeft, left.lines, left.name, left.sub, left.sig)
+  if (right) block(colRight, right.lines, right.name, right.sub, right.sig)
+  return y + height + 7
 }
 
-// Label/value rows in a rounded green box (covers). Returns the y below the box.
-function infoBox(doc, y, rows, { boxX = 30, labelW = 46 } = {}) {
-  const { w } = pageSize(doc)
-  const boxW = w - 2 * boxX
-  const valueX = boxX + labelW
-  doc.setFont('times', 'normal')
-  doc.setFontSize(12)
-  const wrapped = rows.map(([label, value]) => [label, doc.splitTextToSize(String(value), boxW - labelW - 8)])
-  const boxH = wrapped.reduce((total, [, lines]) => total + lines.length * 5.5 + 2, 0) + 10
-  doc.setDrawColor(...GREEN)
-  doc.setLineWidth(0.5)
-  doc.roundedRect(boxX, y - 7, boxW, boxH, 3, 3)
-  for (const [label, lines] of wrapped) {
-    doc.setFont('times', 'normal')
-    doc.text(label, boxX + 8, y)
-    doc.text(':', valueX - 4, y)
-    doc.setFont('times', 'bold')
-    doc.text(lines, valueX, y)
-    y += lines.length * 5.5 + 2
+/* ---------------------------------------------------------------- covers (design: lpjCover.js) */
+
+// "OKTOBER S/D DESEMBER 2026", "OKTOBER 2026 S/D MARET 2027" or "OKTOBER 2026"
+export function coverPeriod({ startPeriod, endPeriod }) {
+  const month = (p) => MONTHS[Number(String(p).slice(5, 7)) - 1]
+  const year = (p) => String(p).slice(0, 4)
+  if (startPeriod === endPeriod) return `${month(startPeriod)} ${year(startPeriod)}`
+  const from = year(startPeriod) === year(endPeriod) ? month(startPeriod) : `${month(startPeriod)} ${year(startPeriod)}`
+  return `${from} s/d ${month(endPeriod)} ${year(endPeriod)}`
+}
+
+// The school year starts in July. A period across the change names both.
+export function schoolYear({ startPeriod, endPeriod }) {
+  const of = (p) => {
+    const [y, m] = String(p).split('-').map(Number)
+    const first = m >= 7 ? y : y - 1
+    return `${first}/${first + 1}`
   }
-  doc.setDrawColor(0, 0, 0)
-  return y - 7 + 10
+  const a = of(startPeriod)
+  const b = of(endPeriod)
+  return a === b ? a : `${a} – ${b}`
 }
 
-function coverFooter(doc, d) {
-  const { h } = pageSize(doc)
-  centered(doc, String(d.tpq.name).toUpperCase(), h - 42, { size: 14, font: 'times' })
-  centered(doc, 'SAWOTRATAP – GEDANGAN – SIDOARJO', h - 35, { size: 12, font: 'times', style: 'normal' })
-  centered(doc, String(d.batch.endPeriod).slice(0, 4), h - 28, { size: 12, font: 'times', style: 'normal' })
+const LPJ_TITLE = [['LAPORAN', 31], ['PERTANGGUNGJAWABAN', 26], ['INSENTIF GURU TPQ', 20]]
+
+// A cover is a full page of its own: no kop and no running footer.
+function coverPage(ctx, d, title, rows) {
+  if (ctx.firstPageFree) ctx.firstPageFree = false
+  else ctx.doc.addPage('a4', 'portrait')
+  const page = ctx.doc.getCurrentPageInfo().pageNumber
+  ctx.coverPages.add(page)
+  ctx.pageLabels[page] = ctx.label
+  drawCover(ctx.doc, { logo: ctx.logo, title, period: coverPeriod(d.batch), tpqName: d.tpq.name, rows })
 }
 
-function contentsList(doc, y, items, x = 30) {
-  doc.setFont('times', 'bold')
-  doc.setFontSize(12)
-  doc.text('Isi Laporan:', x, y)
-  doc.setFont('times', 'normal')
-  items.forEach((item, index) => {
-    doc.text(`${index + 1}.  ${item}`, x + 4, (y += 7))
-  })
-  return y
-}
-
-/* ---------------------------------------------------------------- Cover */
-
-function coverTitle(doc, y, d) {
-  centered(doc, 'LAPORAN PERTANGGUNGJAWABAN', y, { size: 20, font: 'times' })
-  centered(doc, '(LPJ)', (y += 9), { size: 20, font: 'times' })
-  centered(doc, 'INSENTIF GURU TAMAN PENDIDIKAN AL-QUR’AN (TPQ)', (y += 12), { size: 14, font: 'times' })
-  centered(doc, `Periode ${d.batch.rangeLabel}`, (y += 9), { size: 13, font: 'times', style: 'normal' })
-  return y
-}
+const tpqRows = (d) => [
+  ['NSPQ', d.tpq.nsq],
+  ['Alamat TPQ', d.tpq.address || BLANK],
+]
 
 // Whole TPQ: institution data, the receiving teachers and the contents.
 function institutionCover(ctx, documents) {
-  const { doc } = ctx
   const d = documents[0]
-  let y = coverTitle(doc, startPage(ctx, 'portrait') + 22, d) + 20
-  y = infoBox(doc, y, [
-    ['Nama TPQ', d.tpq.name],
-    ['NSPQ', d.tpq.nsq],
-    ['Alamat TPQ', d.tpq.address || BLANK],
+  coverPage(ctx, d, LPJ_TITLE, [
+    ...tpqRows(d),
     ['Kepala TPQ', d.tpq.headName || BLANK],
+    ['Guru Penerima', { list: documents.map((x, index) => `${index + 1}.  ${x.guru.name}`) }],
+    ['Isi Laporan', SECTIONS.lembaga],
   ])
-
-  y += 10
-  doc.setFont('times', 'bold')
-  doc.setFontSize(12)
-  doc.text(`Guru Penerima Insentif (${documents.length} orang):`, 30, y)
-  doc.setFont('times', 'normal')
-  // Two columns when the list is long, so it never runs into the contents or the footer.
-  const perColumn = documents.length > 6 ? Math.ceil(documents.length / 2) : documents.length
-  const colX = [34, pageSize(doc).w / 2 + 4]
-  documents.forEach((x, index) => {
-    const col = Math.floor(index / perColumn)
-    const row = index % perColumn
-    doc.text(doc.splitTextToSize(`${index + 1}.  ${x.guru.name}`, col ? 70 : pageSize(doc).w / 2 - 38)[0], colX[col], y + 6.5 * (row + 1))
-  })
-  y += 6.5 * perColumn
-
-  contentsList(doc, y + 12, SECTIONS.lembaga)
-  coverFooter(doc, d)
 }
 
 // One teacher: their own data.
 function teacherCover(ctx, d) {
-  const { doc } = ctx
-  let y = coverTitle(doc, startPage(ctx, 'portrait') + 28, d) + 22
-  y = infoBox(doc, y, [
+  coverPage(ctx, d, LPJ_TITLE, [
     ['Nama Guru', d.guru.name],
     ['NIK', d.guru.nik || BLANK],
     ['Jabatan', d.guru.position],
-    ['Nama TPQ', d.tpq.name],
-    ['NSPQ', d.tpq.nsq],
-    ['Alamat TPQ', d.tpq.address || BLANK],
+    ...tpqRows(d),
+    ['Isi Laporan', SECTIONS.guru],
   ])
-  contentsList(doc, y + 12, SECTIONS.guru)
-  coverFooter(doc, d)
+}
+
+// The class(es) the teacher taught, for the book covers.
+const classNames = (d) => taughtLevels(d).join(', ') || '-'
+
+function teacherBookCover(ctx, d, title) {
+  coverPage(ctx, d, title, [
+    ['Nama Ustadz/ah', d.guru.name],
+    ['Bidang / Kelas', classNames(d)],
+    ['Tahun Ajaran', schoolYear(d.batch)],
+    ...tpqRows(d),
+  ])
+}
+
+const studentCover = (ctx, d) => teacherBookCover(ctx, d, [['BUKU', 31], ['DAFTAR HADIR', 29], ['SANTRI', 20]])
+
+function institutionAttendanceCover(ctx, documents) {
+  const d = documents[0]
+  coverPage(ctx, d, [['BUKU', 31], ['DAFTAR HADIR', 29], ['USTADZ / USTADZAH', 20]], [
+    ['Tahun Ajaran', schoolYear(d.batch)],
+    ['Jumlah Guru', `${documents.length} orang`],
+    ['Kepala TPQ', d.tpq.headName || BLANK],
+    ...tpqRows(d),
+  ])
 }
 
 /* ---------------------------------------------------------------- 1. SPTJM */
@@ -408,9 +401,15 @@ function studentAttendance(ctx, d) {
       const columnStyles = { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 48, halign: 'left' } }
       for (let i = 0; i < dateCols; i++) columnStyles[i + 2] = { cellWidth: colW, halign: 'center' }
       for (let i = 0; i < 4; i++) columnStyles[dateCols + 2 + i] = { cellWidth: 8, halign: 'center', fontStyle: 'bold' }
+      // a big class gets tighter rows so the table and its signatures stay on one page; a longer one breaks early
+      // enough for the signatures to follow the last rows, never alone on a page
+      const rowCount = group.rows.length
+      const fontSize = rowCount > 24 ? 6.5 : dateCols > 22 || rowCount > 16 ? 7 : 8
+      const cellPadding = rowCount > 24 ? 0.35 : rowCount > 16 ? 0.5 : 1
       autoTable(doc, {
         ...tableTheme(ctx, y),
-        styles: { ...tableTheme(ctx, y).styles, fontSize: dateCols > 22 ? 7 : 8, cellPadding: 1, halign: 'center' },
+        margin: { ...tableTheme(ctx, y).margin, bottom: 46 },
+        styles: { ...tableTheme(ctx, y).styles, fontSize, cellPadding, halign: 'center' },
         headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: 7 },
         // As wide as its columns, so a class with only a few sessions stays compact.
         tableWidth: 'wrap',
@@ -426,6 +425,12 @@ function studentAttendance(ctx, d) {
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(8.5)
       doc.text('Keterangan: H = Hadir, I = Izin, S = Sakit, A = Alpa', 12, doc.lastAutoTable.finalY + 5)
+      signatures(ctx, doc.lastAutoTable.finalY + 10, {
+        orientation: 'landscape',
+        compact: true,
+        left: { lines: ['Mengetahui,', `Kepala ${d.tpq.name}`], name: d.tpq.headName, sig: d.tpq.headSignature },
+        right: { lines: [`Sidoarjo, ${tanggalPanjang(d.batch.docDate)}`, 'Ustadz/ah,'], name: d.guru.name, sig: d.guru.signature },
+      })
     }
   }
 }
@@ -450,7 +455,7 @@ export function teacherMatrix(documents, monthIndex) {
         return TEACHER_CODE[day.attendance.status] || ''
       })
       const count = (code) => codes.filter((c) => c === code).length
-      return { name: d.guru.name, codes, totals: [count('H'), count('I'), count('S'), count('A')] }
+      return { name: d.guru.name, codes, totals: [count('H'), count('I'), count('S'), count('A')], signature: d.guru.signature || null }
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'id'))
   return { label: base.label, columns, rows }
@@ -466,18 +471,27 @@ function institutionAttendance(ctx, documents) {
     y = titleBlock(ctx, y, 'DAFTAR HADIR GURU', [`Bulan ${label}   |   ${d.tpq.name}`])
     const nameW = 46
     const totalsW = 4 * 8
-    const colW = Math.min(7, (pageSize(doc).w - 24 - 8 - nameW - totalsW) / columns.length)
+    const colW = Math.min(7, (pageSize(doc).w - 24 - 8 - nameW - totalsW - SIGNATURE_COLUMN) / columns.length)
     const columnStyles = { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: nameW, halign: 'left' } }
     columns.forEach((_, i) => (columnStyles[i + 2] = { cellWidth: colW, halign: 'center' }))
     for (let i = 0; i < 4; i++) columnStyles[columns.length + 2 + i] = { cellWidth: 8, halign: 'center', fontStyle: 'bold' }
+    const signColumn = columns.length + 6
+    columnStyles[signColumn] = { cellWidth: SIGNATURE_COLUMN }
     autoTable(doc, {
       ...tableTheme(ctx, y),
-      styles: { ...tableTheme(ctx, y).styles, fontSize: 8, cellPadding: 1, halign: 'center', minCellHeight: 7 },
+      margin: { ...tableTheme(ctx, y).margin, bottom: 66 },
+      // many teachers: lower rows, so ten of them still share the page with the Kepala TPQ's signature
+      styles: { ...tableTheme(ctx, y).styles, fontSize: 8, cellPadding: 0.8, halign: 'center', minCellHeight: rows.length > 10 ? 7 : rows.length > 7 ? 7.8 : 9 },
       headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: 6.5 },
       tableWidth: 'wrap',
-      head: [['No', 'Nama Guru', ...columns.map((c) => c.label), 'H', 'I', 'S', 'A']],
-      body: rows.map((row, index) => [index + 1, row.name, ...row.codes, ...row.totals]),
+      head: [['No', 'Nama Guru', ...columns.map((c) => c.label), 'H', 'I', 'S', 'A', 'Tanda Tangan']],
+      body: rows.map((row, index) => [index + 1, row.name, ...row.codes, ...row.totals, '']),
       columnStyles,
+      didDrawCell: (cell) => {
+        if (cell.section !== 'body' || cell.column.index !== signColumn) return
+        const { x, y: top, width, height } = cell.cell
+        drawSignature(doc, rows[cell.row.index]?.signature, { x: x + 1, y: top + 0.8, w: width - 2, h: height - 1.6 })
+      },
       didParseCell: (cell) => {
         const col = columns[cell.column.index - 2]
         if (!col) return
@@ -492,10 +506,14 @@ function institutionAttendance(ctx, documents) {
     doc.setFontSize(8.5)
     doc.text('Keterangan: H = Hadir, I = Izin, S = Sakit, A = Alpa. Kolom abu-abu: Sabtu/Minggu, hari libur, atau hari yang belum berlangsung.', 12, y)
     const holidays = columns.filter((c) => c.holidayName).map((c) => `${parts(c.date).d} ${MONTHS_SHORT[parts(c.date).m - 1]} (${c.holidayName})`)
-    if (holidays.length) doc.text(doc.splitTextToSize(`Hari libur: ${holidays.join(', ')}`, pageSize(doc).w - 24), 12, (y += 4.5))
+    if (holidays.length) {
+      const lines = doc.splitTextToSize(`Hari libur: ${holidays.join(', ')}`, pageSize(doc).w - 24)
+      doc.text(lines, 12, (y += 4.5))
+      y += (lines.length - 1) * 3.5
+    }
     signatures(ctx, y + 9, {
       orientation: 'landscape',
-      right: { lines: [`Sidoarjo, ${docDate}`, `Mengetahui, Kepala ${d.tpq.name}`], name: d.tpq.headName },
+      right: { lines: [`Sidoarjo, ${docDate}`, `Mengetahui, Kepala ${d.tpq.name}`], name: d.tpq.headName, sig: d.tpq.headSignature },
     })
   })
 }
@@ -550,22 +568,7 @@ function taughtLevels(d) {
   return [...list.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'id', { numeric: true })).map(([, level]) => level)
 }
 
-function journalCover(ctx, d) {
-  const { doc } = ctx
-  let y = startPage(ctx, 'portrait') + 34
-  centered(doc, 'BUKU JURNAL MENGAJAR', y, { size: 20, font: 'times' })
-  centered(doc, '& BERITA ACARA', (y += 9), { size: 20, font: 'times' })
-  centered(doc, 'TAMAN PENDIDIKAN AL-QUR’AN (TPQ)', (y += 12), { size: 14, font: 'times' })
-  centered(doc, `Periode ${d.batch.rangeLabel}`, (y += 9), { size: 13, font: 'times', style: 'normal' })
-  const levels = taughtLevels(d)
-  infoBox(doc, y + 24, [
-    ['Nama Ustadz/ah', d.guru.name],
-    ['Kelas', levels.length ? levels.join(', ') : '-'],
-    ['Nama TPQ', d.tpq.name],
-    ['NSPQ', d.tpq.nsq],
-  ])
-  coverFooter(doc, d)
-}
+const journalCover = (ctx, d) => teacherBookCover(ctx, d, [['BUKU', 31], ['JURNAL MENGAJAR', 27], ['& BERITA ACARA', 20]])
 
 function journalSheets(ctx, d) {
   const { doc, autoTable } = ctx
@@ -585,6 +588,8 @@ function journalSheets(ctx, d) {
     doc.text(`Kepala ${d.tpq.name}`, 25, y + 4.5)
     doc.text(`Sidoarjo, ${docDate}`, w - 85, y)
     doc.text('Ustadz/ah,', w - 85, y + 4.5)
+    drawSignature(doc, d.tpq.headSignature, { x: 25, y: y + 6, w: 45, h: 14, align: 'left' })
+    drawSignature(doc, d.guru.signature, { x: w - 85, y: y + 6, w: 45, h: 14, align: 'left' })
     doc.setFont('helvetica', 'bold')
     doc.text(d.tpq.headName || BLANK, 25, y + 24)
     doc.text(d.guru.name, w - 85, y + 24)
@@ -626,6 +631,12 @@ function journalSheets(ctx, d) {
       8: { cellWidth: 62 },
       9: { cellWidth: 30 },
     },
+    // the teacher signs every row of their own journal
+    didDrawCell: (cell) => {
+      if (cell.section !== 'body' || cell.column.index !== 9 || !rows.length) return
+      const { x, y: top, width, height } = cell.cell
+      drawSignature(doc, d.guru.signature, { x: x + 2, y: top + 0.8, w: width - 4, h: Math.min(height - 1.6, 11) })
+    },
     didDrawPage: (data) => {
       if (data.pageNumber > 1) header(drawKop(ctx))
       footerSignatures()
@@ -647,6 +658,7 @@ function footer(ctx, d) {
   const { doc } = ctx
   const total = doc.getNumberOfPages()
   for (let page = 1; page <= total; page++) {
+    if (ctx.coverPages.has(page)) continue
     doc.setPage(page)
     const { w, h } = pageSize(doc)
     doc.setFont('helvetica', 'normal')
@@ -665,11 +677,11 @@ function footer(ctx, d) {
  * scope 'lembaga' (default): the whole TPQ in the order of the official list; 'guru': one teacher's own part.
  * Returns { doc, sections: [{ key, title, guruId?, fromPage, toPage }] }.
  */
-export function renderLpj({ jsPDF, autoTable, kop = null, documents, scope = 'lembaga' }) {
+export function renderLpj({ jsPDF, autoTable, kop = null, logo = null, documents, scope = 'lembaga' }) {
   if (!documents?.length) throw new Error('Tidak ada data guru untuk LPJ')
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
   doc.setProperties({ title: 'LPJ Insentif Guru', creator: 'TPQ AMANAH' })
-  const ctx = { doc, autoTable, kop, firstPageFree: true, pageLabels: {}, label: '' }
+  const ctx = { doc, autoTable, kop, logo, firstPageFree: true, coverPages: new Set(), pageLabels: {}, label: '' }
   const sections = []
   const part = (key, title, guruId, draw) => {
     ctx.label = title
@@ -682,14 +694,25 @@ export function renderLpj({ jsPDF, autoTable, kop = null, documents, scope = 'le
     const d = documents[0]
     part('cover', 'Cover', d.guru.id, () => teacherCover(ctx, d))
     part('sptjm', `SPTJM · ${d.guru.name}`, d.guru.id, () => sptjmPage(ctx, d))
-    part('santri', `Daftar Hadir Santri · ${d.guru.name}`, d.guru.id, () => studentAttendance(ctx, d))
+    part('santri', `Daftar Hadir Santri · ${d.guru.name}`, d.guru.id, () => {
+      studentCover(ctx, d)
+      studentAttendance(ctx, d)
+    })
     part('jurnal', `Jurnal Mengajar · ${d.guru.name}`, d.guru.id, () => journal(ctx, d))
   } else {
     const ordered = [...documents].sort((a, b) => a.guru.name.localeCompare(b.guru.name, 'id'))
     part('cover', 'Cover', null, () => institutionCover(ctx, ordered))
     for (const d of ordered) part('sptjm', `SPTJM · ${d.guru.name}`, d.guru.id, () => sptjmPage(ctx, d))
-    for (const d of ordered) part('santri', `Daftar Hadir Santri · ${d.guru.name}`, d.guru.id, () => studentAttendance(ctx, d))
-    part('guru', 'Daftar Hadir Guru', null, () => institutionAttendance(ctx, ordered))
+    for (const d of ordered) {
+      part('santri', `Daftar Hadir Santri · ${d.guru.name}`, d.guru.id, () => {
+        studentCover(ctx, d)
+        studentAttendance(ctx, d)
+      })
+    }
+    part('guru', 'Daftar Hadir Guru', null, () => {
+      institutionAttendanceCover(ctx, ordered)
+      institutionAttendance(ctx, ordered)
+    })
     for (const d of ordered) part('jurnal', `Jurnal Mengajar · ${d.guru.name}`, d.guru.id, () => journal(ctx, d))
   }
   footer(ctx, documents[0])

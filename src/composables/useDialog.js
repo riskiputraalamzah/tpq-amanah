@@ -4,6 +4,7 @@
 //   if (await ask({ title: 'Lepas tautan?', message: '...', tone: 'danger', confirmText: 'Lepas' })) { ... }   // true / false
 //   const reason = await ask({ title: 'Tolak?', input: { label: 'Alasan', required: true } })                  // text / null
 //   input.multiline: a text box of a few lines (a reason, a note) instead of one line
+//   altText: a third choice between confirm and cancel; the answer is then 'alt'
 import { reactive } from 'vue'
 
 export const dialogState = reactive({
@@ -13,6 +14,7 @@ export const dialogState = reactive({
   tone: 'default', // default | danger
   confirmText: 'Ya, lanjutkan',
   cancelText: 'Batal',
+  altText: '',
   input: null, // { label, placeholder, value, required, maxlength, multiline } when a text is asked for
   resolve: null,
 })
@@ -27,6 +29,7 @@ export function useDialog() {
       dialogState.tone = options.tone === 'danger' ? 'danger' : 'default'
       dialogState.confirmText = options.confirmText || (options.input ? 'Simpan' : 'Ya, lanjutkan')
       dialogState.cancelText = options.cancelText || 'Batal'
+      dialogState.altText = options.input ? '' : options.altText || ''
       dialogState.input = options.input
         ? { label: '', placeholder: '', value: '', required: false, maxlength: 200, multiline: false, ...options.input }
         : null
@@ -34,10 +37,12 @@ export function useDialog() {
       dialogState.open = true
     })
 
-  // answer: true / false for a confirmation, the (trimmed) text or null when an input was asked for
+  // answer: true / false for a confirmation ('alt' for the third choice), the (trimmed) text or null for an input
   const close = (confirmed) => {
     const resolve = dialogState.resolve
-    const result = dialogState.input ? (confirmed ? String(dialogState.input.value || '').trim() : null) : !!confirmed
+    const result = dialogState.input
+      ? confirmed ? String(dialogState.input.value || '').trim() : null
+      : confirmed === 'alt' ? 'alt' : !!confirmed
     dialogState.open = false
     dialogState.resolve = null
     dialogState.input = null

@@ -58,6 +58,29 @@
           <router-link to="/dashboard/tpq-profile">Profil TPQ</router-link> agar tanda tangan di PDF terisi.
         </p>
 
+        <section class="card sign-card" :class="signature.complete ? 'is-ok' : 'is-todo'" aria-labelledby="sign-title">
+          <h2 id="sign-title">Tanda tangan digital</h2>
+          <p v-if="signature.complete" class="sign-ok">✓ Semua guru dan Kepala TPQ sudah punya tanda tangan digital dan nama lengkap.</p>
+          <template v-else>
+            <ul class="sign-list">
+              <li v-if="signature.noSignature.length"><strong>Belum punya tanda tangan:</strong> {{ signature.noSignature.join(', ') }}</li>
+              <li v-if="signature.noFullName.length"><strong>Nama lengkap sesuai KTP belum diisi:</strong> {{ signature.noFullName.join(', ') }}</li>
+              <li v-if="!readiness.kepala.chosen">
+                <strong>Kepala TPQ belum dipilih.</strong> Pilih di menu <router-link to="/dashboard/rapor">Rapor</router-link>.
+              </li>
+              <li v-else-if="!readiness.kepala.hasSignature">
+                <strong>Kepala TPQ ({{ readiness.kepala.name }}) belum menyimpan tanda tangan.</strong>
+                Beliau menggambarnya di <router-link to="/dashboard/profile#ttd-kepala">Profil Saya › Tanda tangan Kepala TPQ</router-link>.
+              </li>
+            </ul>
+            <p v-if="signature.noNumber.length" class="hint">Nomor WA belum diatur (tidak bisa diingatkan): {{ signature.noNumber.join(', ') }}. Atur di <router-link to="/dashboard/wa-reminders">Pusat WhatsApp › Pengingat Guru</router-link>.</p>
+            <button type="button" class="btn btn-primary" :disabled="!signature.remindCount || reminding" @click="remindSignatures(signature.guruIds, signature.kepala)">
+              {{ reminding ? 'Mengirim...' : `Kirim pengingat tanda tangan (${signature.remindCount})` }}
+            </button>
+          </template>
+          <p class="hint">Dipakai di daftar hadir dan jurnal mengajar. SPTJM sengaja dikosongkan: ditandatangani basah di atas materai.</p>
+        </section>
+
         <section class="card summary">
           <div class="summary-text">
             <strong class="big">{{ readiness.readyCount }} / {{ readiness.gurus.length }}</strong>
@@ -74,7 +97,8 @@
           <p v-if="exporting" class="progress" role="status">{{ exporting }}</p>
           <p v-if="!exporting" class="hint">
             Isi PDF lembaga: Cover, 1. SPTJM tiap guru (ada kotak materai 10.000), 2. Daftar hadir santri tiap guru,
-            3. Daftar hadir guru (satu rekap TPQ), 4. Jurnal mengajar tiap guru (cover + {{ JOURNAL_SHEETS }} lembar awal periode).
+            3. Daftar hadir guru (satu rekap TPQ), 4. Jurnal mengajar tiap guru ({{ JOURNAL_SHEETS }} lembar awal periode).
+            Bagian 2–4 diawali cover masing-masing.
           </p>
           <p v-if="notReady.length && !exporting" class="hint">PDF tetap bisa di-export walau belum lengkap; bagian yang kosong tercetak apa adanya.</p>
         </section>
@@ -85,6 +109,7 @@
               <div class="guru-name">
                 <strong>{{ g.name }}</strong>
                 <span class="chip" :class="g.ready ? 'ok' : 'warn'">{{ g.ready ? 'Siap' : `${g.gapCount} perlu dilengkapi` }}</span>
+                <span class="chip" :class="g.missingSignature ? 'warn' : 'ok'">{{ g.missingSignature ? 'TTD belum' : 'TTD ✓' }}</span>
               </div>
               <div class="guru-actions">
                 <button v-if="!g.ready" type="button" class="btn btn-ghost btn-sm" :disabled="!g.canRemind || reminding"
@@ -103,6 +128,7 @@
             <details v-if="!g.ready" class="gaps" :open="readiness.gurus.length <= 3">
               <summary>Lihat yang perlu dilengkapi</summary>
               <ul>
+                <li v-if="g.missingSignature"><strong>Tanda tangan digital:</strong> belum dibuat di Profil Saya</li>
                 <li v-if="g.missingProfile.length"><strong>Data diri untuk SPTJM:</strong> {{ g.missingProfile.join(', ') }}</li>
                 <li v-if="g.gaps.missingAttendance.length"><strong>Belum absen ({{ g.gaps.missingAttendance.length }} hari):</strong> {{ dateList(g.gaps.missingAttendance) }}</li>
                 <li v-if="g.gaps.missingKbm.length"><strong>Hadir, KBM belum dibuat ({{ g.gaps.missingKbm.length }}):</strong> {{ dateList(g.gaps.missingKbm) }}</li>
@@ -201,9 +227,12 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useToast, useConfirm } from '@/composables/useToast'
 import { loadPdfLibs } from '@/utils/pdf'
 import { renderLpj, lpjFilename, JOURNAL_SHEETS } from '@/utils/lpjPdf'
+import { signatureProblems } from '@/utils/lpjChecklist'
+import { useDialog } from '@/composables/useDialog'
 
 const { success, error: showError, warning } = useToast()
 const { confirm } = useConfirm()
+const { ask } = useDialog()
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const MONTHS_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -274,10 +303,31 @@ const incompleteList = (items) => {
   const shown = items.slice(0, MAX_LISTED).map((i) => `${shortDate(i.date)} (${i.label}: ${i.missing.join(' & ')})`).join('; ')
   return items.length > MAX_LISTED ? `${shown}; +${items.length - MAX_LISTED} lainnya` : shown
 }
-const profileGaps = (g) => ['nik', 'birthPlace', 'birthDate', 'address'].filter((k) => !g.profile?.[k]).map((k) => ({ nik: 'NIK', birthPlace: 'tempat lahir', birthDate: 'tanggal lahir', address: 'alamat' })[k])
+const profileGaps = (g) => ['fullName', 'nik', 'birthPlace', 'birthDate', 'address'].filter((k) => !g.profile?.[k]).map((k) => ({ fullName: 'nama lengkap sesuai KTP', nik: 'NIK', birthPlace: 'tempat lahir', birthDate: 'tanggal lahir', address: 'alamat' })[k])
 
 const notReady = computed(() => (readiness.value?.gurus || []).filter((g) => !g.ready))
 const remindable = computed(() => notReady.value.filter((g) => g.canRemind))
+
+// Who still has to sign (or fill in the KTP name) before the documents are complete, and who can be reminded.
+const signature = computed(() => {
+  const gurus = readiness.value?.gurus || []
+  const head = readiness.value?.kepala || {}
+  const needed = gurus.filter((g) => g.missingSignature || g.missingFullName)
+  const headMissing = !!head.chosen && !head.hasSignature
+  const reachable = new Set(needed.filter((g) => g.canRemind).map((g) => g.id))
+  if (headMissing && head.canRemind) reachable.add(head.uid)
+  const noNumber = needed.filter((g) => !g.canRemind).map((g) => g.name)
+  if (headMissing && !head.canRemind && !noNumber.includes(head.name)) noNumber.push(head.name)
+  return {
+    complete: !needed.length && !!head.hasSignature,
+    noSignature: gurus.filter((g) => g.missingSignature).map((g) => g.name),
+    noFullName: gurus.filter((g) => g.missingFullName).map((g) => g.name),
+    guruIds: needed.map((g) => g.id),
+    kepala: headMissing,
+    noNumber,
+    remindCount: reachable.size,
+  }
+})
 
 const applyPreset = (n) => {
   preset.value = n
@@ -390,14 +440,15 @@ const removeBatch = async () => {
   }
 }
 
-const remind = async (guruIds) => {
-  if (reminding.value || !guruIds.length) return
+const remind = async (guruIds, options = {}) => {
+  if (reminding.value || (!guruIds.length && !options.kepala)) return
   reminding.value = true
   try {
-    const { data } = await api.post(`/lpj/${selected.value.id}/remind`, { guruIds }, { timeout: 60000 })
+    const { data } = await api.post(`/lpj/${selected.value.id}/remind`, { guruIds, ...options }, { timeout: 60000 })
     const skipped = data.results.filter((r) => r.status === 'skipped')
     if (data.queued) success(`${data.queued} pengingat WA dikirim ke bot.`)
     if (skipped.length) warning(skipped.map((r) => `${r.name}: ${r.reason}`).join(' · '))
+    if (!data.results.length) warning('Tidak ada yang bisa diingatkan. Periksa lagi daftar tanda tangannya.')
   } catch (err) {
     showError(err.response?.data?.error || 'Gagal mengirim pengingat.')
   } finally {
@@ -405,13 +456,15 @@ const remind = async (guruIds) => {
   }
 }
 
-// Kop surat for the PDF (a light JPEG copy of /kop-surat.png).
-let kopPromise = null
-const loadKop = () => {
-  if (!kopPromise) {
-    kopPromise = fetch('/kop-surat-pdf.jpg')
+const remindSignatures = (guruIds, kepala) => remind(guruIds, { only: 'signature', kepala })
+
+// Images for the PDF as data URLs: the kop surat (a light JPEG copy) and the logo on the covers.
+const images = new Map()
+const fetchImage = (url) => {
+  if (!images.has(url)) {
+    const request = fetch(url)
       .then((res) => {
-        if (!res.ok) throw new Error('kop')
+        if (!res.ok) throw new Error(url)
         return res.blob()
       })
       .then((blob) => new Promise((resolve, reject) => {
@@ -421,11 +474,12 @@ const loadKop = () => {
         reader.readAsDataURL(blob)
       }))
       .catch(() => {
-        kopPromise = null
+        images.delete(url)
         return null
       })
+    images.set(url, request)
   }
-  return kopPromise
+  return images.get(url)
 }
 
 // Fetches each teacher's data one by one (small responses), then builds one PDF in the browser.
@@ -435,7 +489,7 @@ const exportPdf = async (guruIds, scope = 'lembaga') => {
   const batch = selected.value
   exporting.value = 'Menyiapkan...'
   try {
-    const [{ jsPDF, autoTable }, kop] = await Promise.all([loadPdfLibs(), loadKop()])
+    const [{ jsPDF, autoTable }, kop, logo] = await Promise.all([loadPdfLibs(), fetchImage('/kop-surat-pdf.jpg'), fetchImage('/logo-cover.png')])
     const documents = []
     for (const [index, id] of guruIds.entries()) {
       const name = readiness.value?.gurus.find((g) => g.id === id)?.name || id
@@ -443,10 +497,27 @@ const exportPdf = async (guruIds, scope = 'lembaga') => {
       const { data } = await api.get(`/lpj/${batch.id}/teachers/${id}/document`, { timeout: 60000 })
       documents.push(data)
     }
+    // checked on the data about to be printed, not on what the page loaded earlier
+    const problems = signatureProblems(documents)
+    if (problems) {
+      exporting.value = 'Menunggu pilihan Anda...'
+      const answer = await ask({
+        title: 'Tanda tangan belum lengkap',
+        message: problems.message,
+        confirmText: 'Kirim pengingat',
+        altText: 'Tetap cetak',
+        cancelText: 'Batal',
+      })
+      if (answer === true) {
+        await remindSignatures(problems.guruIds, problems.kepala)
+        return
+      }
+      if (answer !== 'alt') return
+    }
     exporting.value = 'Menyusun PDF...'
     await new Promise((r) => setTimeout(r, 30))
-    const { doc } = renderLpj({ jsPDF, autoTable, kop, documents, scope })
-    const filename = lpjFilename(batch, scope === 'guru' ? documents[0].guru.name : null)
+    const { doc } = renderLpj({ jsPDF, autoTable, kop, logo, documents, scope })
+    const filename = lpjFilename(batch, scope === 'guru' ? documents[0].guru.displayName || documents[0].guru.name : null)
     doc.save(filename)
     success(`${filename} diunduh (${doc.getNumberOfPages()} halaman).`)
   } catch (err) {
@@ -498,6 +569,42 @@ onMounted(loadAll)
   margin: 0 0 6px;
   font-size: 1.12rem;
   color: var(--primary-dark);
+}
+
+.sign-card {
+  border-left: 5px solid #b45309;
+}
+
+.sign-card.is-ok {
+  border-left-color: #0a5c40;
+}
+
+.sign-ok {
+  margin: 0;
+  color: #0a5c40;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.sign-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.sign-card .btn {
+  min-height: 44px;
+}
+
+.sign-card .hint {
+  margin: 8px 0;
+}
+
+.sign-card .hint:last-child {
+  margin-bottom: 0;
 }
 
 .alert {

@@ -33,15 +33,33 @@
             <!-- Display Name -->
             <div class="form-group">
               <label class="form-label">
-                Nama Lengkap <span class="required-star">*</span>
+                Nama di aplikasi <span class="required-star">*</span>
               </label>
               <input
                 v-model="form.displayName"
                 type="text"
                 class="form-input"
-                placeholder="Nama lengkap beserta gelar jika ada"
+                placeholder="Contoh: Ustadzah Ella"
                 required
               />
+              <span class="field-hint">Nama panggilan yang tampil di aplikasi dan pesan WhatsApp</span>
+            </div>
+
+            <!-- Full name as on the KTP: printed on official documents -->
+            <div class="form-group">
+              <label class="form-label">
+                Nama lengkap sesuai KTP <span v-if="user?.role === 'guru'" class="required-star">*</span>
+              </label>
+              <input
+                v-model="form.fullName"
+                type="text"
+                maxlength="120"
+                class="form-input"
+                autocomplete="name"
+                placeholder="Nama sesuai KTP, beserta gelar jika ada"
+                :required="user?.role === 'guru'"
+              />
+              <span class="field-hint">Dicetak di SPTJM, daftar hadir, dan jurnal LPJ</span>
             </div>
 
             <!-- NIK -->
@@ -150,20 +168,20 @@
       </div>
 
       <!-- "Tanda tangan saya": stamped on the Kartu Prestasi paraf (and later the rapor) -->
-      <div v-if="!loading" class="glass-card signature-card">
+      <div v-if="!loading" id="ttd" class="glass-card signature-card">
         <SignatureEditor
-          lead="Gambar sekali dengan jari atau mouse. Paraf Anda di kartu prestasi santri otomatis saat menyimpan tes; gambar ini yang tampil di portal wali dan hasil cetak."
+          lead="Gambar sekali dengan jari atau mouse. Dipakai untuk paraf kartu prestasi santri, dan untuk daftar hadir serta jurnal mengajar di LPJ Insentif (SPTJM tetap tanda tangan basah)."
           :name="form.displayName || user?.displayName || ''"
           :caption="user?.role === 'admin' ? 'Administrator' : 'Ustadz/Ustadzah'"
         />
       </div>
 
-      <!-- only for the Kepala TPQ chosen by the admin (menu Rapor): the official signature on every published rapor -->
-      <div v-if="!loading && isKepala" class="glass-card signature-card">
+      <!-- only for the Kepala TPQ chosen by the admin (menu Rapor): the official signature on rapor and LPJ -->
+      <div v-if="!loading && isKepala" id="ttd-kepala" class="glass-card signature-card">
         <SignatureEditor
           endpoint="/signatures/kepala"
-          title="Tanda tangan Kepala TPQ (rapor)"
-          lead="Antum dipilih admin sebagai Kepala TPQ. Tanda tangan ini tampil di bagian &quot;Mengetahui, Kepala TPQ&quot; pada setiap rapor yang terbit. Boleh berbeda dari paraf harian."
+          title="Tanda tangan Kepala TPQ (rapor &amp; LPJ)"
+          lead="Antum dipilih admin sebagai Kepala TPQ. Tanda tangan ini tampil di bagian &quot;Mengetahui, Kepala TPQ&quot; pada setiap rapor yang terbit dan di LPJ Insentif. Boleh berbeda dari paraf harian."
           :name="form.displayName || user?.displayName || ''"
           caption="Kepala TPQ Amanah"
         />
@@ -173,7 +191,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/services/api'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
@@ -189,6 +208,7 @@ const saving = ref(false)
 
 const form = ref({
   displayName: '',
+  fullName: '',
   nik: '',
   birthPlace: '',
   birthDate: '',
@@ -209,6 +229,7 @@ const loadProfile = async () => {
     authStore.user = data
     form.value = {
       displayName: data.displayName || '',
+      fullName: data.fullName || '',
       nik: data.nik || '',
       birthPlace: data.birthPlace || '',
       birthDate: data.birthDate || '',
@@ -228,6 +249,7 @@ const resetForm = () => {
   if (user.value) {
     form.value = {
       displayName: user.value.displayName || '',
+      fullName: user.value.fullName || '',
       nik: user.value.nik || '',
       birthPlace: user.value.birthPlace || '',
       birthDate: user.value.birthDate || '',
@@ -240,7 +262,7 @@ const resetForm = () => {
 
 const saveProfile = async () => {
   if (!form.value.displayName?.trim()) {
-    warning('Nama lengkap wajib diisi')
+    warning('Nama di aplikasi wajib diisi')
     return
   }
 
@@ -249,6 +271,7 @@ const saveProfile = async () => {
     const userId = user.value?.id || user.value?.uid
     await api.patch('/users/' + userId, {
       displayName: form.value.displayName.trim(),
+      fullName: form.value.fullName.trim(),
       nik: form.value.nik ? form.value.nik.trim() : null,
       birthPlace: form.value.birthPlace ? form.value.birthPlace.trim() : null,
       birthDate: form.value.birthDate || null,
@@ -274,8 +297,15 @@ onMounted(() => {
   loadProfile()
 })
 
-// Kepala TPQ (chosen by the admin in menu Rapor): their official signature for the rapor
+// Links such as /dashboard/profile#ttd (LPJ reminders) go to the signature box, which appears after loading.
+const route = useRoute()
+// Kepala TPQ (chosen by the admin in menu Rapor): their official signature for the rapor and the LPJ
 const isKepala = ref(false)
+watch([loading, isKepala, () => route.hash], async () => {
+  if (loading.value || !['#ttd', '#ttd-kepala'].includes(route.hash)) return
+  await nextTick()
+  document.querySelector(route.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+})
 onMounted(async () => {
   try {
     const { data } = await api.get('/signatures/kepala', { cache: false })
@@ -292,6 +322,10 @@ onMounted(async () => {
   .profile-view {
     padding-top: 0;
   }
+}
+
+.signature-card {
+  scroll-margin-top: 90px;
 }
 
 .page-header {

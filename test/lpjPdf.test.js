@@ -5,7 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { renderLpj, studentMatrix, teacherMatrix, journalRows, lpjFilename, tanggalPanjang, JOURNAL_SHEETS } from "../src/utils/lpjPdf.js";
+import { renderLpj, studentMatrix, teacherMatrix, journalRows, lpjFilename, tanggalPanjang, coverPeriod, schoolYear, JOURNAL_SHEETS } from "../src/utils/lpjPdf.js";
+import { parsePath, fitSignature } from "../src/utils/lpjSignature.js";
+import { signatureProblems } from "../src/utils/lpjChecklist.js";
 import { sampleLpjDocument } from "./fixtures/lpjDocument.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -20,10 +22,22 @@ const orientation = (doc, page) => {
 
 const second = () =>
   sampleLpjDocument({ guru: { id: "ella", name: "Ella Nurleila", nik: "1", birthPlace: "Sidoarjo", birthDate: "1999-01-02", address: "x", position: "Guru/Pengajar TPQ" } });
-const TITLES = ["LAPORAN PERTANGGUNGJAWABAN", "SURAT PERNYATAAN TANGGUNG JAWAB MUTLAK", "DAFTAR HADIR SANTRI", "DAFTAR HADIR GURU", "BUKU JURNAL MENGAJAR", "BUKU JURNAL & BERITA ACARA"];
+const TITLES = ["SURAT PERNYATAAN TANGGUNG JAWAB MUTLAK", "DAFTAR HADIR SANTRI", "DAFTAR HADIR GURU", "BUKU JURNAL & BERITA ACARA"];
+// the title line that tells the covers apart
+const COVERS = { PERTANGGUNGJAWABAN: "cover LPJ", SANTRI: "cover santri", "USTADZ / USTADZAH": "cover guru", "JURNAL MENGAJAR": "cover jurnal" };
 const pageTitle = (doc, page) => {
   const text = pageText(doc, page);
+  const cover = Object.keys(COVERS).find((t) => text.includes(`(${t})`));
+  if (cover) return COVERS[cover];
   return TITLES.find((t) => text.includes(`(${t}`)) || "lanjutan";
+};
+// how many signatures are drawn on a page (each switches the pen to blue ink once)
+const inkCount = (doc, page) => (pageText(doc, page).match(/^0\.12\d* 0\.23\d* 0\.56\d* RG$/gm) || []).length;
+const SIG = { d: "M20 100 L80 40 L140 110 L200 50 L300 100", w: 340, h: 170 };
+const signed = (doc0 = sampleLpjDocument()) => {
+  doc0.guru.signature = SIG;
+  doc0.tpq.headSignature = SIG;
+  return doc0;
 };
 
 test("whole TPQ: cover, then the official order 1. SPTJM, 2. santri, 3. guru (one recap), 4. jurnal", () => {
@@ -38,13 +52,15 @@ test("whole TPQ: cover, then the official order 1. SPTJM, 2. santri, 3. guru (on
   assert.equal(sections.at(-1).toPage, pages);
 
   const cover = pageText(doc, 1);
-  for (const expected of ["(LAPORAN PERTANGGUNGJAWABAN)", "Guru Penerima Insentif", "1.  Ella Nurleila", "2.  Ulrotul Aini", "411235151939"]) {
+  for (const expected of ["(LAPORAN)", "(PERTANGGUNGJAWABAN)", "(INSENTIF GURU TPQ)", "(Guru Penerima)", "1.  Ella Nurleila", "2.  Ulrotul Aini", "411235151939", "(OKTOBER S/D NOVEMBER 2026)"]) {
     assert.ok(cover.includes(expected), `cover contains ${expected}`);
   }
 
   const guru = sections.find((s) => s.key === "guru");
-  assert.equal(guru.toPage - guru.fromPage + 1, 2, "one recap page per month for the whole TPQ");
-  for (let p = guru.fromPage; p <= guru.toPage; p++) {
+  assert.equal(pageTitle(doc, guru.fromPage), "cover guru", "the attendance book has its own cover");
+  assert.equal(guru.toPage - guru.fromPage, 2, "then one recap page per month for the whole TPQ");
+  for (const s of sections.filter((x) => x.key === "santri")) assert.equal(pageTitle(doc, s.fromPage), "cover santri");
+  for (let p = guru.fromPage + 1; p <= guru.toPage; p++) {
     assert.equal(pageTitle(doc, p), "DAFTAR HADIR GURU");
     assert.equal(orientation(doc, p), "L");
     assert.ok(pageText(doc, p).includes("(Ella Nurleila)") && pageText(doc, p).includes("(Ulrotul Aini)"), "both teachers in one table");
@@ -56,13 +72,19 @@ test("whole TPQ: cover, then the official order 1. SPTJM, 2. santri, 3. guru (on
     assert.equal(orientation(doc, s.fromPage), "P");
   }
   assert.ok(pageText(doc, pages).includes(`(Halaman ${pages} dari ${pages})`), "page numbers run through the whole PDF");
-  for (let p = 1; p <= pages; p++) assert.ok(pageText(doc, p).includes("/kop-surat") || pageText(doc, p).includes("Do"), `kop on page ${p}`);
+  // covers are full decorated pages (no running footer); every other page has the kop and its page number
+  for (let p = 1; p <= pages; p++) {
+    const isCover = pageTitle(doc, p).startsWith("cover");
+    assert.equal(pageText(doc, p).includes(`(Halaman ${p} dari ${pages})`), !isCover, `footer on page ${p}`);
+    if (isCover) assert.equal(orientation(doc, p), "P");
+    else assert.ok(pageText(doc, p).includes("Do"), `kop on page ${p}`);
+  }
 });
 
 test("journal: a cover plus the first 3 sheets from the start of the period, in the paper book's columns", () => {
   const { doc, sections } = renderLpj({ jsPDF, autoTable, kop, documents: [sampleLpjDocument()], scope: "guru" });
   const jurnal = sections.find((s) => s.key === "jurnal");
-  assert.equal(pageTitle(doc, jurnal.fromPage), "BUKU JURNAL MENGAJAR", "journal cover first");
+  assert.equal(pageTitle(doc, jurnal.fromPage), "cover jurnal", "journal cover first");
   assert.equal(orientation(doc, jurnal.fromPage), "P");
   assert.ok(pageText(doc, jurnal.fromPage).includes("(Jilid 6)"), "cover lists the teacher's own class");
   assert.equal(jurnal.toPage - jurnal.fromPage, JOURNAL_SHEETS, "exactly 3 sheets after the cover (the period has more)");
@@ -194,10 +216,10 @@ test("LPJ Insentif page: admin-only, one-click export and reminders", () => {
   assert.ok(view.includes("[3, 6, 12]"), "quick 3 / 6 / 12 month choices");
   assert.ok(view.includes("api.get(`/lpj/${selected.value.id}/readiness`"), "readiness per teacher");
   assert.ok(view.includes("api.post(`/lpj/${selected.value.id}/remind`"), "reminders from the admin");
-  assert.ok(view.includes("renderLpj({ jsPDF, autoTable, kop, documents, scope })"), "one PDF for the TPQ or one teacher");
+  assert.ok(view.includes("renderLpj({ jsPDF, autoTable, kop, logo, documents, scope })"), "one PDF for the TPQ or one teacher");
   assert.ok(view.includes("exportPdf(readiness.gurus.map((g) => g.id), 'lembaga')"), "the main button builds the TPQ document");
   assert.ok(view.includes("exportPdf([g.id], 'guru')"), "per-teacher export");
-  assert.ok(view.includes("fetch('/kop-surat-pdf.jpg')"), "kop surat on every page");
+  assert.ok(view.includes("fetchImage('/kop-surat-pdf.jpg')"), "kop surat on every page");
   assert.ok(view.includes("loadPdfLibs()"), "jsPDF is loaded only when exporting");
 });
 
@@ -206,7 +228,124 @@ test("teachers in an LPJ see their own checklist on the dashboard", () => {
   const home = fs.readFileSync(path.join(here, "../src/views/dashboard/DashboardHome.vue"), "utf8");
   assert.ok(home.includes('<LpjStatusCard v-if="isGuru" />'), "only on the teacher dashboard");
   assert.ok(card.includes("api.get('/lpj/me'"), "own data only");
-  assert.ok(card.includes('v-if="status?.batch"'), "hidden for teachers not in an LPJ");
+  assert.ok(card.includes('v-if="status?.batch || status?.kepalaSignatureNeeded"'), "hidden for teachers not in an LPJ (the Kepala TPQ may be asked to sign)");
   assert.ok(card.includes('to="/dashboard/profile"'), "profile link");
   assert.ok(card.includes(':to="attendanceLink(m.period)"') && card.includes(':to="kbmLink(m.first)"'), "each month links to that month");
+});
+
+test("signatures: teacher and Kepala TPQ on the journal and both attendance lists, never on the SPTJM", () => {
+  const first = signed();
+  const { doc, sections } = renderLpj({ jsPDF, autoTable, kop, documents: [first] });
+  const range = (key) => {
+    const s = sections.find((x) => x.key === key);
+    return Array.from({ length: s.toPage - s.fromPage + 1 }, (_, i) => s.fromPage + i);
+  };
+  for (const p of range("sptjm")) assert.equal(inkCount(doc, p), 0, "the SPTJM is signed by hand");
+  for (let p = 1; p <= doc.getNumberOfPages(); p++) {
+    if (pageTitle(doc, p).startsWith("cover")) assert.equal(inkCount(doc, p), 0, `no signature on cover ${p}`);
+  }
+  const santri = range("santri").slice(1);
+  assert.equal(santri.reduce((n, p) => n + inkCount(doc, p), 0), 2 * santri.filter((p) => pageText(doc, p).includes("(Mengetahui,)")).length);
+  assert.ok(santri.every((p) => inkCount(doc, p) === 2), "every student list: Kepala + teacher");
+  for (const p of range("guru").slice(1)) assert.equal(inkCount(doc, p), 2, "one teacher row + the Kepala");
+
+  // journal sheets: one per row plus Kepala and teacher at the foot
+  const sheets = range("jurnal").slice(1);
+  const rows = journalRows(first);
+  let seen = 0;
+  for (const p of sheets) {
+    const count = inkCount(doc, p) - 2;
+    assert.ok(count > 0, `rows signed on sheet ${p}`);
+    seen += count;
+  }
+  const onSheets = sheets.reduce((n, p) => n + (pageText(doc, p).match(/\((Sore|Malam)\) Tj/g) || []).length, 0);
+  assert.equal(seen, onSheets, "every journal row carries the teacher's signature");
+  assert.ok(seen <= rows.length);
+});
+
+test("signatures: without them the documents still print, with empty places", () => {
+  const { doc } = renderLpj({ jsPDF, autoTable, kop, documents: [sampleLpjDocument()] });
+  for (let p = 1; p <= doc.getNumberOfPages(); p++) assert.equal(inkCount(doc, p), 0);
+  const half = sampleLpjDocument();
+  half.guru.signature = SIG; // teacher only: the Kepala's places stay empty
+  const out = renderLpj({ jsPDF, autoTable, kop, documents: [half] });
+  const guru = out.sections.find((s) => s.key === "guru");
+  assert.equal(inkCount(out.doc, guru.toPage), 1);
+});
+
+test("stored signature paths: M/L/Q/C/Z, absolute or relative, fitted inside their box", () => {
+  assert.deepEqual(parsePath("M10 20 L30 40 50 60"), [{ op: "m", c: [10, 20] }, { op: "l", c: [30, 40] }, { op: "l", c: [50, 60] }]);
+  assert.deepEqual(parsePath("m10,10 l5-5 z"), [{ op: "m", c: [10, 10] }, { op: "l", c: [15, 5] }, { op: "h", c: [] }]);
+  const [, curve] = parsePath("M0 0 Q30 30 60 0");
+  assert.deepEqual(curve, { op: "c", c: [20, 20, 40, 20, 60, 0] }, "a quadratic curve as the same cubic one");
+  assert.deepEqual(parsePath(""), []);
+  assert.equal(fitSignature({ d: "", w: 300, h: 150 }, { x: 0, y: 0, w: 10, h: 5 }), null);
+  for (const d of [SIG.d, "M1 1 L2 2 L1 2 L2 1", "M0 0 C100 200 200 -50 340 170 L5 5"]) {
+    const box = { x: 20, y: 30, w: 28, h: 8 };
+    for (const s of fitSignature({ d, w: 340, h: 170 }, box)) {
+      s.c.forEach((v, i) => {
+        const [lo, hi] = i % 2 ? [box.y, box.y + box.h] : [box.x, box.x + box.w];
+        assert.ok(v >= lo - 0.001 && v <= hi + 0.001, `${d}: ${v} inside ${lo}..${hi}`);
+      });
+    }
+  }
+});
+
+test("a big class and many teachers: signatures stay with their table", () => {
+  for (const [students, teachers] of [[28, 4], [45, 9]]) {
+    const docs = Array.from({ length: teachers }, (_, i) => {
+      const d = signed(sampleLpjDocument({ guru: { id: `g${i}`, name: `Guru ${i}`, nik: "1", birthPlace: "S", birthDate: "2000-01-01", address: "x", position: "Guru" } }));
+      for (const m of d.months) for (const day of m.days) for (const s of day.sessions) {
+        if (s.students.length) s.students = Array.from({ length: students }, (_, n) => ({ santriId: `x${n}`, name: `Santri ${n}`, status: "hadir" }));
+      }
+      return d;
+    });
+    const { doc, sections } = renderLpj({ jsPDF, autoTable, kop, documents: docs });
+    for (const s of sections.filter((x) => x.key === "santri" || x.key === "guru")) {
+      for (let p = s.fromPage + 1; p <= s.toPage; p++) {
+        const text = pageText(doc, p);
+        if (text.includes("(Mengetahui")) assert.ok(/\((Santri \d+|Guru \d+)\)/.test(text), `page ${p}: the signatures are not alone`);
+      }
+    }
+  }
+});
+
+test("cover period and school year", () => {
+  assert.equal(coverPeriod({ startPeriod: "2026-10", endPeriod: "2026-12" }), "Oktober s/d Desember 2026");
+  assert.equal(coverPeriod({ startPeriod: "2026-10", endPeriod: "2027-03" }), "Oktober 2026 s/d Maret 2027");
+  assert.equal(coverPeriod({ startPeriod: "2026-10", endPeriod: "2026-10" }), "Oktober 2026");
+  assert.equal(schoolYear({ startPeriod: "2026-10", endPeriod: "2026-12" }), "2026/2027");
+  assert.equal(schoolYear({ startPeriod: "2027-01", endPeriod: "2027-06" }), "2026/2027");
+  assert.equal(schoolYear({ startPeriod: "2026-04", endPeriod: "2026-09" }), "2025/2026 – 2026/2027");
+});
+
+test("before printing: who still has to sign or fill in the KTP name", () => {
+  const d = (id, extra = {}, head = SIG) => ({ guru: { id, name: `N ${id}`, displayName: `Ustadz ${id}`, fullName: "Lengkap", signature: SIG, ...extra }, tpq: { headSignature: head } });
+  assert.equal(signatureProblems([d("a"), d("b")]), null);
+  const found = signatureProblems([d("a", { signature: null }), d("b", { fullName: "" })]);
+  assert.deepEqual([found.guruIds, found.kepala], [["a", "b"], false]);
+  assert.match(found.message, /Belum punya tanda tangan digital: Ustadz a\./);
+  assert.match(found.message, /Nama lengkap sesuai KTP belum diisi: Ustadz b\./);
+  const head = signatureProblems([d("a", {}, null)]);
+  assert.deepEqual([head.guruIds, head.kepala], [[], true]);
+  assert.match(head.message, /Kepala TPQ belum ada/);
+});
+
+test("before printing the admin is asked: send the reminder, print anyway or cancel", () => {
+  const view = fs.readFileSync(path.join(here, "../src/views/dashboard/admin/LpjInsentifView.vue"), "utf8");
+  assert.ok(view.includes("signatureProblems(documents)"), "checked on the data about to be printed");
+  assert.ok(view.includes("altText: 'Tetap cetak'"));
+  assert.ok(view.includes("only: 'signature'"), "reminder just for the signatures");
+  assert.ok(view.includes("fetchImage('/logo-cover.png')"), "logo on the covers");
+  const host = fs.readFileSync(path.join(here, "../src/components/DialogHost.vue"), "utf8");
+  assert.ok(host.includes("dialogState.altText"), "third button in our own dialog");
+});
+
+test("teacher's profile and dashboard ask for the KTP name and the signature", () => {
+  const profile = fs.readFileSync(path.join(here, "../src/views/dashboard/guru/ProfileView.vue"), "utf8");
+  assert.ok(profile.includes('v-model="form.fullName"') && profile.includes("fullName: form.value.fullName"));
+  assert.ok(profile.includes('id="ttd"') && profile.includes('id="ttd-kepala"'), "reminder links land on the box");
+  const card = fs.readFileSync(path.join(here, "../src/components/LpjStatusCard.vue"), "utf8");
+  assert.ok(card.includes("status.missingSignature") && card.includes("kepalaSignatureNeeded"));
+  assert.ok(card.includes("/dashboard/profile#ttd-kepala"));
 });
