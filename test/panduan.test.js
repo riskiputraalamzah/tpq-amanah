@@ -71,3 +71,14 @@ test("routes: /panduan sends a signed-in person to their own area; entry points 
   const guide = read("components/panduan/PanduanGuide.vue");
   assert.ok(has(guide, 'loading="lazy"'), "screenshots load lazily");
 });
+
+test("izin by any teacher and the LPJ signatures are explained to admin and guru", () => {
+  for (const id of ["2026-12-izin", "2026-12-lpj"]) {
+    const release = RELEASES.find((r) => r.id === id);
+    assert.deepEqual(release.roles, ["admin", "guru"], id);
+  }
+  const topic = (role, id) => JSON.stringify(GUIDES[role].topics.find((t) => t.id === id));
+  for (const role of ["admin", "guru"]) assert.match(topic(role, "izin-guru"), /Semua guru bisa/);
+  assert.match(topic("guru", "lpj-guru"), /Nama lengkap sesuai KTP/);
+  assert.match(topic("admin", "lpj-admin"), /Tetap cetak/);
+});

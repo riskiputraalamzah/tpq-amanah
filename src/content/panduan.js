@@ -10,6 +10,28 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-izin',
+    date: '2026-12-01',
+    title: 'Izin / sakit santri bisa dicatat semua guru',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'izin-guru', guru: 'izin-guru' },
+    points: {
+      admin: ['Wali sering mengabari guru mana saja: sekarang guru itu bisa langsung mencatat, juga sebelum Absen Santri dibuka', 'Guru jilid santri tetap dikabari lewat WA, dan nama pencatat tersimpan'],
+      guru: ['Santri jilid lain bisa Antum catatkan izin / sakit, mulai hari ini sampai 14 hari ke depan', 'Salah input? Catatan buatan Antum bisa dibatalkan sendiri'],
+    },
+  },
+  {
+    id: '2026-12-lpj',
+    date: '2026-12-01',
+    title: 'LPJ Insentif: cover baru dan tanda tangan digital',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'lpj-admin', guru: 'lpj-guru' },
+    points: {
+      admin: ['Cover berdesain untuk LPJ, daftar hadir santri, daftar hadir guru, dan jurnal', 'Tanda tangan guru dan Kepala TPQ tercetak otomatis; SPTJM tetap tanda tangan basah', 'Sebelum cetak sistem memeriksa tanda tangan dan bisa mengirim pengingat WA'],
+      guru: ['Isi "Nama lengkap sesuai KTP" di Profil Saya', 'Gambar tanda tangan sekali; dipakai di daftar hadir dan jurnal LPJ'],
+    },
+  },
+  {
     id: '2026-11-drill',
     date: '2026-11-30',
     title: 'Drill bersama: satu jilid membaca halaman yang sama',
@@ -218,6 +240,94 @@ const ISIAN_AMAN = {
   shots: [shot('guru-isian-aman', 'Pertanyaan sebelum isian dibuang')],
 }
 
+const IZIN_GURU = {
+  id: 'izin-guru',
+  title: 'Mencatat izin / sakit santri',
+  summary: 'Santri tidak masuk karena izin atau sakit? Catat di Izin Santri, kapan saja, juga sebelum Absen Santri dibuka. Semua guru bisa, untuk santri jilid mana pun.',
+  flow: [
+    by('Wali', 'Mengabari salah satu guru'),
+    by('Guru', 'Mencatat di Izin Santri'),
+    by('Guru', 'Guru jilid santri dikabari WA'),
+    by('Guru', 'Di Absen Santri sudah tertulis izin / sakit'),
+  ],
+  steps: [
+    'Buka Izin Santri. Bila halaman Absen Santri masih tertutup, tekan "Catat izin / sakit santri" di sana.',
+    'Tekan "Catat Izin / Sakit", ketik nama santri, lalu ketuk namanya. Santri jilid Antum tampil paling atas.',
+    'Pilih Izin atau Sakit, sesi, dan tanggalnya: hari ini, 2 / 3 / 5 hari, "Pilih hari", atau "Rentang".',
+    'Pilih atau tulis alasannya, lalu tekan Simpan. WA ke guru jilid santri dikirim 2 menit kemudian.',
+    'Salah santri atau tanggal? Tekan "Batalkan" pada catatan itu. Bila dibatalkan sebelum 2 menit, WA-nya tidak jadi terkirim.',
+  ],
+  tips: [
+    'Guru jilid santri dan admin: bisa mencatat dari 7 hari lalu sampai 14 hari ke depan, serta membatalkan atau mengganti izin siapa pun.',
+    'Guru jilid lain: mulai hari ini sampai 14 hari ke depan, dan hanya membatalkan atau mengganti catatan buatannya sendiri.',
+    'Santri yang sudah dicatat guru (misalnya hadir) tidak ditimpa oleh guru jilid lain. Catatan alfa bisa berubah menjadi sakit atau izin.',
+    'Akses khusus "Semua jilid" hanya menambah yang bisa dilihat; untuk mencatat izin tidak diperlukan.',
+  ],
+  shots: [shot('guru-izin-pilih', '① cari nama ② ketuk santrinya (jilid mana pun)'), shot('guru-izin-simpan', '① tanggal ② alasan ③ simpan')],
+}
+
+const LPJ_GURU = {
+  id: 'lpj-guru',
+  title: 'LPJ Insentif: yang perlu Antum lengkapi',
+  summary: 'Bila Antum masuk daftar LPJ, Beranda menampilkan kartu "Kelengkapan LPJ" berisi yang masih kurang.',
+  flow: [
+    by('Admin', 'Menyiapkan LPJ'),
+    by('Guru', 'Nama sesuai KTP dan tanda tangan'),
+    by('Guru', 'Absensi dan KBM yang kurang'),
+    by('Admin', 'Mencetak LPJ'),
+    by('Guru', 'Tanda tangan basah di SPTJM'),
+  ],
+  steps: [
+    'Di Beranda, lihat kartu "Kelengkapan LPJ". Setiap tombolnya langsung membuka halaman yang perlu diisi.',
+    'Profil Saya: isi "Nama lengkap sesuai KTP" (beserta gelar) dan data diri lain, lalu "Simpan Perubahan". Nama ini yang dicetak di dokumen.',
+    'Di Profil Saya, bagian "Tanda tangan saya": coret dengan jari, lalu "Simpan tanda tangan". Cukup sekali.',
+    'Lengkapi absensi dan KBM pada bulan yang ditandai di kartu.',
+    'Setelah LPJ dicetak, tanda tangani SPTJM dengan pena di atas materai.',
+  ],
+  tips: [
+    'Tanda tangan digital tercetak di daftar hadir santri, daftar hadir guru, dan jurnal mengajar. SPTJM sengaja dikosongkan.',
+    'Admin bisa mengirim pengingat lewat WA bot; tautan di pesannya langsung menuju kotak yang perlu diisi.',
+    'Kepala TPQ punya kotak kedua di Profil Saya, "Tanda tangan Kepala TPQ", untuk bagian "Mengetahui". Bila beliau juga penerima insentif, kedua kotak diisi.',
+  ],
+  shots: [
+    shot('guru-lpj-kartu', '① buat tanda tangan ② lengkapi profil'),
+    shot('guru-lpj-nama', '① nama lengkap sesuai KTP'),
+    shot('guru-ttd', '① coret di kotak ② simpan'),
+  ],
+}
+
+const LPJ_ADMIN = {
+  id: 'lpj-admin',
+  title: 'LPJ Insentif Guru: dari memeriksa sampai mencetak',
+  summary: 'LPJ disusun otomatis dari absensi, KBM, jurnal, dan profil guru. Admin memeriksa kelengkapan lalu export PDF.',
+  flow: [
+    by('Admin', 'Pilih periode dan guru'),
+    by('Admin', 'Periksa kelengkapan, kirim pengingat'),
+    by('Guru', 'Melengkapi data dan tanda tangan'),
+    by('Admin', 'Export PDF dan cetak'),
+    by('Guru', 'Tanda tangan basah SPTJM di materai'),
+  ],
+  steps: [
+    'Sekali di awal: isi Profil TPQ (alamat dan nama Kepala TPQ dicetak persis seperti yang diketik), pilih Kepala TPQ di menu Rapor, lalu minta beliau menyimpan "Tanda tangan Kepala TPQ" di Profil Saya.',
+    'Buka LPJ Insentif Guru: pilih bulan, tanggal dokumen, dan guru, lalu "Buat LPJ & cek kelengkapan".',
+    'Kotak "Tanda tangan digital" menunjukkan siapa yang belum tanda tangan atau belum mengisi nama sesuai KTP. Tekan "Kirim pengingat tanda tangan".',
+    'Untuk absensi dan KBM yang kurang, tekan "Kirim pengingat WA".',
+    'Tekan "Export PDF LPJ lembaga" (atau "Export PDF" pada satu guru). Bila tanda tangan belum lengkap, pilih "Kirim pengingat", "Tetap cetak", atau "Batal".',
+    'Cetak, tempel materai, lalu minta setiap guru menandatangani SPTJM-nya dengan pena.',
+  ],
+  tips: [
+    'Urutan isi PDF lembaga: cover, SPTJM, daftar hadir santri, daftar hadir guru, jurnal mengajar. Setiap bagian setelah SPTJM punya cover.',
+    '"Tetap cetak" membiarkan tempat tanda tangan yang belum ada kosong.',
+    'Pengingat butuh nomor WA guru di Pusat WhatsApp > Pengingat Guru, dan bisa diulang setelah 10 menit.',
+  ],
+  shots: [
+    wideShot('admin-lpj', '① ingatkan yang belum tanda tangan ② export PDF'),
+    wideShot('admin-lpj-cetak', 'Saat belum lengkap: ① kirim pengingat ② tetap cetak'),
+    shot('lpj-cover', 'Contoh cover LPJ'),
+    wideShot('lpj-jurnal', 'Contoh jurnal bertanda tangan'),
+  ],
+}
+
 /* ------------------------------------------------------------------ wali */
 const WALI = {
   intro:
@@ -400,7 +510,7 @@ const GURU = {
       title: 'Akses Khusus & Akun',
       items: [
         { label: 'Akses Khusus', desc: 'Muncul bila admin memberi akses tambahan (Monitor KBM, Pendaftaran, Riwayat WA Bot, Kegiatan, Dokumentasi, dll).' },
-        { label: 'Profil Saya', to: '/dashboard/profile', desc: 'Data diri dan tanda tangan untuk paraf.' },
+        { label: 'Profil Saya', to: '/dashboard/profile', desc: 'Data diri, nama sesuai KTP, dan tanda tangan (paraf, rapor, LPJ).' },
         { label: 'Panduan', to: '/dashboard/panduan', desc: 'Halaman ini.' },
       ],
     },
@@ -423,8 +533,9 @@ const GURU = {
         'Ketuk Hadir / Izin / Sakit / Alfa di setiap santri; ketuk lagi untuk menghapus. Tersimpan otomatis.',
         'Santri jilid lain yang ikut sesi ini: tampilkan jilid lain atau pakai "Titip santri".',
       ],
-      tips: ['Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.'],
+      tips: ['Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").'],
     },
+    IZIN_GURU,
     {
       id: 'kps-guru',
       title: 'Tes mengaji (Kartu Prestasi)',
@@ -497,11 +608,12 @@ const GURU = {
     {
       id: 'ttd',
       title: 'Tanda tangan saya',
-      summary: 'Gambar sekali di Profil Saya. Dipakai di kartu prestasi, rapor, dan hasil cetak.',
+      summary: 'Gambar sekali di Profil Saya. Dipakai di kartu prestasi, rapor, daftar hadir dan jurnal LPJ, serta hasil cetak.',
       steps: ['Buka Profil Saya, gulir ke "Tanda tangan saya".', 'Coret dengan jari atau mouse, lalu tekan "Simpan tanda tangan".'],
-      tips: ['Kepala TPQ yang dipilih admin punya kotak kedua: tanda tangan resmi untuk rapor.'],
+      tips: ['Kepala TPQ yang dipilih admin punya kotak kedua: tanda tangan resmi untuk rapor dan LPJ.'],
       shots: [shot('guru-ttd', 'Tanda tangan di Profil Saya')],
     },
+    LPJ_GURU,
     ISIAN_AMAN,
   ],
 }
@@ -526,7 +638,7 @@ const ADMIN = {
       title: 'Belajar Mengajar',
       items: [
         { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen semua sesi, audit, liburkan sesi, mode Tes mengaji (satu-satu atau drill).' },
-        { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Semua izin/sakit santri.' },
+        { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Semua izin/sakit santri, dari wali maupun yang dicatat guru.' },
         { label: 'Monitor KBM', to: '/dashboard/kbm-monitor', desc: 'Kelengkapan KBM setiap guru.' },
         { label: 'Rekap Absensi Guru', to: '/dashboard/admin-attendance', desc: 'Absensi guru per bulan, unduh PDF/Excel.' },
         { label: 'Rapor', to: '/dashboard/rapor', desc: 'Periode rapor, Kepala TPQ, terbitkan per jilid, kenaikan jilid.' },
@@ -536,7 +648,7 @@ const ADMIN = {
       title: 'Keuangan',
       items: [
         { label: 'Tabungan Santri', to: '/dashboard/admin-savings', desc: 'Buku tabungan dan transaksi.' },
-        { label: 'LPJ Insentif Guru', to: '/dashboard/lpj-insentif', desc: 'LPJ insentif, dokumen, dan paket bulanan.' },
+        { label: 'LPJ Insentif Guru', to: '/dashboard/lpj-insentif', desc: 'LPJ insentif: kelengkapan, tanda tangan, dan export PDF.' },
       ],
     },
     {
@@ -619,8 +731,10 @@ const ADMIN = {
       id: 'absen-admin',
       title: 'Absen Santri, izin, dan libur sesi',
       summary: 'Admin melihat semua sesi dan bisa mengubah hari-hari lalu.',
-      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Izin Santri: semua izin dari wali dan guru.', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
+      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
     },
+    IZIN_GURU,
+    LPJ_ADMIN,
     {
       id: 'wa-admin',
       title: 'Pusat WhatsApp',
@@ -636,7 +750,7 @@ const ADMIN = {
     {
       id: 'ttd',
       title: 'Tanda tangan',
-      summary: 'Admin juga bisa menyimpan tanda tangan di Profil (ketuk foto di pojok kanan atas).',
+      summary: 'Admin juga bisa menyimpan tanda tangan di Profil (ketuk foto di pojok kanan atas). Tanda tangan Kepala TPQ dipakai di rapor dan LPJ.',
       steps: ['Buka Profil, gulir ke "Tanda tangan saya", coret lalu simpan.'],
     },
     ISIAN_AMAN,
