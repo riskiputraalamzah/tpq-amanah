@@ -10,7 +10,9 @@ export function validDates(item) {
 }
 
 export const isToday = (item, today) => validDates(item).includes(today)
-export const isUpcoming = (item, today) => !isToday(item, today) && validDates(item).some((d) => d > today)
+// the days after today, in order; an izin that started today (or earlier) and goes on counts too
+export const nextDates = (item, today) => validDates(item).filter((d) => d > today).sort()
+export const isUpcoming = (item, today) => nextDates(item, today).length > 0
 
 export const LIST_FILTERS = [
   { value: 'today', label: 'Hari ini' },
@@ -32,7 +34,7 @@ export function focusDate(item, today) {
   return dates.find((d) => d >= today) || dates[0] || ''
 }
 
-const nextDate = (item, today) => validDates(item).filter((d) => d > today).sort()[0] || ''
+const nextDate = (item, today) => nextDates(item, today)[0] || ''
 const createdMs = (item) => new Date(item.createdAt || 0).getTime() || 0
 
 // upcoming: the nearest first; the other tabs: the newest record first

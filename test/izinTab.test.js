@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { LIST_FILTERS, validDates, isToday, isUpcoming, matchTab, focusDate, sortForTab } from "../src/utils/izinList.js";
+import { LIST_FILTERS, validDates, isToday, isUpcoming, nextDates, matchTab, focusDate, sortForTab } from "../src/utils/izinList.js";
 
 const today = "2026-12-02";
 const izin = (id, dates, extra = {}) => ({ id, dates, status: "active", createdAt: "2026-11-26T08:00:00Z", ...extra });
@@ -17,10 +17,12 @@ const ids = (tab) => all.filter((x) => matchTab(x, tab, today)).map((x) => x.id)
 test("each tab: only today's izin under 'Hari ini', past ones only in 'Semua'", () => {
   assert.equal(LIST_FILTERS[0].value, "today");
   assert.deepEqual(ids("today"), ["now"]);
-  assert.deepEqual(ids("upcoming"), ["next", "soon"]);
+  assert.deepEqual(ids("upcoming"), ["now", "next", "soon"], "started today and goes on: also upcoming");
   assert.deepEqual(ids("all"), all.map((x) => x.id));
   assert.deepEqual(ids("cancelled"), ["gone", "part"]);
   assert.ok(!isUpcoming(past, today) && !isToday(past, today));
+  assert.deepEqual(nextDates(now, today), ["2026-12-03"]);
+  assert.ok(!isUpcoming(izin("one", [today]), today), "today only: not upcoming");
 });
 
 test("partly cancelled: the days before the cancel still hold; unknown or fully cancelled: none", () => {

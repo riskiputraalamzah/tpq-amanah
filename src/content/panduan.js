@@ -17,7 +17,7 @@ export const RELEASES = [
     topics: { admin: 'izin-guru', guru: 'izin-guru' },
     points: {
       admin: ['Tab "Hari ini" hanya berisi yang izin / sakit hari ini; izin lama ada di "Semua"'],
-      guru: ['Tab "Hari ini" hanya berisi yang izin / sakit hari ini; "Mendatang" untuk besok dan seterusnya', 'Izin hari-hari lalu ada di tab "Semua"'],
+      guru: ['Tab "Hari ini" hanya berisi yang izin / sakit hari ini; "Mendatang" untuk siapa saja yang izin besok dan sesudahnya', 'Izin hari-hari lalu ada di tab "Semua"'],
     },
   },
   {
@@ -315,7 +315,7 @@ const IZIN_GURU = {
     'Pilih Izin atau Sakit, sesi, dan tanggalnya: hari ini, 2 / 3 / 5 hari, "Pilih hari", atau "Rentang".',
     'Pilih atau tulis alasannya, lalu tekan Simpan. WA ke guru jilid santri dikirim 2 menit kemudian.',
     'Salah santri atau tanggal? Tekan "Batalkan" pada catatan itu. Bila dibatalkan sebelum 2 menit, WA-nya tidak jadi terkirim.',
-    'Daftar di bawah kalender: "Hari ini", "Mendatang" (mulai besok), "Semua" (termasuk hari-hari lalu), dan "Dibatalkan".',
+    'Daftar di bawah kalender: "Hari ini", "Mendatang" (izin besok dan sesudahnya, termasuk yang sudah mulai hari ini), "Semua" (termasuk hari-hari lalu), dan "Dibatalkan".',
   ],
   tips: [
     'Guru jilid santri dan admin: bisa mencatat dari 7 hari lalu sampai 14 hari ke depan, serta membatalkan atau mengganti izin siapa pun.',

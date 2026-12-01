@@ -327,6 +327,9 @@
               <span class="iz-sub">
                 {{ levelName(item.classId) }} · {{ slotLabel(item.slot) }} · {{ spanText(item.dates) }}
               </span>
+              <span v-if="listStatusFilter === 'upcoming' && nextDates(item, today).length < item.dates.length" class="iz-sub iz-next">
+                Masih berlanjut: {{ spanText(nextDates(item, today)) }}
+              </span>
               <p v-if="item.reason" class="iz-reason">"{{ item.reason }}"</p>
               <span class="iz-sub">
                 Dicatat oleh {{ item.byName || 'Wali' }}
@@ -758,7 +761,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { cancelPlan, noticeLine, cancelResultText, NOTE_INPUT } from '@/utils/izinNotice'
-import { LIST_FILTERS, validDates, isToday, matchTab, focusDate, sortForTab } from '@/utils/izinList'
+import { LIST_FILTERS, validDates, isToday, nextDates, matchTab, focusDate, sortForTab } from '@/utils/izinList'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import AbsenReports from '@/components/absen/AbsenReports.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -1241,7 +1244,7 @@ const visibleList = computed(() =>
 
 const EMPTY_TEXT = {
   today: { title: 'Tidak ada yang izin atau sakit hari ini.', hint: 'Izin hari-hari lalu tersimpan di tab "Semua".' },
-  upcoming: { title: 'Belum ada izin untuk hari-hari ke depan.', hint: 'Izin yang mulai besok atau sesudahnya muncul di sini.' },
+  upcoming: { title: 'Belum ada izin untuk hari-hari ke depan.', hint: 'Siapa pun yang izin atau sakit besok dan sesudahnya muncul di sini.' },
   all: { title: 'Belum ada data izin atau sakit.', hint: 'Izin yang dicatat pengajar/admin maupun dari portal wali muncul di sini, urut dari yang terbaru.' },
   cancelled: { title: 'Tidak ada izin yang dibatalkan.', hint: 'Izin yang dibatalkan, seluruhnya atau sebagian, muncul di sini.' },
 }
@@ -2060,6 +2063,11 @@ onBeforeUnmount(() => {
   background: #fff;
   color: #0a5c40;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.iz-next {
+  font-weight: 700;
+  color: #0a5c40;
 }
 
 .iz-empty-more {
