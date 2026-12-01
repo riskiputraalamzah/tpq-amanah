@@ -60,3 +60,13 @@ test("public result pages: the phone's status bar takes the page's own top bar c
   assert.ok(view.includes("background: #03291d;"));
   assert.equal(themeColorFor("/"), "#03291d");
 });
+
+test("konfirmasi susulan: a wali who wrote something can be answered; the reply shows on both wali pages", () => {
+  const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const staff = read("src/components/munaqosyah/MunaqosyahSusulan.vue");
+  assert.ok(staff.includes("api.post(`${base()}/susulan/${santriId}/balas`, { text })"));
+  assert.ok(staff.includes("const canReply = (r) => !!confirm.value && !!r.retake.answer?.note"));
+  assert.ok(staff.includes("copyText(out.text)"), "not linked: the text is copied");
+  assert.ok(read("src/components/munaqosyah/MunaqosyahRetake.vue").includes('v-if="retake.reply"'));
+  assert.ok(read("src/views/wali/WaliSusulan.vue").includes('v-if="r.reply"'));
+});

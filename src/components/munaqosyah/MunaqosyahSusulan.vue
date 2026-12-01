@@ -26,12 +26,17 @@
           <div class="mqx-row">
             <span class="mq-no">{{ r.pesertaNo ?? '–' }}</span>
             <strong>{{ r.name }}</strong>
-            <span class="kg-pill" :class="TONE[stateOf(r)]">{{ PILL[stateOf(r)] }}</span>
+            <span class="kg-pill" :class="answered(r) ? 'is-ok' : TONE[stateOf(r)]">{{ answered(r) ? 'Sudah dibalas' : PILL[stateOf(r)] }}</span>
           </div>
           <p v-if="r.retake.answer?.note" class="mqx-quote">“{{ r.retake.answer.note }}”</p>
+          <p v-for="(x, i) in r.retake.replies || []" :key="i" class="mqx-reply">
+            <small>Dibalas {{ x.by }} · {{ when(x.at) }}</small>
+            <span>{{ x.text }}</span>
+          </p>
           <small>{{ answerLine(r) }}</small>
           <small v-if="r.retake.advice">Saran: {{ [r.retake.advice.label, r.retake.advice.note].filter(Boolean).join('. ') }}</small>
           <div class="mqx-actions">
+            <button v-if="canReply(r)" type="button" class="kg-btn kg-btn-sm kg-btn-primary" :aria-label="`Balas wali ${r.name}`" @click="openReply(r)">Balas</button>
             <button type="button" class="kg-btn kg-btn-sm" @click="openRecord(r)">Catat jawaban</button>
             <button v-if="confirm.open && r.resultToken" type="button" class="kg-btn kg-btn-sm" :aria-label="`Salin pesan susulan untuk wali ${r.name}`" @click="copy(r)">Salin pesan</button>
             <button v-if="!r.waliCount" type="button" class="kg-btn kg-btn-sm" :aria-label="`Tautkan nomor wali ${r.name}`" @click="linkFor = { santriId: r.santriId, name: r.name }">Tautkan nomor</button>
@@ -115,6 +120,36 @@
       </div>
     </Teleport>
 
+    <!-- sheet: the teacher answers what the wali wrote; the bot sends it -->
+    <Teleport to="body">
+      <div v-if="rep" class="kg-overlay" @click.self="rep = null">
+        <form class="kg-sheet" role="dialog" aria-modal="true" aria-labelledby="mqx-rep-title" @submit.prevent="submitReply">
+          <header class="kg-sheet-head">
+            <h3 id="mqx-rep-title">Balas wali · {{ rep.name }}</h3>
+            <button type="button" class="kg-close" aria-label="Tutup" @click="rep = null">×</button>
+          </header>
+          <div class="kg-sheet-body">
+            <p v-if="rep.question" class="mqx-quote">“{{ rep.question }}”</p>
+            <div class="kg-field">
+              <label class="kg-label" for="mqx-rep-text">Balasan</label>
+              <textarea id="mqx-rep-text" v-model="rep.text" class="kg-input mqx-long" rows="4" maxlength="600"></textarea>
+              <small class="mqx-count">{{ rep.text.length }}/600</small>
+            </div>
+            <p class="mq-hint">
+              <template v-if="rep.waliCount">Dikirim WA bot ke wali tertaut 2 menit lagi (21.00–06.30 ditahan sampai pagi), beserta link untuk tanda tangan atau bertanya lagi.</template>
+              <template v-else>Wali belum tertaut: balasan disimpan, lalu teksnya disalin untuk Antum kirim sendiri.</template>
+              Balasan juga tampil di halaman hasil dan portal wali.
+            </p>
+            <p v-if="formError" class="kg-note is-danger" role="alert">{{ formError }}</p>
+          </div>
+          <footer class="kg-sheet-foot">
+            <button type="button" class="kg-btn" @click="rep = null">Batal</button>
+            <button type="submit" class="kg-btn kg-btn-primary" :disabled="busy || rep.text.trim().length < 3">{{ busy ? 'Mengirim…' : rep.waliCount ? 'Kirim balasan' : 'Simpan & salin' }}</button>
+          </footer>
+        </form>
+      </div>
+    </Teleport>
+
     <!-- sheet: an answer given by phone or in person -->
     <Teleport to="body">
       <div v-if="rec" class="kg-overlay" @click.self="rec = null">
@@ -165,6 +200,7 @@ const toast = useToast()
 const busy = ref(false)
 const form = ref(null)
 const rec = ref(null)
+const rep = ref(null)
 const linkFor = ref(null)
 const formError = ref('')
 const target = ref('')
@@ -219,7 +255,7 @@ async function run(request, okText) {
     return true
   } catch (err) {
     formError.value = err.response?.data?.error || 'Belum tersimpan. Coba lagi.'
-    if (!form.value && !rec.value) toast.error(formError.value)
+    if (!form.value && !rec.value && !rep.value) toast.error(formError.value)
     return false
   } finally {
     busy.value = false
@@ -266,6 +302,31 @@ async function submitRecord() {
   const { santriId, value, note } = rec.value
   if (await run(() => api.put(`${base()}/susulan/${santriId}`, { value, note }), 'Jawaban dicatat')) rec.value = null
 }
+// a wali who wrote something (a question above all) can be answered
+const canReply = (r) => !!confirm.value && !!r.retake.answer?.note
+// the latest reply came after the latest answer
+const answered = (r) => {
+  const last = (r.retake.replies || []).slice(-1)[0]
+  return stateOf(r) === 'tanya' && !!last && (!r.retake.answer?.at || last.at >= r.retake.answer.at)
+}
+function openReply(r) {
+  formError.value = ''
+  rep.value = { santriId: r.santriId, name: r.name, question: r.retake.answer?.note || '', waliCount: r.waliCount, text: '' }
+}
+async function submitReply() {
+  const { santriId, name, text } = rep.value
+  let out = null
+  const ok = await run(async () => {
+    const res = await api.post(`${base()}/susulan/${santriId}/balas`, { text })
+    out = res.data
+    return res
+  })
+  if (!ok) return
+  rep.value = null
+  if (out.wa?.queued) toast.success(`Balasan untuk wali ${name} diantrekan ke ${out.wa.queued} nomor`)
+  else if (out.text && (await copyText(out.text))) toast.success(`Balasan disimpan dan disalin. Kirim ke wali ${name} lewat WA.`)
+  else toast.info('Balasan disimpan. Wali belum tertaut.')
+}
 async function copy(r) {
   const url = `${props.data.siteUrl}/munaqosyah/hasil/${r.resultToken}?susulan=1`
   const advice = r.retake.advice ? [r.retake.advice.label, r.retake.advice.note].filter(Boolean).join('. ') : ''
@@ -310,6 +371,9 @@ async function enroll() {
 .mqx-row { display: flex; align-items: center; gap: 8px; }
 .mqx-row strong { flex: 1; min-width: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
 .mqx-quote { color: #7c3a0d; font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
+.mqx-reply { display: grid; gap: 2px; padding: 8px 12px; border-left: 3px solid var(--emerald, #0a5c40); border-radius: 0 10px 10px 0; background: #eef7f2; }
+.mqx-reply small { color: #0a5c40; font-weight: 700; }
+.mqx-reply span { white-space: pre-line; overflow-wrap: anywhere; }
 .mqx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .mqx-actions .kg-btn { min-height: 40px; }
 .mqx-buttons { display: grid; gap: 6px; justify-items: stretch; }

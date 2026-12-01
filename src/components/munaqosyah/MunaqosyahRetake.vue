@@ -26,12 +26,20 @@
         <strong>{{ retake.answer.label }}</strong>
         <span v-if="retake.answer.note">“{{ retake.answer.note }}”</span>
       </div>
+      <p v-if="retake.reply" class="mqr-advice mqr-reply">
+        <small>Jawaban {{ retake.reply.by || 'ustadz/ustadzah' }}</small>
+        <span>{{ retake.reply.text }}</span>
+      </p>
       <router-link v-if="retake.open && retake.answer.value === 'ikut'" :to="portal" class="mqr-btn">Tanda tangani surat pernyataan</router-link>
       <button v-if="retake.open" type="button" class="mqr-link" @click="edit">Ubah jawaban</button>
       <p v-else class="mqr-muted">Konfirmasi sudah ditutup. Hubungi ustadz/ustadzah bila ingin mengubah.</p>
     </template>
 
     <form v-else-if="retake.open" class="mqr-form" @submit.prevent="send">
+      <p v-if="retake.reply" class="mqr-advice mqr-reply">
+        <small>Jawaban {{ retake.reply.by || 'ustadz/ustadzah' }}</small>
+        <span>{{ retake.reply.text }}</span>
+      </p>
       <fieldset>
         <legend>Apakah ananda akan ikut ujian susulan?</legend>
         <label v-for="o in retake.options" :key="o.value" class="mqr-choice" :class="{ 'is-on': value === o.value }">
@@ -113,6 +121,7 @@ async function send() {
 .mqr-done strong { font-size: 1.05rem; }
 .mqr-advice span,
 .mqr-done span { white-space: pre-line; overflow-wrap: anywhere; }
+.mqr-reply { border-left: 4px solid #0a5c40; }
 .mqr-form { display: grid; gap: 10px; }
 .mqr-form fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .mqr-form legend { margin-bottom: 8px; padding: 0; font-weight: 700; }

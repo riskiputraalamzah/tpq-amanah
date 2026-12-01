@@ -38,10 +38,18 @@
         <h2>Jawaban sudah diterima</h2>
         <p><strong>{{ r.answer.label }}</strong></p>
         <p v-if="r.answer.note" class="wsu-quote">“{{ r.answer.note }}”</p>
+        <div v-if="r.reply" class="wsu-advice wsu-reply">
+          <small>Jawaban {{ r.reply.by || 'ustadz/ustadzah' }}</small>
+          <span>{{ r.reply.text }}</span>
+        </div>
         <button v-if="r.open" type="button" class="wsu-link" @click="edit">Ubah jawaban</button>
       </section>
 
       <form v-else-if="r.open" class="wsu-form" @submit.prevent="submit">
+        <div v-if="r.reply && !r.signed" class="wsu-advice wsu-reply">
+          <small>Jawaban {{ r.reply.by || 'ustadz/ustadzah' }}</small>
+          <span>{{ r.reply.text }}</span>
+        </div>
         <fieldset>
           <legend>Apakah ananda akan ikut ujian susulan?</legend>
           <label v-for="o in r.options" :key="o.value" class="wsu-choice" :class="{ 'is-on': value === o.value }">
@@ -216,6 +224,7 @@ onMounted(load)
 .wsu-advice { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: #e3f1ea; color: #0a5c40; }
 .wsu-advice small { font-size: 0.76rem; font-weight: 700; }
 .wsu-advice span { white-space: pre-line; overflow-wrap: anywhere; }
+.wsu-reply { border-left: 4px solid #0a5c40; text-align: left; }
 .wsu-done { padding: 12px 14px; border-radius: 14px; background: #e3f1ea; color: #0a5c40; }
 .wsu-signed { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .wsu-signed h2 { margin: 0; font-size: 1.1rem; }

@@ -10,6 +10,18 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-susulan-balas',
+    date: '2026-12-01',
+    title: 'Membalas pertanyaan wali soal ujian susulan',
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'susulan', guru: 'susulan', wali: 'susulan-wali' },
+    points: {
+      admin: ['Wali yang bertanya di konfirmasi susulan bisa langsung dibalas dengan tombol "Balas"; WA bot yang mengirim'],
+      guru: ['Tekan "Balas" pada wali yang bertanya; balasan dikirim WA bot beserta link tanda tangan, dan tersimpan di kartunya'],
+      wali: ['Jawaban ustadz/ustadzah atas pertanyaan Bapak/Ibu masuk ke WA dan tampil di halaman ujian susulan'],
+    },
+  },
+  {
     id: '2026-12-izin-tab',
     date: '2026-12-01',
     title: 'Daftar Izin Santri lebih rapi',
@@ -251,6 +263,7 @@ const SUSULAN = {
     'Wali tertaut dikirimi WA. Untuk yang belum tertaut: "Tautkan nomor", atau "Salin pesan" lalu kirim sendiri (jangan ke grup).',
     'Pantau kotak rekap: Sudah TTD, Belum TTD, Menunggu, dan yang bertanya. "Ingatkan yang belum menjawab" mengirim WA pengingat.',
     'Wali menjawab lewat telepon atau langsung: "Catat jawaban". Jawaban ikut tetap perlu tanda tangan wali.',
+    'Wali bertanya (atau menulis pesan): tekan "Balas". WA bot mengirimnya ke nomor wali tertaut beserta link tanda tangan; balasan tersimpan di kartu dan tampil di halaman wali. Wali belum tertaut: balasan disalin untuk dikirim sendiri.',
     '"Tutup konfirmasi" bila sudah selesai. Setelah jadwal dari pusat keluar, pilih kegiatan susulannya lalu "Ikutkan yang sudah tanda tangan".',
   ],
   tips: [
@@ -530,6 +543,7 @@ const WALI = {
         'Baca saran ustadz/ustadzah, lalu pilih jawaban.',
         'Memilih ikut: masuk portal dengan nomor WhatsApp, baca surat pernyataan, centang setuju, tulis nama lengkap, tanda tangan, lalu "Tanda tangani & kirim".',
         'Surat bisa dibuka dan diunduh kapan saja lewat "Lihat / unduh surat".',
+        'Memilih "Ingin bertanya dulu": jawaban ustadz/ustadzah masuk ke WA dan tampil di halaman ini. Setelah jelas, pilih jawaban lewat "Ubah jawaban".',
       ],
       tips: ['Belum punya tanda tangan digital? Gambar langsung di halaman itu.', 'Jawaban masih bisa diubah selama konfirmasi dibuka. Mengubah dari ikut membuat surat batal.', 'Nomor belum tertaut? Minta ustadz/ustadzah menautkannya.'],
       shots: [shot('wali-susulan', '① saran ② pilih jawaban'), shot('wali-susulan-ttd', '① centang setuju ② nama ③ tanda tangan, lalu kirim'), shot('wali-susulan-surat', 'Surat yang sudah ditandatangani')],
