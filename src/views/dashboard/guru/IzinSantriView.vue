@@ -253,11 +253,11 @@
         </div>
       </section>
 
-      <!-- 2. SECONDARY: Semua & Riwayat Izin (pencarian lintas tanggal) -->
+      <!-- 2. SECONDARY: daftar izin per tab; hari yang lewat ada di "Semua" -->
       <section class="iz-history" aria-labelledby="iz-list-title">
         <div class="iz-list-head">
-          <h2 id="iz-list-title" class="iz-section-title">Semua &amp; Riwayat Izin ({{ visibleList.length }})</h2>
-          <div class="iz-seg" role="group" aria-label="Saring status izin">
+          <h2 id="iz-list-title" class="iz-section-title">Daftar &amp; Riwayat Izin</h2>
+          <div class="iz-seg iz-tabs" role="group" aria-label="Saring daftar izin">
             <button
               v-for="f in LIST_FILTERS"
               :key="f.value"
@@ -297,8 +297,16 @@
         </div>
 
         <div v-if="!visibleList.length" class="iz-empty">
-          <p class="iz-empty-title">Belum ada data izin atau sakit yang cocok.</p>
-          <p class="iz-sub">Izin yang dicatat pengajar/admin maupun dari portal wali muncul di sini, urut dari yang terbaru.</p>
+          <p class="iz-empty-title">{{ emptyText.title }}</p>
+          <p class="iz-sub">{{ emptyText.hint }}</p>
+          <button
+            v-if="listStatusFilter !== 'all' && countListFor('all')"
+            type="button"
+            class="iz-btn iz-btn-ghost iz-btn-sm iz-empty-more"
+            @click="listStatusFilter = 'all'"
+          >
+            {{ listSearch.trim() ? `Lihat ${countListFor('all')} hasil di Semua` : 'Lihat riwayat di Semua' }}
+          </button>
         </div>
 
         <ul v-else class="iz-list">
@@ -309,7 +317,7 @@
                 <span class="iz-pill" :class="item.type === 'sakit' ? 'is-warn' : 'is-info'">
                   {{ item.type === 'sakit' ? 'Sakit' : 'Izin' }}
                 </span>
-                <span v-if="item.status === 'active' && (item.dates || []).includes(today)" class="iz-pill is-today">
+                <span v-if="listStatusFilter !== 'today' && isToday(item, today)" class="iz-pill is-today">
                   Hari ini
                 </span>
                 <span v-if="item.status !== 'active'" class="iz-pill is-idle">
@@ -331,7 +339,7 @@
 
             <div class="iz-item-side">
               <button
-                v-if="item.status === 'active' && (item.dates || []).length"
+                v-if="validDates(item).length"
                 type="button"
                 class="iz-btn iz-btn-ghost iz-btn-sm"
                 @click="focusOnCalendar(item)"
@@ -750,6 +758,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { cancelPlan, noticeLine, cancelResultText, NOTE_INPUT } from '@/utils/izinNotice'
+import { LIST_FILTERS, validDates, isToday, matchTab, focusDate, sortForTab } from '@/utils/izinList'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import AbsenReports from '@/components/absen/AbsenReports.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -778,12 +787,6 @@ const QUICK_REASONS = {
   izin: ['Acara keluarga', 'Pulang kampung / luar kota', 'Kegiatan sekolah', 'Keperluan keluarga'],
   sakit: ['Sakit demam, istirahat di rumah', 'Kurang enak badan', 'Periksa ke dokter / klinik'],
 }
-
-const LIST_FILTERS = [
-  { value: 'active', label: 'Aktif' },
-  { value: 'all', label: 'Semua' },
-  { value: 'cancelled', label: 'Dibatalkan' },
-]
 
 const DAYS_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const DAYS_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
@@ -832,7 +835,7 @@ const form = ref({
 
 const listClassFilter = ref('')
 const listSearch = ref('')
-const listStatusFilter = ref('active')
+const listStatusFilter = ref('today')
 
 const now = ref(new Date())
 let clockTimer = null
@@ -956,10 +959,12 @@ const filteredListByClass = computed(() =>
 const activeByDate = computed(() => {
   const map = new Map()
   for (const item of filteredListByClass.value) {
-    if (item.status !== 'active') continue
-    for (const d of item.dates || []) {
+    const held = validDates(item)
+    if (!held.length) continue
+    const entry = item.status === 'active' ? item : { ...item, dates: held }
+    for (const d of held) {
       if (!map.has(d)) map.set(d, [])
-      map.get(d).push(item)
+      map.get(d).push(entry)
     }
   }
   for (const [, arr] of map) {
@@ -985,7 +990,7 @@ const canCreateOnSelectedDate = computed(
 const highlightedDates = computed(() => {
   if (!highlightedId.value) return new Set()
   const item = izinList.value.find((x) => x.id === highlightedId.value)
-  return new Set(item?.dates || [])
+  return new Set(validDates(item))
 })
 
 function toggleHighlight(item) {
@@ -1082,12 +1087,12 @@ function jumpToday() {
 }
 
 function focusOnCalendar(item) {
-  const firstDate = [...(item.dates || [])].sort()[0]
-  if (!firstDate) return
-  selectedDate.value = firstDate
-  calYear.value = Number(firstDate.slice(0, 4))
-  calMonth.value = Number(firstDate.slice(5, 7)) - 1
-  highlightedId.value = (item.dates || []).length > 1 ? item.id : ''
+  const date = focusDate(item, today.value)
+  if (!date) return
+  selectedDate.value = date
+  calYear.value = Number(date.slice(0, 4))
+  calMonth.value = Number(date.slice(5, 7)) - 1
+  highlightedId.value = validDates(item).length > 1 ? item.id : ''
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
@@ -1220,28 +1225,31 @@ function toggleDate(d) {
   form.value.dates = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()
 }
 
-// History / full list filtering
-const matchListStatus = (item, f) => {
-  if (f === 'all') return true
-  if (f === 'active') return item.status === 'active'
-  return item.status !== 'active'
-}
-const countListFor = (f) => filteredListByClass.value.filter((x) => matchListStatus(x, f)).length
-
-const visibleList = computed(() => {
+// the list under the calendar: the search applies to every tab, so the counts follow it
+const searchedList = computed(() => {
   const q = listSearch.value.trim().toLowerCase()
-  return filteredListByClass.value
-    .filter((x) => {
-      if (!matchListStatus(x, listStatusFilter.value)) return false
-      if (!q) return true
-      return (
-        String(x.santriName || '').toLowerCase().includes(q) ||
-        String(x.reason || '').toLowerCase().includes(q) ||
-        String(x.byName || '').toLowerCase().includes(q)
-      )
-    })
-    .sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))
+  if (!q) return filteredListByClass.value
+  return filteredListByClass.value.filter((x) =>
+    [x.santriName, x.reason, x.byName].some((v) => String(v || '').toLowerCase().includes(q)),
+  )
 })
+const countListFor = (f) => searchedList.value.filter((x) => matchTab(x, f, today.value)).length
+
+const visibleList = computed(() =>
+  sortForTab(searchedList.value.filter((x) => matchTab(x, listStatusFilter.value, today.value)), listStatusFilter.value, today.value),
+)
+
+const EMPTY_TEXT = {
+  today: { title: 'Tidak ada yang izin atau sakit hari ini.', hint: 'Izin hari-hari lalu tersimpan di tab "Semua".' },
+  upcoming: { title: 'Belum ada izin untuk hari-hari ke depan.', hint: 'Izin yang mulai besok atau sesudahnya muncul di sini.' },
+  all: { title: 'Belum ada data izin atau sakit.', hint: 'Izin yang dicatat pengajar/admin maupun dari portal wali muncul di sini, urut dari yang terbaru.' },
+  cancelled: { title: 'Tidak ada izin yang dibatalkan.', hint: 'Izin yang dibatalkan, seluruhnya atau sebagian, muncul di sini.' },
+}
+const emptyText = computed(() =>
+  listSearch.value.trim()
+    ? { title: 'Tidak ada yang cocok di tab ini.', hint: 'Cari berdasarkan nama santri, alasan, atau pencatat.' }
+    : EMPTY_TEXT[listStatusFilter.value],
+)
 
 async function load({ quiet = false } = {}) {
   if (!quiet) loading.value = true
@@ -2054,6 +2062,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
+.iz-empty-more {
+  margin-top: 10px;
+}
+
 .iz-list-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2064,6 +2076,20 @@ onBeforeUnmount(() => {
 @media (max-width: 640px) {
   .iz-list-head .iz-seg {
     width: 100%;
+  }
+  /* four tabs on a phone: the count goes under its label */
+  .iz-tabs .iz-seg-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 4px 2px;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+  .iz-tabs .iz-seg-btn span {
+    margin-left: 0;
   }
   .iz-list-bar {
     grid-template-columns: 1fr;
