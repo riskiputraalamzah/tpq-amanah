@@ -28,6 +28,7 @@
       @done="onTakeoverDone"
     />
     <PjRecheckSheet :open="recheckOpen" :items="recheckItems" :takeover="recheckTakeover" @pick="onRecheckPick" @close="recheckOpen = false" />
+    <PjHoldFx />
     <Teleport to="body">
       <div v-if="drillGroup" class="as-drill-overlay" @click.self="drillFor = ''" @keydown.esc="drillFor = ''">
         <section class="as-drill" role="dialog" aria-modal="true" aria-labelledby="as-drill-title">
@@ -466,6 +467,8 @@ import EarlyAudit from '@/components/absen/EarlyAudit.vue'
 import TitipSheet from '@/components/absen/TitipSheet.vue'
 import SessionHolidaySheet from '@/components/absen/SessionHolidaySheet.vue'
 import PjOpenCard from '@/components/absen/PjOpenCard.vue'
+import PjHoldFx from '@/components/absen/PjHoldFx.vue'
+import { usePjFx } from '@/composables/usePjFx'
 import PjTakeoverSheet from '@/components/absen/PjTakeoverSheet.vue'
 import PjRecheckSheet from '@/components/absen/PjRecheckSheet.vue'
 import KpsTestSheet from '@/components/kps/KpsTestSheet.vue'
@@ -605,6 +608,7 @@ const statusOf = (id) => records.value[id]?.status || null
 // the admin records and corrects without being PJ. Mode Hujan: a child a KBM left empty on purpose is "dikosongkan",
 // not "belum dicatat".
 const takeoverOpen = ref(false)
+const pjFx = usePjFx()
 const recheckOpen = ref(false)
 const recheckItems = ref([])
 const recheckTakeover = ref(false)
@@ -669,6 +673,7 @@ async function onRecheckPick({ santriId, status }) {
 function maybeOpenRecheck() {
   const items = myPjAlfa.value
   if (!items.length || !canMark.value || recheckOpen.value || takeoverOpen.value) return
+  if (pjFx.active()) return void pjFx.closed().then(maybeOpenRecheck) // after the PJ effect, not under it
   const key = `tpq.pjAlfa.${sheet.value.date}.${sheet.value.slot}.${items.map((x) => x.santriId).sort().join(',')}`
   try {
     if (sessionStorage.getItem(key)) return
@@ -678,15 +683,15 @@ function maybeOpenRecheck() {
   }
   openRecheck(items, false)
 }
+// the full-screen effect (PjHoldFx) says what happened; no toast on top of it
 async function onPjOpened(data) {
   await load({ silent: !!data })
-  if (data?.role === 'pj') success(`Antum PJ Absen ${slotLabel.value} hari ini.`)
 }
 async function onTakeoverDone(data) {
   takeoverOpen.value = false
-  success(`Antum sekarang PJ Absen ${slotLabel.value}.`)
   await load({ silent: true })
-  if (data?.pjAlfa?.length) openRecheck(data.pjAlfa, true)
+  await pjFx.closed()
+  if (alive && data?.pjAlfa?.length) openRecheck(data.pjAlfa, true)
 }
 
 // Titip santri (services/santri_titip_service.js): a child who goes to THIS sesi that day is in the "Titipan" group

@@ -30,11 +30,15 @@
         <p v-if="error" class="pt-error" role="alert">{{ error }}</p>
         <HoldConfirm
           :label="'Tahan untuk ambil alih PJ'"
-          :sub="reasonOk ? 'Tekan dan tahan sampai lingkaran penuh' : 'Tulis alasan dulu (minimal 3 huruf)'"
+          :sub="reasonOk ? 'Tekan dan tahan sampai cahayanya penuh' : 'Tulis alasan dulu (minimal 3 huruf)'"
           :busy-label="'Mengambil alih…'"
           :disabled="!reasonOk"
           :busy="busy"
           tone="gold"
+          :duration="PJ_HOLD_MS"
+          pulses
+          @progress="fx.holding"
+          @release="fx.release"
           @confirm="submit"
         />
       </section>
@@ -45,6 +49,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import api from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import { usePjFx, PJ_HOLD_MS } from '@/composables/usePjFx'
 import HoldConfirm from './HoldConfirm.vue'
 
 const props = defineProps({
@@ -58,6 +64,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'done'])
 
 const QUICK = ['PJ pulang lebih awal', 'PJ ada keperluan mendadak', 'PJ mengajar di kelas lain']
+const fx = usePjFx()
+const auth = useAuthStore()
 const reason = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -81,11 +89,20 @@ async function submit() {
   if (busy.value || !reasonOk.value) return
   busy.value = true
   error.value = ''
+  fx.waiting('Memindahkan tugas…')
   try {
     const { data } = await api.post('/santri-presence/pj/takeover', { date: props.date, slot: props.slot, reason: reason.value.trim(), confirmHadir: true })
+    const name = auth.user?.displayName || ''
+    fx.win({
+      seal: true,
+      slotLabel: props.slotLabel,
+      headline: `Amanah diterima${name ? `, ${name}` : ''}`,
+      detail: `Antum sekarang PJ Absen sesi ${props.slotLabel}.${data?.pjAlfa?.length ? ' Periksa lagi santri yang alfa.' : ''}`,
+    })
     emit('done', data)
   } catch (err) {
     error.value = err.response?.data?.error || 'Belum bisa mengambil alih. Coba lagi.'
+    fx.fail(error.value)
   } finally {
     busy.value = false
   }

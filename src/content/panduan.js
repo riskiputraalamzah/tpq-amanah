@@ -10,6 +10,16 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-pj',
+    date: '2026-12-01',
+    title: 'Buka Absen jadi lebih seru',
+    roles: ['guru'],
+    topics: { guru: 'absen-santri' },
+    points: {
+      guru: ['Saat tombol PJ ditahan, layar menyala: lingkaran emas dan sinar dari kitab terisi pelan', 'Berhasil menjadi PJ: cap "PJ Absen" muncul dengan nama dan jam; ketuk untuk menutup'],
+    },
+  },
+  {
     id: '2026-12-izin',
     date: '2026-12-01',
     title: 'Izin / sakit santri bisa dicatat semua guru',
@@ -529,11 +539,12 @@ const GURU = {
       summary: 'Satu daftar untuk semua santri sesi itu. Guru pertama yang membuka absen menjadi PJ Absen sesi.',
       steps: [
         'Buka Absen Santri, pilih sesi Sore / Malam.',
-        'Tahan tombol "Buka Absen" untuk menjadi PJ (guru berikutnya ikut membantu).',
+        'Tahan tombol "Buka Absen" sekitar 2 detik, sampai lingkaran dan cahayanya penuh. Cap "PJ Absen" menandakan Antum PJ sesi itu (guru berikutnya ikut membantu).',
         'Ketuk Hadir / Izin / Sakit / Alfa di setiap santri; ketuk lagi untuk menghapus. Tersimpan otomatis.',
         'Santri jilid lain yang ikut sesi ini: tampilkan jilid lain atau pakai "Titip santri".',
       ],
-      tips: ['Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").'],
+      tips: ['Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").', 'Jari terlepas sebelum penuh tidak menyimpan apa pun; tahan lagi.'],
+      shots: [shot('guru-pj-buka', '① tahan sampai penuh'), shot('guru-pj-cap', 'Antum menjadi PJ Absen sesi ini')],
     },
     IZIN_GURU,
     {

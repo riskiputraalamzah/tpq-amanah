@@ -45,11 +45,16 @@ const props = defineProps({
   busyLabel: { type: String, default: 'Menyimpan…' },
   sub: { type: String, default: 'Tekan dan tahan' },
   duration: { type: Number, default: 1500 },
+  // small vibrations that come closer together while held
+  pulses: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   tone: { type: String, default: 'emerald' }, // emerald | gold
 })
-const emit = defineEmits(['confirm'])
+// progress (0..1, every frame) and release (let go early) drive a full-screen effect (PjHoldFx)
+const emit = defineEmits(['confirm', 'progress', 'release'])
+const PULSES = [0.18, 0.34, 0.48, 0.6, 0.7, 0.78, 0.85, 0.91, 0.96]
+let nextPulse = 0
 
 const uid = Math.random().toString(36).slice(2, 8)
 const hintId = `hc-hint-${uid}`
@@ -77,6 +82,11 @@ const buzz = (pattern) => {
 function tick(t) {
   const p = Math.min(1, (t - startedAt) / props.duration)
   progress.value = p
+  emit('progress', p)
+  if (props.pulses && p < 1 && nextPulse < PULSES.length && p >= PULSES[nextPulse]) {
+    buzz(9 + nextPulse)
+    nextPulse += 1
+  }
   if (p >= 1) {
     holding.value = false
     done.value = true
@@ -96,6 +106,7 @@ function begin() {
   cancelAnimationFrame(back)
   holding.value = true
   startedAt = performance.now() - progress.value * props.duration
+  nextPulse = PULSES.filter((at) => at < progress.value).length
   buzz(12)
   raf = requestAnimationFrame(tick)
 }
@@ -116,7 +127,10 @@ function stop() {
   if (!holding.value) return
   holding.value = false
   cancelAnimationFrame(raf)
-  if (!done.value) rollBack()
+  if (!done.value) {
+    emit('release')
+    rollBack()
+  }
 }
 
 function reset() {
@@ -152,6 +166,8 @@ function onKeyUp(e) {
 
 defineExpose({ reset })
 onBeforeUnmount(() => {
+  // the card went away under the finger (the page refreshed): the effect goes back too
+  if (holding.value) emit('release')
   cancelAnimationFrame(raf)
   cancelAnimationFrame(back)
 })
@@ -180,7 +196,8 @@ onBeforeUnmount(() => {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  /* a finger that wobbles while holding must not start a scroll (which would cancel the hold) */
+  touch-action: none;
   box-shadow: 0 10px 24px -14px rgba(5, 61, 44, 0.7);
   transition: transform 160ms ease, box-shadow 160ms ease;
 }

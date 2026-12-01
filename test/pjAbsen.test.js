@@ -13,13 +13,14 @@ const open = read("components/absen/PjOpenCard.vue");
 const takeover = read("components/absen/PjTakeoverSheet.vue");
 const recheck = read("components/absen/PjRecheckSheet.vue");
 const view = read("views/dashboard/guru/AbsenSantriView.vue");
+const effect = read("components/absen/PjHoldFx.vue");
 const kbm = read("views/dashboard/guru/DailyWorkspace.vue");
 
 test("HoldConfirm: press and hold (pointer and keyboard), rolls back when let go early, no motion when reduced", () => {
   assert.ok(has(hold, '@pointerdown="start"'));
   assert.ok(has(hold, '@pointercancel="stop"'));
   assert.ok(has(hold, "if (e.key !== ' ' && e.key !== 'Enter') return"), "Space / Enter hold too");
-  assert.ok(has(hold, "if (!done.value) rollBack()"));
+  assert.ok(has(hold, "emit('release') rollBack()"), "let go early: the fill and the effect go back");
   assert.ok(has(hold, "emit('confirm')"));
   assert.ok(has(hold, "@media (prefers-reduced-motion: reduce)"));
   assert.ok(has(hold, "@contextmenu.prevent"), "a long press does not open the phone's menu");
@@ -29,7 +30,7 @@ test("Buka Absen: the hold also confirms the teacher's own attendance; joining a
   assert.ok(has(open, "api.post('/santri-presence/pj/open', { date: props.date, slot: props.slot, confirmHadir: true })"));
   assert.ok(has(open, "datang awal, bantu sesi {{ slotLabel }}"));
   assert.ok(has(open, "'Tahan: catat hadir & bantu absen'"));
-  assert.ok(has(open, "root.value?.scrollIntoView?.("), "the success card is brought into view");
+  assert.ok(has(open, "seal: pj,"), "the PJ seal only for the PJ, not for a helper");
 });
 
 test("Ambil alih PJ needs a reason before the hold; the check-again list re-marks in the teacher's name", () => {
@@ -55,4 +56,21 @@ test("KBM form: the alfa someone else wrote at the roll call and the children it
   assert.ok(has(kbm, "data.presenceNote && !s.fromPresence && !s.titip"));
   assert.ok(has(kbm, "remindPjCheck();"));
   assert.ok(has(kbm, "Belum tercatat saat absen awal, pastikan"));
+});
+
+test("the hold drives the full-screen effect on both buttons; it lives on the page, outlasting the card", () => {
+  for (const source of [open, takeover]) {
+    assert.ok(has(source, '@progress="fx.holding"') && has(source, '@release="fx.release"'));
+    assert.ok(has(source, ':duration="PJ_HOLD_MS"'));
+    assert.ok(source.indexOf("fx.waiting(") < source.indexOf("fx.win("), "the celebration only after the server said yes");
+    assert.ok(source.includes("fx.fail(error.value)"));
+  }
+  assert.ok(has(view, "<PjHoldFx />"));
+  assert.ok(has(view, "if (pjFx.active()) return void pjFx.closed().then(maybeOpenRecheck)"), "the check-again list waits for the effect");
+  assert.ok(has(view, "await pjFx.closed()"));
+  assert.ok(has(hold, "if (holding.value) emit('release')"), "a button that disappears under the finger releases the effect");
+  assert.ok(has(effect, "pointer-events: none;"), "touches stay with the button while holding");
+  assert.ok(has(effect, "fx.close() // leaving the page never leaves the screen covered"));
+  assert.ok(has(effect, '@pointerdown="tapStarted = true"') && has(effect, "if (tapStarted) fx.dismiss()"), "lifting the holding finger does not close the celebration");
+  assert.ok(has(effect, "@media (prefers-reduced-motion: reduce)"));
 });
