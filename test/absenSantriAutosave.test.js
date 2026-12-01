@@ -11,7 +11,7 @@ const view = squash(read("src/views/dashboard/guru/AbsenSantriView.vue"));
 
 test("a tap remembers its own day and sesi, so a retry can never land on another day", () => {
   assert.ok(has(view, "const keyOf = (d, sl, id) => `${d}|${sl}|${id}`"));
-  assert.ok(has(view, "pending.set(keyOf(d, sl, santriId), { date: d, slot: sl, santriId, status, override })"));
+  assert.ok(has(view, "pending.set(keyOf(d, sl, santriId), { date: d, slot: sl, santriId, status, override, was })"));
   // the request is built from the batch's own day and sesi, not from what is on screen now
   assert.ok(has(view, "api.put('/santri-presence', { ...ctx, marks, ...(ctx.date < today ? { confirmLate: true } : {}) })"));
   assert.ok(!has(view, "date: date.value, slot: slot.value, marks"), "the old send used the current view");
@@ -41,8 +41,8 @@ test("leaving with something unsent: warned on the way out of the page, and in t
   assert.ok(has(view, "title: 'Ada yang belum tersimpan'"));
 });
 
-test("a double tap does not undo the tap; the sheet refreshes when the tab comes back and by itself", () => {
-  assert.ok(has(view, "now - lastTap.at < 450"));
+test("a second tap does not undo the first; the sheet refreshes when the tab comes back and by itself", () => {
+  assert.ok(has(view, "if (before === status) { editing.value = ''"), "the status it already has changes nothing");
   assert.ok(has(view, "else if (!pending.size && sheet.value) load({ silent: true })"));
   assert.ok(has(view, "setInterval(() =>"));
   assert.ok(has(view, "if (silent && (pending.size || sending > 0)) return"), "a refresh never replaces taps on their way");

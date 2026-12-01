@@ -49,16 +49,16 @@
             <td class="c-date">{{ dayLabel(t.date) }}</td>
             <td class="c-jilid">{{ isPaged(t) ? t.jilid : (t.kind === 'hafalan' ? 'Hafalan ' : '') + t.surahName }}</td>
             <td class="c-page">{{ isPaged(t) ? pages(t) : ayat(t) }}</td>
-            <td class="c-score">{{ t.grade ? `${t.scoreText} ${t.grade}` : '' }}</td>
-            <td>{{ resultText(t) }}<template v-if="t.notes && !repeatsResult(t)"> · {{ t.notes }}</template></td>
+            <td class="c-score">{{ entryScore(t) }}</td>
+            <td>{{ resultText(t) }}<template v-if="entryNotes(t)"> · {{ entryNotes(t) }}</template></td>
             <td class="c-guru">
               <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="66" :height="28" color="#111" :stroke="8" :label="`Paraf ${t.guruName}`" />
               <!-- no drawn signature yet: a small name, so it stays known who tested -->
               <span v-else class="kc-name">{{ t.guruName }}</span>
             </td>
             <td class="c-wali">
-              <SignatureImage v-if="t.signed && t.sign && data.signatures[t.sign.waliId]" :sig="data.signatures[t.sign.waliId]" :width="46" :height="20" color="#111" :stroke="4" />
-              <span v-else-if="t.signed" class="kc-check">✓ {{ t.sign?.name || '' }}</span>
+              <SignatureImage v-if="entrySigned(t) && t.sign && data.signatures[t.sign.waliId]" :sig="data.signatures[t.sign.waliId]" :width="46" :height="20" color="#111" :stroke="4" />
+              <span v-else-if="entrySigned(t)" class="kc-check">✓ {{ t.sign?.name || '' }}</span>
             </td>
           </tr>
           <tr v-if="!rows.length">
@@ -89,7 +89,7 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import SignatureImage from '@/components/signature/SignatureImage.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
-import { dayLabel, monthLabel, repeatsResult } from '@/utils/kps'
+import { dayLabel, monthLabel, mergeDrills, entryNotes, entryScore, entrySigned } from '@/utils/kps'
 
 const route = useRoute()
 const santriId = route.params.santriId
@@ -98,7 +98,7 @@ const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` 
 // a jilid page (the child's own test, or a drill of a range of pages)
 const isPaged = (t) => t.kind === 'jilid' || (t.kind === 'drill' && t.base === 'jilid')
 const pages = (t) => (t.pageTo && t.pageTo !== t.page ? `${t.page}-${t.pageTo}` : `${t.page}`)
-const resultText = (t) => (t.kind === 'drill' ? `Drill · ${t.result === 'ulang' ? 'perlu diulang' : 'lancar'}` : t.result === 'lanjut' ? 'Lanjut' : 'Ulang')
+const resultText = (t) => (t.kind === 'drill' ? `Drill · ${t.result === 'ulang' ? 'perlu diulang' : 'lancar'}` : `${t.result === 'lanjut' ? 'Lanjut' : 'Ulang'}${t.drill ? ' · drill bersama' : ''}`)
 const ayat = (t) => (t.ayatTo && t.ayatTo !== t.ayatFrom ? `${t.ayatFrom}-${t.ayatTo}` : `${t.ayatFrom}`)
 
 const res = useWaliResource(() => WALI_KEYS.prestasi(santriId, month), () => waliFetch.prestasi(santriId, month))
@@ -107,7 +107,7 @@ const loading = computed(() => res.loading.value)
 const loadError = computed(() => res.error.value)
 const refreshing = computed(() => res.refreshing.value)
 // oldest first, like a paper card filled day by day
-const rows = computed(() => [...(data.value?.tests || [])].reverse())
+const rows = computed(() => mergeDrills(data.value?.tests || []).reverse())
 // the parent's name (from the shared store: instant when Beranda was opened before)
 const me = useWaliResource(() => WALI_KEYS.me, () => waliFetch.me())
 const waliName = computed(() => me.data.value?.wali?.name || '')

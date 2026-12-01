@@ -70,26 +70,27 @@
         <p class="w-help">Belum ada catatan tes di {{ monthLabel(data.month) }}. Catatan muncul setelah ananda dites mengaji oleh ustadz/ustadzah.</p>
       </div>
 
-      <article v-for="t in data.tests" :key="t.id" class="w-card kp-item">
+      <article v-for="t in entries" :key="t.id" class="w-card kp-item">
         <div class="kp-item-top">
           <div class="kp-item-text">
             <span class="kp-date">{{ dayLabel(t.date) }} · {{ SESI[t.slot] }}</span>
-            <strong>{{ t.place }}</strong>
+            <strong>{{ t.place }}<template v-if="t.drill"> (drill bersama)</template></strong>
           </div>
-          <span v-if="t.grade" class="kp-grade" :class="`is-${t.grade}`">{{ t.scoreText }} {{ t.grade }}</span>
+          <span v-if="entryScore(t)" class="kp-grade" :class="`is-${t.grade || t.drill?.grade}`">{{ entryScore(t) }}</span>
         </div>
         <div class="kp-item-mid">
           <span v-if="t.kind === 'drill'" class="kp-result is-drill">Drill</span>
           <span v-else class="kp-result" :class="`is-${t.result}`">{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}</span>
+          <span v-if="t.drill" class="kp-result is-drill">Drill</span>
           <span class="kp-next">{{ capital(t.next) }}</span>
         </div>
-        <p v-if="t.notes && !repeatsResult(t)" class="kp-notes">{{ t.notes }}</p>
+        <p v-if="entryNotes(t)" class="kp-notes">{{ entryNotes(t) }}</p>
         <div class="kp-paraf">
           <div class="kp-guru">
             <SignatureImage v-if="data.signatures[t.guruId]" :sig="data.signatures[t.guruId]" :width="44" :height="22" :label="`Paraf ${t.guruName}`" />
-            <span>{{ t.guruName || 'Ustadz/Ustadzah' }}</span>
+            <span>{{ t.guruName || 'Ustadz/Ustadzah' }}<template v-if="t.drill && t.drill.guruName && t.drill.guruName !== t.guruName"> &amp; {{ t.drill.guruName }}</template></span>
           </div>
-          <span v-if="t.signed" class="kp-signed">
+          <span v-if="entrySigned(t)" class="kp-signed">
             <SignatureImage v-if="t.sign && data.signatures[t.sign.waliId]" :sig="data.signatures[t.sign.waliId]" :width="40" :height="20" color="#222" label="Paraf wali" />
             <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
             Diparaf{{ t.sign?.name ? ` ${t.sign.name}` : '' }}<template v-if="t.sign?.at"> · {{ shortStamp(t.sign.at) }}</template>
@@ -116,7 +117,7 @@ import WaliChildSwitch from './WaliChildSwitch.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
 import { useAuthStore } from '@/stores/auth'
-import { PAGES, SESI, dayLabel, monthLabel, mainKind, repeatsResult } from '@/utils/kps'
+import { PAGES, SESI, dayLabel, monthLabel, mainKind, mergeDrills, entryNotes, entryScore, entrySigned } from '@/utils/kps'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -132,6 +133,7 @@ const shortStamp = (iso) => {
 
 const res = useWaliResource(() => WALI_KEYS.prestasi(santriId, month.value), () => waliFetch.prestasi(santriId, month.value), { keepPrevious: true })
 const data = computed(() => res.data.value)
+const entries = computed(() => mergeDrills(data.value?.tests || []))
 const loading = computed(() => res.loading.value)
 const loadError = computed(() => res.error.value)
 const monthShort = computed(() => (data.value ? monthLabel(data.value.month).split(' ')[0].toLowerCase() : ''))
@@ -166,7 +168,7 @@ async function sign(ids) {
   }
 }
 const signAll = () => sign(null)
-const signOne = (t) => sign([t.id])
+const signOne = (t) => sign([t.id, ...(t.drill ? [t.drill.id] : [])])
 </script>
 
 <style scoped>

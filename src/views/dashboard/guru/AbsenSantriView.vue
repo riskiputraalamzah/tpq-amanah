@@ -30,6 +30,13 @@
     <PjRecheckSheet :open="recheckOpen" :items="recheckItems" :takeover="recheckTakeover" @pick="onRecheckPick" @close="recheckOpen = false" />
     <PjHoldFx />
     <Teleport to="body">
+      <div v-if="undo" class="as-undo" role="status">
+        <span><strong>{{ undo.name }}</strong>{{ statusWord(undo.from) }} → {{ statusWord(undo.to) }}</span>
+        <button type="button" class="as-undo-go" @click="undoLast">Urungkan</button>
+        <button type="button" class="as-undo-x" aria-label="Tutup pemberitahuan perubahan" @click="undo = null">✕</button>
+      </div>
+    </Teleport>
+    <Teleport to="body">
       <div v-if="drillGroup" class="as-drill-overlay" @click.self="drillFor = ''" @keydown.esc="drillFor = ''">
         <section class="as-drill" role="dialog" aria-modal="true" aria-labelledby="as-drill-title">
           <header>
@@ -351,6 +358,23 @@
       <!-- why something was not saved (the server refused it, or the session ended) -->
       <p v-if="saveNote" class="as-note is-warn as-save-note" role="alert">{{ saveNote }}</p>
 
+      <!-- what differs from the first record of this sesi: a stray tap is found and put back here -->
+      <section v-if="mode !== 'tes' && changedList.length" class="as-changes" aria-label="Perubahan di sesi ini">
+        <button type="button" class="as-changes-head" :aria-expanded="changesOpen" @click="changesOpen = !changesOpen">
+          <span><strong>{{ changedList.length }} perubahan</strong> di sesi ini</span>
+          <span aria-hidden="true">{{ changesOpen ? 'Tutup ▴' : 'Lihat ▾' }}</span>
+        </button>
+        <ul v-if="changesOpen">
+          <li v-for="c in changedList" :key="c.id">
+            <button type="button" class="as-changes-who" @click="jumpToSantri({ id: c.id, groupKey: c.groupKey, name: c.name })">
+              <strong>{{ c.name }}</strong>
+              <span>{{ statusWord(c.from) }} → {{ statusWord(c.to) }} · {{ c.byName }}{{ c.at ? ` ${clockOf(c.at)}` : '' }}</span>
+            </button>
+            <button v-if="canMark" type="button" class="as-back" :aria-label="`Kembalikan ${c.name} ke ${statusWord(c.from)}`" @click="restore(c.id)">Kembalikan</button>
+          </li>
+        </ul>
+      </section>
+
       <div class="as-filter-row">
         <label class="sr-only" for="as-search">Cari nama santri</label>
         <input
@@ -422,9 +446,10 @@
               </span>
               <span v-if="mode === 'tes' && tesSub(s)" class="as-by is-tes">{{ tesSub(s) }}</span>
               <span v-if="!statusOf(s.id) && keptOf(s.id)" class="as-by is-kept">Dikosongkan (Mode Hujan) oleh {{ keptOf(s.id).byName || 'guru KBM' }}</span>
-              <button v-if="canMark && isLocked(s.id)" type="button" class="as-unlock" :aria-label="`Ubah status ${s.name}`" @click="unlock(s)">
-                🔒 Ubah status
-              </button>
+              <span v-if="mode !== 'tes' && changes[s.id]" class="as-trail">
+                <span>{{ statusOf(s.id) ? 'diubah dari' : 'dikosongkan, tadinya' }} <b>{{ statusWord(changes[s.id].from) }}</b> · {{ changes[s.id].byName }}{{ changes[s.id].at ? ` ${clockOf(changes[s.id].at)}` : '' }}</span>
+                <button v-if="canMark" type="button" class="as-back" :aria-label="`Kembalikan ${s.name} ke ${statusWord(changes[s.id].from)}`" @click="restore(s.id)">Kembalikan</button>
+              </span>
             </div>
             <div v-if="mode === 'tes'" class="as-tes" role="group" :aria-label="`Tes ${s.name}`">
               <button type="button" class="as-tes-place" :class="{ 'is-empty': !tesPlaceOk(s) }" :disabled="!kpsCan" @click="openKps(s)">{{ tesPlaceLabel(s) }}</button>
@@ -434,11 +459,24 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
               </button>
             </div>
-            <div v-else class="as-choices" role="group" :aria-label="`Status ${s.name}`">
-              <button v-for="st in STATUSES" :key="st.key" type="button" class="as-choice" :class="`is-${st.key}`"
-                :aria-pressed="statusOf(s.id) === st.key" :disabled="!canMark || isLocked(s.id)" @click="choose(s.id, st.key)">
-                {{ st.label }}
-              </button>
+            <!-- not recorded yet (or being changed): the four choices. Recorded: held, so a stray tap changes nothing -->
+            <div v-else-if="showsChoices(s.id)" class="as-pick">
+              <div class="as-choices" role="group" :aria-label="`Status ${s.name}`">
+                <button v-for="st in STATUSES" :key="st.key" type="button" class="as-choice" :class="`is-${st.key}`"
+                  :aria-pressed="statusOf(s.id) === st.key" :disabled="!canMark || isLocked(s.id)" @click="choose(s.id, st.key)">
+                  {{ st.label }}
+                </button>
+              </div>
+              <div v-if="statusOf(s.id)" class="as-pick-foot">
+                <button type="button" class="as-pick-link" @click="editing = ''">Batal</button>
+                <button v-if="recordOf(s.id)?.source !== 'wali'" type="button" class="as-pick-link is-clear" @click="choose(s.id, null)">Kosongkan</button>
+              </div>
+            </div>
+            <div v-else class="as-recorded">
+              <span class="as-now" :class="`is-${statusOf(s.id)}`">{{ statusWord(statusOf(s.id)) }}</span>
+              <button v-if="canMark && statusOf(s.id) === 'alfa' && !isLocked(s.id)" type="button" class="as-came" :aria-label="`${s.name} sudah datang`" @click="choose(s.id, 'hadir')">Sudah datang</button>
+              <button v-if="canMark && isLocked(s.id)" type="button" class="as-unlock" :aria-label="`Ubah status ${s.name}`" @click="unlock(s)">🔒 Ubah status</button>
+              <button v-else-if="canMark" type="button" class="as-edit" :aria-label="`Ubah status ${s.name}`" @click="editing = s.id">Ubah</button>
             </div>
           </li>
         </ul>
@@ -450,8 +488,9 @@
         {{ showOthers ? 'Sembunyikan jilid lain' : `Ada santri jilid lain yang ikut sesi ${slotLabel}? Tampilkan jilid lain (${otherCount} santri)` }}
       </button>
       <p class="as-foot">
-        Ketuk status yang sama sekali lagi untuk menghapusnya. Santri yang tidak dicatat tidak dianggap alfa, tetapi semua santri harus
-        tercatat sebelum hari berakhir: saat sesi selesai, guru yang bertanggung jawab diingatkan lewat WhatsApp. Baris izin/sakit dari wali terkunci.
+        Yang sudah tercatat tidak berubah karena tersenggol: tekan "Ubah" untuk menggantinya. Salah ketuk? Tekan "Urungkan" atau
+        "Kembalikan". Santri yang tidak dicatat tidak dianggap alfa, tetapi semua santri harus tercatat sebelum hari berakhir: saat sesi
+        selesai, guru yang bertanggung jawab diingatkan lewat WhatsApp. Baris izin/sakit dari wali terkunci.
       </p>
     </template>
   </div>
@@ -541,6 +580,14 @@ const opened = ref({})
 const saveState = ref('idle')
 const saveNote = ref('')
 const unlocked = ref({}) // santri whose parent's izin the person confirmed to change
+const editing = ref('') // the recorded row being changed ("Ubah")
+const changes = ref({}) // santri who differ from the first record: { from, byName, at }
+const changesOpen = ref(false)
+const undo = ref(null) // the last change, for a few seconds: { id, name, from, to, view }
+let undoTimer = null
+const UNDO_MS = 8000
+const statusWord = (key) => STATUSES.find((x) => x.key === key)?.label || 'Kosong'
+const showsChoices = (id) => !statusOf(id) || (canMark.value && editing.value === id && !isLocked(id))
 const titipOpen = ref(false)
 const holidayOpen = ref(false)
 const holidayBusy = ref(false)
@@ -934,11 +981,13 @@ async function load({ silent = false } = {}) {
     if (silent && (pending.size || sending > 0)) return // taps are on their way: they show the newest state
     sheet.value = data
     records.value = withPending(data.records, d, sl)
+    changes.value = withPendingChanges(data.changes, d, sl)
     loadOther(d, sl, mine)
     nextTick(maybeOpenRecheck)
     if (!silent) {
       opened.value = {}
       unlocked.value = {}
+      editing.value = ''
       if (!pending.size) saveState.value = 'idle'
       afterSwitch()
     }
@@ -1034,7 +1083,6 @@ let retries = 0
 let sending = 0
 let alive = true
 let chain = Promise.resolve()
-let lastTap = { id: '', status: '', at: 0 }
 const RETRY_AFTER = [4000, 10000, 25000]
 
 const saveLabel = computed(() => (saveState.value === 'error' && pendingCount.value ? `${SAVE_TEXT.error} (${pendingCount.value})` : SAVE_TEXT[saveState.value]))
@@ -1050,16 +1098,80 @@ function withPending(serverRecords, d, sl) {
   return out
 }
 
+// the trail as it will be once this change is saved (the first record is no change)
+function noteChange(map, santriId, from, to, at = new Date().toISOString()) {
+  const next = { ...map }
+  const first = next[santriId] ? next[santriId].from : from
+  if (!first || first === to) delete next[santriId]
+  else next[santriId] = { from: first, byName: 'Antum', at }
+  return next
+}
+function withPendingChanges(serverChanges, d, sl) {
+  let out = { ...(serverChanges || {}) }
+  for (const m of pending.values()) {
+    if (m.date === d && m.slot === sl) out = noteChange(out, m.santriId, m.was, m.status)
+  }
+  return out
+}
+
+// the changed children of this sheet, newest first
+const changedList = computed(() =>
+  Object.entries(changes.value)
+    .map(([id, c]) => {
+      const s = sheet.value?.santri?.find((x) => x.id === id)
+      if (!s) return null
+      const group = groups.value.find((g) => g.items.some((x) => x.id === id))
+      return { id, name: s.name, groupKey: group?.classId || s.classId, from: c.from, to: statusOf(id), byName: c.byName, at: c.at }
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))),
+)
+
+function offerUndo(santriId, from, to) {
+  clearTimeout(undoTimer)
+  const name = sheet.value?.santri?.find((x) => x.id === santriId)?.name || 'Santri'
+  undo.value = { id: santriId, name, from, to, view: `${date.value}|${slot.value}` }
+  undoTimer = setTimeout(() => (undo.value = null), UNDO_MS)
+}
+function undoLast() {
+  const u = undo.value
+  undo.value = null
+  clearTimeout(undoTimer)
+  if (!u || u.view !== `${date.value}|${slot.value}` || !canMark.value || isLocked(u.id)) return
+  editing.value = ''
+  queue(u.id, u.from)
+}
+// "Kembalikan": back to what was recorded first
+async function restore(santriId) {
+  const target = changes.value[santriId]?.from
+  if (!target || !canMark.value) return
+  if (isLocked(santriId)) {
+    const s = sheet.value?.santri?.find((x) => x.id === santriId)
+    if (s) await unlock(s)
+    if (isLocked(santriId)) return
+    editing.value = ''
+  }
+  const view = `${date.value}|${slot.value}`
+  if (!(await pastDayOk()) || !(await alfaToldOk(santriId, target))) return
+  if (view !== `${date.value}|${slot.value}`) return
+  const before = statusOf(santriId)
+  editing.value = ''
+  queue(santriId, target)
+  offerUndo(santriId, before, target)
+}
+
 function queue(santriId, status) {
   const d = date.value
   const sl = slot.value
+  const was = pending.get(keyOf(d, sl, santriId))?.was ?? statusOf(santriId)
+  changes.value = noteChange(changes.value, santriId, statusOf(santriId), status)
   // a row still holding the parent's izin: this change needs the confirmation the person gave
   const override = records.value[santriId]?.locked === true
   const next = { ...records.value }
   if (status) next[santriId] = { status, byName: 'Antum', source: 'absen' }
   else delete next[santriId]
   records.value = next
-  pending.set(keyOf(d, sl, santriId), { date: d, slot: sl, santriId, status, override })
+  pending.set(keyOf(d, sl, santriId), { date: d, slot: sl, santriId, status, override, was })
   touch()
   saveNote.value = ''
   saveState.value = 'saving'
@@ -1103,6 +1215,21 @@ async function alfaToldOk(santriId, status) {
   return ok
 }
 
+// Changing a record TO alfa is asked each time: it ends in a message to the wali
+async function toAlfaOk(santriId, status) {
+  const before = statusOf(santriId)
+  if (status !== 'alfa' || !before) return true
+  const name = sheet.value?.santri?.find((s) => s.id === santriId)?.name || 'santri ini'
+  const by = recordOf(santriId)?.byName
+  return !!(await ask({
+    title: `Jadikan ${name} alfa?`,
+    message: `Sekarang tercatat ${statusWord(before)}${by && by !== 'Antum' ? ` oleh ${by}` : ''}. Alfa berarti tidak masuk tanpa kabar, dan wali bisa dikabari lewat WhatsApp.`,
+    confirmText: 'Ya, jadikan alfa',
+    cancelText: 'Batal',
+    tone: 'danger',
+  }))
+}
+
 // Recording a santri whose scheduled jilid belongs to the OTHER sesi (and not formally titipan here) asks first
 // so a stray tap can never accidentally place a Malam child into Sore (or vice versa). Clearing an existing record never blocks.
 async function otherSlotOk(santriId, nextStatus) {
@@ -1126,18 +1253,21 @@ async function otherSlotOk(santriId, nextStatus) {
 
 async function choose(santriId, status) {
   if (isLocked(santriId)) return
-  const same = statusOf(santriId) === status
-  const now = Date.now()
-  // a second tap right after the first (a double tap) must not undo it
-  if (same && lastTap.id === santriId && lastTap.status === status && now - lastTap.at < 450) return
-  lastTap = { id: santriId, status, at: now }
-  // the parent's own status is not cleared by tapping it again
-  if (same && records.value[santriId]?.locked) return
+  const before = statusOf(santriId)
+  // the status it already has: nothing changes (clearing is its own button, "Kosongkan")
+  if (before === status) {
+    editing.value = ''
+    return
+  }
+  // the parent's own record is replaced, never cleared
+  if (!status && records.value[santriId]?.source === 'wali') return
   const view = `${date.value}|${slot.value}`
-  if (!(await pastDayOk()) || !(await alfaToldOk(santriId, same ? null : status))) return
-  if (!(await otherSlotOk(santriId, same ? null : status))) return
+  if (!(await pastDayOk()) || !(await alfaToldOk(santriId, status)) || !(await toAlfaOk(santriId, status))) return
+  if (!(await otherSlotOk(santriId, status))) return
   if (view !== `${date.value}|${slot.value}`) return // switched while the question was open
-  queue(santriId, same ? null : status)
+  queue(santriId, status)
+  editing.value = ''
+  if (before) offerUndo(santriId, before, status)
 }
 
 async function markRest(g) {
@@ -1195,7 +1325,10 @@ async function unlock(s) {
     cancelText: 'Biarkan',
     tone: 'danger',
   })
-  if (ok) unlocked.value = { ...unlocked.value, [s.id]: true }
+  if (ok) {
+    unlocked.value = { ...unlocked.value, [s.id]: true }
+    editing.value = s.id
+  }
 }
 
 // a failure that may pass by itself (no connection, a busy server) keeps the taps; the rest is a "no" from the server
@@ -1239,7 +1372,10 @@ async function sendAll() {
       // a past day: the person confirmed before the tap was queued (pastDayOk)
       const { data } = await api.put('/santri-presence', { ...ctx, marks, ...(ctx.date < today ? { confirmLate: true } : {}) })
       const stillHere = ctx.date === date.value && ctx.slot === slot.value
-      if (stillHere) records.value = withPending(data.records, ctx.date, ctx.slot)
+      if (stillHere) {
+        records.value = withPending(data.records, ctx.date, ctx.slot)
+        if (data.changes) changes.value = withPendingChanges(data.changes, ctx.date, ctx.slot)
+      }
       if (data.locked?.length) {
         refusal = `${data.locked.map((x) => x.name).join(', ')}: izin dari wali tidak diubah.`
       }
@@ -1285,6 +1421,10 @@ function resetView() {
   recheckOpen.value = false
   sheet.value = null // the old day's rows are never tapped on a new day
   records.value = {}
+  changes.value = {}
+  changesOpen.value = false
+  editing.value = ''
+  undo.value = null
   otherSheet.value = null
   showOthers.value = false
   onlyMyJilid.value = false
@@ -1390,6 +1530,7 @@ onBeforeUnmount(() => {
   clearInterval(poll)
   clearTimeout(retryTimer)
   clearTimeout(highlightTimer)
+  clearTimeout(undoTimer)
   clearTimeout(kpsAskTimer)
   flush()
   kps.flush()
@@ -2552,11 +2693,255 @@ onBeforeUnmount(() => {
   }
 }
 
+/* the choices and the recorded line take the same room, so rows below do not jump under the finger */
+.as-pick {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
 .as-choices {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+}
+
+.as-pick-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.as-pick-link {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--emerald);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.as-pick-link.is-clear {
+  color: #8e1b12;
+}
+
+.as-recorded {
+  display: flex;
+  gap: 6px;
   flex: 1 1 280px;
+  min-width: 0;
+}
+
+.as-now {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.as-now::before {
+  content: '✓';
+}
+
+.as-now.is-hadir { background: #e3f1ea; color: #0a5c40; }
+.as-now.is-izin { background: #e6eefa; color: #1d4f8a; }
+.as-now.is-sakit { background: #fdf0d9; color: #8a4208; }
+.as-now.is-alfa { background: #fdeceb; color: #a3261b; }
+
+.as-edit,
+.as-came {
+  flex: none;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(11, 59, 42, 0.18);
+  background: #fff;
+  color: var(--emerald);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.as-came {
+  border-color: #0a5c40;
+  background: #0a5c40;
+  color: #fff;
+}
+
+.as-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 5px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #fff8ed;
+  color: #7c3a06;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.as-back {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(180, 83, 9, 0.45);
+  background: #fff;
+  color: #8a4208;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.as-changes {
+  margin: 0 0 10px;
+  border: 1px solid #f1cf94;
+  border-radius: 14px;
+  background: #fff8ed;
+  color: #7c3a06;
+}
+
+.as-changes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.as-changes ul {
+  margin: 0;
+  padding: 0 10px 10px;
+  list-style: none;
+}
+
+.as-changes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-top: 1px solid #f1e2c4;
+}
+
+.as-changes-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.as-changes-who strong {
+  font-size: 0.88rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.as-changes-who span {
+  font-size: 0.76rem;
+}
+
+.as-undo {
+  position: fixed;
+  left: 50%;
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(440px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 10px 8px 10px 16px;
+  border-radius: 16px;
+  background: #021f16;
+  color: #fff;
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+}
+
+.as-undo span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: #b6d3c4;
+}
+
+.as-undo strong {
+  overflow: hidden;
+  color: #fff;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-undo-go {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #fcd34d;
+  color: #3d2a00;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.as-undo-x {
+  flex: none;
+  width: 40px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #b6d3c4;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+@media (min-width: 1024px) {
+  .as-undo {
+    bottom: 24px;
+  }
+}
+
+.as-back:focus-visible,
+.as-edit:focus-visible,
+.as-came:focus-visible,
+.as-pick-link:focus-visible,
+.as-undo button:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 2px;
 }
 
 .as-choice {

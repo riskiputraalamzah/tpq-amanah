@@ -40,7 +40,7 @@ test("Absen Santri: guru has an optional 'Hanya jilid saya' checkbox scoped stri
 test("Absen Santri: recording a non-titipan santri from another sesi requires explicit confirmation", () => {
   assert.ok(has(view, "async function otherSlotOk(santriId, nextStatus)"));
   assert.ok(has(view, "if (titipHere(s) || (sh.defaultClassIds || []).includes(s.classId)) return true"));
-  assert.ok(has(view, "if (!(await otherSlotOk(santriId, same ? null : status))) return"));
+  assert.ok(has(view, "if (!(await otherSlotOk(santriId, status))) return"));
   assert.ok(has(view, "title: `Catat ${s.name} di sesi ${slotLabel.value}?`"));
 });
 

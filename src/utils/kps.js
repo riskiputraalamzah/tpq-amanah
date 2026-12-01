@@ -107,4 +107,26 @@ export const monthLabel = (ym) => (ym ? `${MONTHS_LONG[Number(ym.slice(5, 7)) - 
 export const SESI = { wave_1: 'Sore', wave_2: 'Malam' }
 
 // a drill's note that only says its result again ("Lancar" under a lancar drill) is not written twice
+// A drill the server marked `mergedInto` an own test (same reading) travels with it: one entry on the card
+export function mergeDrills(tests = []) {
+  const ids = new Set(tests.map((t) => t.id))
+  const drills = new Map(tests.filter((t) => t.mergedInto && ids.has(t.mergedInto)).map((t) => [t.mergedInto, t]))
+  return tests.filter((t) => !(t.mergedInto && ids.has(t.mergedInto))).map((t) => (drills.has(t.id) ? { ...t, drill: drills.get(t.id) } : t))
+}
+// the notes of an entry, each once; "Lancar" is not repeated beside a result that says it
+export function entryNotes(t) {
+  if (!t.drill) return t.notes && !repeatsResult(t) ? t.notes : ''
+  const clean = (text) => String(text || '').split(',').map((x) => x.trim()).filter((x) => x && !(t.result !== 'ulang' && x.toLowerCase() === 'lancar')).join(', ')
+  return [...new Set([clean(t.drill.notes), clean(t.notes)].filter(Boolean))].join('; ')
+}
+// "8 B", or both when the own score and the drill's differ
+export function entryScore(t) {
+  const of = (x) => (x?.grade ? `${x.scoreText} ${x.grade}` : '')
+  const own = of(t)
+  const drill = of(t.drill)
+  if (own && drill && own !== drill) return `${own} · drill ${drill}`
+  return own || drill
+}
+export const entrySigned = (t) => !!t.signed && (!t.drill || !!t.drill.signed)
+
 export const repeatsResult = (t) => t.kind === 'drill' && String(t.notes || '').trim().toLowerCase() === (t.result === 'ulang' ? 'perlu diulang' : 'lancar')

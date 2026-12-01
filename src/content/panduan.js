@@ -10,6 +10,29 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-absen-kunci',
+    date: '2026-12-01',
+    title: 'Absen Santri: tidak berubah karena tersenggol',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'absen-admin', guru: 'absen-santri' },
+    points: {
+      admin: ['Status yang sudah tercatat terkunci; perubahan tercatat siapa dan jamnya, dan bisa dikembalikan'],
+      guru: ['Tekan "Ubah" untuk mengganti status; menjadikan alfa ditanya dulu', 'Salah ketuk? "Urungkan" di bawah layar, atau "Kembalikan" pada nama santri', 'Santri telat datang: satu ketukan "Sudah datang"'],
+    },
+  },
+  {
+    id: '2026-12-kabar-ringkas',
+    date: '2026-12-01',
+    title: 'Kabar mengaji lebih ringkas',
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'kps-admin', guru: 'kps-guru', wali: 'kps-wali' },
+    points: {
+      admin: ['Drill dan tes pribadi untuk halaman yang sama digabung menjadi satu di pesan WA, kartu portal, dan cetakan'],
+      guru: ['Wali menerima satu keterangan per ananda, tanpa "Lancar" yang berulang'],
+      wali: ['Drill bersama dan bacaan ananda pada halaman yang sama tampil sebagai satu catatan, cukup satu paraf'],
+    },
+  },
+  {
     id: '2026-12-drill-lanjut',
     date: '2026-12-01',
     title: 'Drill: "Lanjut" untuk semua sekaligus',
@@ -555,11 +578,18 @@ const GURU = {
       steps: [
         'Buka Absen Santri, pilih sesi Sore / Malam.',
         'Tahan tombol "Buka Absen" sekitar 2 detik, sampai lingkaran dan cahayanya penuh. Cap "PJ Absen" menandakan Antum PJ sesi itu (guru berikutnya ikut membantu).',
-        'Ketuk Hadir / Izin / Sakit / Alfa di setiap santri; ketuk lagi untuk menghapus. Tersimpan otomatis.',
+        'Ketuk Hadir / Izin / Sakit / Alfa di setiap santri. Tersimpan otomatis, lalu statusnya terkunci agar tidak berubah karena tersenggol.',
+        'Mau mengganti: tekan "Ubah", lalu pilih status baru ("Kosongkan" untuk menghapus). Menjadikan alfa ditanya dulu. Santri yang telat: tekan "Sudah datang".',
+        'Salah ketuk: tekan "Urungkan" di bawah layar. Setelah itu pun bisa: "Kembalikan" di bawah nama santri, atau buka "perubahan di sesi ini" di atas daftar.',
         'Santri jilid lain yang ikut sesi ini: tampilkan jilid lain atau pakai "Titip santri".',
       ],
       tips: ['Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").', 'Jari terlepas sebelum penuh tidak menyimpan apa pun; tahan lagi.'],
-      shots: [shot('guru-pj-buka', '① tahan sampai penuh'), shot('guru-pj-cap', 'Antum menjadi PJ Absen sesi ini')],
+      shots: [
+        shot('guru-pj-buka', '① tahan sampai penuh'),
+        shot('guru-pj-cap', 'Antum menjadi PJ Absen sesi ini'),
+        shot('guru-absen-kunci', '① Ubah untuk mengganti ② Urungkan bila salah'),
+        shot('guru-absen-jejak', '① daftar yang berubah ② kembalikan'),
+      ],
     },
     IZIN_GURU,
     {
@@ -757,7 +787,7 @@ const ADMIN = {
       id: 'absen-admin',
       title: 'Absen Santri, izin, dan libur sesi',
       summary: 'Admin melihat semua sesi dan bisa mengubah hari-hari lalu.',
-      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
+      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Status yang sudah tercatat diganti lewat "Ubah". "Perubahan di sesi ini" menunjukkan siapa mengubah apa, dengan tombol "Kembalikan".', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
     },
     IZIN_GURU,
     LPJ_ADMIN,

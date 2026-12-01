@@ -21,7 +21,7 @@ test("Absen Santri: a sesi not started shows a closed panel (no rows to tap); ma
 });
 
 test("Absen Santri: a past day and a kabar alfa already sent are changed only after a confirmation", () => {
-  assert.ok(has(absen, "if (!(await pastDayOk()) || !(await alfaToldOk(santriId, same ? null : status))) return"));
+  assert.ok(has(absen, "if (!(await pastDayOk()) || !(await alfaToldOk(santriId, status)) || !(await toAlfaOk(santriId, status))) return"));
   assert.ok(has(absen, "(sh?.alfaSent || []).includes(santriId)"));
   assert.ok(has(absen, "async function markRest(g) { if (!(await pastDayOk())) return"));
   assert.ok(has(absen, "if (view !== `${date.value}|${slot.value}`) return"), "a switch during the question does not save on another day");
