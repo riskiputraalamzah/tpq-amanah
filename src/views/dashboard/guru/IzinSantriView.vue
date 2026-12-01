@@ -6,7 +6,7 @@
         <p>
           <template v-if="isAllJilidView">Akses pantau <strong>semua jilid</strong> · </template>
           <template v-else-if="!isAdmin && scopeLabel">Jilid Antum: <strong>{{ scopeLabel }}</strong> · </template>
-          Pantau jadwal izin per tanggal di kalender dan catat izin satu atau beberapa hari.
+          Pantau jadwal izin per tanggal di kalender dan catat izin satu atau beberapa hari<template v-if="!isAdmin">, termasuk untuk santri jilid lain</template>.
         </p>
       </div>
       <div class="iz-head-actions">
@@ -36,11 +36,11 @@
 
       <p v-if="isAllJilidView" class="iz-note" role="status">
         Antum diberi akses memantau <strong>semua jilid</strong> oleh admin.
-        <template v-if="actScopeLabel"> Mencatat &amp; membatalkan izin tetap khusus jilid Antum (<strong>{{ actScopeLabel }}</strong>).</template>
-        <template v-else> Jilid yang Antum ampu belum diatur admin, jadi tampilan ini hanya untuk memantau.</template>
+        <template v-if="hasOwnJilid"> Tanggal yang sudah lewat dan izin buatan orang lain hanya bisa Antum ubah untuk jilid Antum (<strong>{{ actScopeLabel }}</strong>).</template>
+        <template v-else> Antum tetap bisa mencatat izin santri mulai hari ini.</template>
       </p>
       <p v-else-if="!isAdmin && classIds && !classIds.length" class="iz-note is-warn" role="status">
-        Jilid yang Antum ampu belum diatur admin dan belum ada riwayat KBM. Minta admin mengaturnya di menu Kelola Pengajar.
+        Jilid yang Antum ampu belum diatur admin dan belum ada riwayat KBM. Antum tetap bisa mencatat izin santri mulai hari ini; minta admin mengatur jilid Antum di menu Kelola Pengajar.
       </p>
 
       <!-- 1. PRIMARY: Kalender Izin Dinamis + Detail Tanggal Terpilih (Desktop: panel samping | Mobile: bottom drawer) -->
@@ -491,10 +491,7 @@
           <header class="iz-sheet-head">
             <div>
               <h2 id="iz-sheet-title">Catat Izin / Sakit Santri</h2>
-              <p class="iz-sub">
-                <template v-if="isAllJilidView && actScopeLabel">Khusus {{ actScopeLabel }} · </template>
-                Langsung masuk ke Absen Santri &amp; mengabari guru jilidnya.
-              </p>
+              <p class="iz-sub">Langsung masuk ke Absen Santri &amp; mengabari guru jilidnya.</p>
             </div>
             <button type="button" class="iz-close" aria-label="Tutup" @click="closeComposer">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -520,7 +517,7 @@
               </div>
 
               <div v-else class="iz-picker">
-                <div v-if="actClassOptions.length > 1" class="iz-jilid-strip" role="group" aria-label="Filter jilid">
+                <div class="iz-jilid-strip" role="group" aria-label="Filter jilid">
                   <button
                     type="button"
                     class="iz-mini-chip"
@@ -530,7 +527,7 @@
                     Semua
                   </button>
                   <button
-                    v-for="c in actClassOptions"
+                    v-for="c in pickerClassOptions"
                     :key="c.value"
                     type="button"
                     class="iz-mini-chip"
@@ -573,6 +570,10 @@
                 <p v-else class="iz-picker-empty">Tidak ada santri dengan nama "{{ santriSearch }}".</p>
               </div>
             </div>
+
+            <p v-if="outsideSelected" class="iz-note iz-outside" role="status">
+              Santri di luar jilid Antum: bisa dicatat <strong>mulai hari ini</strong>. Guru jilidnya dikabari, dan Antum bisa membatalkan catatan buatan Antum.
+            </p>
 
             <!-- 2. Status & Sesi -->
             <div class="iz-grid2">
@@ -700,7 +701,14 @@
             </div>
 
             <!-- Existing active izin warning (prevents accidental duplicates) -->
-            <div v-if="composerOverlaps.length && selectedSantri" class="iz-note is-warn iz-dup-warn" role="status">
+            <div v-if="othersBlocked" class="iz-note is-danger iz-dup-warn" role="alert">
+              <strong>{{ selectedSantri.name }} sudah punya catatan izin pada {{ composerOverlapDaysText }} ({{ slotLabel(form.slot) }})</strong>
+              <span>
+                "{{ composerOverlaps[0].reason }}"<template v-if="composerOverlaps[0].byName"> · dicatat {{ composerOverlaps[0].byName }}</template>.
+                Hanya guru jilid santri ini atau admin yang bisa menggantinya.
+              </span>
+            </div>
+            <div v-if="composerOverlaps.length && selectedSantri && !othersBlocked" class="iz-note is-warn iz-dup-warn" role="status">
               <strong>
                 {{ selectedSantri.name }} sudah punya catatan {{ composerOverlaps[0].type === 'sakit' ? 'Sakit' : 'Izin' }} pada {{ composerOverlapDaysText }} ({{ slotLabel(form.slot) }})
               </strong>
@@ -713,6 +721,9 @@
               </button>
             </div>
 
+            <p v-if="pastBlocked" class="iz-note is-danger" role="alert">
+              Tanggal yang sudah lewat hanya bisa dicatat guru jilid santri ini atau admin. Pilih mulai hari ini.
+            </p>
             <p v-if="formError" class="iz-note is-danger" role="alert">{{ formError }}</p>
 
             <div class="iz-sheet-foot">
@@ -720,7 +731,7 @@
               <button
                 type="submit"
                 class="iz-btn iz-btn-primary"
-                :disabled="saving || !form.santriId || !effectiveDates.length || form.reason.trim().length < 3"
+                :disabled="saving || !form.santriId || !effectiveDates.length || form.reason.trim().length < 3 || pastBlocked || othersBlocked"
               >
                 <template v-if="saving">Menyimpan…</template>
                 <template v-else-if="composerOverlaps.length">Perbarui {{ form.type === 'sakit' ? 'Sakit' : 'Izin' }} ({{ effectiveDates.length || 0 }} hari)</template>
@@ -827,7 +838,9 @@ const now = ref(new Date())
 let clockTimer = null
 
 const isAllJilidView = computed(() => !isAdmin.value && scopeSource.value === 'feature' && classIds.value === null)
-const canCreate = computed(() => isAdmin.value || (Array.isArray(actClassIds.value) && actClassIds.value.length > 0))
+// every teacher may record izin for any santri; the own jilid also allows past days and others' izin
+const canCreate = computed(() => santriList.value.length > 0)
+const hasOwnJilid = computed(() => Array.isArray(actClassIds.value) && actClassIds.value.length > 0)
 const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` : 'Tanpa jilid')
 const slotLabel = (s) => (s === 'wave_2' ? 'Sesi Malam' : 'Sesi Sore')
 
@@ -839,11 +852,16 @@ const actClassOptions = computed(() => {
   if (isAdmin.value || actClassIds.value === null) return CLASS_OPTIONS
   return CLASS_OPTIONS.filter((c) => (actClassIds.value || []).includes(c.value))
 })
+// the picker: own jilid first, then the others
+const pickerClassOptions = computed(() => [...actClassOptions.value, ...CLASS_OPTIONS.filter((c) => !actClassOptions.value.includes(c))])
 const scopeLabel = computed(() => classOptions.value.map((c) => c.label).join(', '))
 const actScopeLabel = computed(() => actClassOptions.value.map((c) => c.label).join(', '))
 const activeScopeText = computed(() => {
   if (listClassFilter.value) return `di ${levelName(listClassFilter.value)}`
-  return isAdmin.value || classIds.value === null ? 'di semua jilid' : `di ${scopeLabel.value || 'jilid Antum'}`
+  if (isAdmin.value || classIds.value === null) return 'di semua jilid'
+  // a teacher's own records for other jilid are listed too
+  const alsoOwn = izinList.value.some((x) => !(classIds.value || []).includes(String(x.classId)))
+  return `di ${scopeLabel.value || 'jilid Antum'}${alsoOwn ? ' dan catatan Antum' : ''}`
 })
 
 const addDaysIso = (iso, n) => new Date(new Date(`${iso}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10)
@@ -852,7 +870,10 @@ const isWeekendIso = (iso) => {
   const wd = weekdayOf(iso)
   return wd === 0 || wd === 6
 }
-const minAllowedDate = computed(() => addDaysIso(today.value, -7))
+const outsideSelected = computed(() => santriList.value.find((s) => s.id === form.value.santriId)?.full === false)
+const minAllowedDate = computed(() => (outsideSelected.value ? today.value : addDaysIso(today.value, -7)))
+// the earliest day offered from the calendar (before a santri is chosen)
+const earliestDate = computed(() => (santriList.value.some((s) => s.full !== false) ? addDaysIso(today.value, -7) : today.value))
 const maxAllowedDate = computed(() => addDaysIso(today.value, 14))
 
 const longDayLabel = (iso) => {
@@ -958,7 +979,7 @@ const selectedIsWeekend = computed(() => isWeekendIso(selectedDate.value))
 const selectedIzinCount = computed(() => selectedDayItems.value.filter((x) => x.type !== 'sakit').length)
 const selectedSakitCount = computed(() => selectedDayItems.value.filter((x) => x.type === 'sakit').length)
 const canCreateOnSelectedDate = computed(
-  () => !selectedIsWeekend.value && selectedDate.value >= minAllowedDate.value && selectedDate.value <= maxAllowedDate.value,
+  () => !selectedIsWeekend.value && selectedDate.value >= earliestDate.value && selectedDate.value <= maxAllowedDate.value,
 )
 
 const highlightedDates = computed(() => {
@@ -1075,11 +1096,13 @@ const selectedSantri = computed(() => santriList.value.find((s) => s.id === form
 
 const filteredSantri = computed(() => {
   const q = santriSearch.value.trim().toLowerCase()
-  return santriList.value.filter((s) => {
-    if (formClassFilter.value && String(s.classId) !== formClassFilter.value) return false
-    if (q && !s.name.toLowerCase().includes(q)) return false
-    return true
-  })
+  return santriList.value
+    .filter((s) => {
+      if (formClassFilter.value && String(s.classId) !== formClassFilter.value) return false
+      if (q && !s.name.toLowerCase().includes(q)) return false
+      return true
+    })
+    .sort((a, b) => Number(a.full === false) - Number(b.full === false))
 })
 
 function pickSantri(s) {
@@ -1108,7 +1131,7 @@ function openComposer({ santriId = '', date = '' } = {}) {
   } else {
     form.value.santriId = ''
     santriSearch.value = ''
-    formClassFilter.value = actClassOptions.value.some((c) => c.value === listClassFilter.value) ? listClassFilter.value : ''
+    formClassFilter.value = listClassFilter.value
     pickerOpen.value = true
   }
 
@@ -1121,7 +1144,8 @@ function openComposer({ santriId = '', date = '' } = {}) {
       form.value.startDate = date
       form.value.endDate = date
     }
-  } else if (!form.value.dates.length && availableDays.value.length) {
+  } else if (availableDays.value.length) {
+    // a new form starts at the first open day: dates (perhaps past ones) from the last time are not carried over
     applyPreset('1d')
   }
   composerOpen.value = true
@@ -1161,6 +1185,10 @@ const composerOverlaps = computed(() => {
     && (x.dates || []).some((d) => wantedSet.has(d) && x.applied?.[d] !== 'teacher'),
   )
 })
+
+const pastBlocked = computed(() => outsideSelected.value && effectiveDates.value.some((d) => d < today.value))
+// somebody else's izin on these days, and this person may not replace it
+const othersBlocked = computed(() => outsideSelected.value && composerOverlaps.value.some((x) => !x.cancellable))
 
 const composerOverlapDaysText = computed(() => {
   const wantedSet = new Set(effectiveDates.value)
@@ -1260,6 +1288,7 @@ async function submitIzin(forceReplace = false) {
     formError.value = 'Pilih minimal 1 hari sekolah (Senin–Jumat).'
     return
   }
+  if (pastBlocked.value || othersBlocked.value) return
   let replace = forceReplace === true
   if (!replace && composerOverlaps.value.length) {
     const existing = composerOverlaps.value[0]
@@ -1300,11 +1329,13 @@ async function submitIzin(forceReplace = false) {
       ? `${form.value.type === 'sakit' ? 'Sakit' : 'Izin'} diperbarui untuk ${(data?.recorded || effectiveDates.value).length} hari`
       : `${form.value.type === 'sakit' ? 'Sakit' : 'Izin'} disimpan untuk ${(data?.recorded || effectiveDates.value).length} hari & tercatat di Absen Santri`
     // the teachers' WhatsApp waits 2 minutes: a mistake cancelled before then never reaches them
+    // days a teacher had already recorded stay as they were
+    const kept = data?.teacher?.length ? ` ${data.teacher.length} hari sudah dicatat guru, tidak diubah.` : ''
     showSuccess(
       data?.teachersNotified
-        ? `${savedText}. WA ke ${data.teachersNotified} guru dikirim 2 menit lagi; salah input? Batalkan sebelum itu.`
-        : savedText,
-      { duration: data?.teachersNotified ? 6000 : 3000 },
+        ? `${savedText}.${kept} WA ke ${data.teachersNotified} guru dikirim 2 menit lagi; salah input? Batalkan sebelum itu.`
+        : kept ? `${savedText}.${kept}` : savedText,
+      { duration: data?.teachersNotified || kept ? 6000 : 3000 },
     )
     composerOpen.value = false
   } catch (err) {

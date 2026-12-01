@@ -20,7 +20,7 @@ test("WaliIzin: marks dates with existing active izin, warns before duplicate su
 
 test("IzinSantriView: warns staff on overlapping active izin, supports replace, and counts unique santri per day", () => {
   const view = read("src/views/dashboard/guru/IzinSantriView.vue");
-  assert.ok(has(view, "v-if=\"composerOverlaps.length && selectedSantri\""));
+  assert.ok(has(view, "v-if=\"composerOverlaps.length && selectedSantri && !othersBlocked\""));
   assert.ok(has(view, "Muat alasan lama untuk diubah"));
   assert.ok(has(view, "resp.code === 'DUPLICATE_IZIN'"));
   assert.ok(has(view, "selectedUniqueSantriCount"));

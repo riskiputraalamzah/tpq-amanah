@@ -383,7 +383,7 @@ const GURU = {
         { label: 'Absensi Saya', to: '/dashboard/attendance', desc: 'Tandai hadir / izin / sakit Antum. Hadir dibuka saat sesi Antum dimulai.' },
         { label: 'KBM / Mengajar', to: '/dashboard/kbm', desc: 'Kalender KBM; isi KBM: absen santri, tes mengaji / drill, dan jurnal (materi, catatan untuk wali).' },
         { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen santri per sesi (PJ Absen), titip santri, dan mode "Tes mengaji" (satu-satu atau drill).' },
-        { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Izin/sakit dari wali dan yang dicatat guru.' },
+        { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Izin/sakit dari wali dan guru. Semua guru bisa mencatatkan santri mana pun, juga sebelum sesi dibuka.' },
         { label: 'Rapor', to: '/dashboard/rapor', desc: 'Isi rapor santri jilid Antum saat periode dibuka admin.' },
       ],
     },
