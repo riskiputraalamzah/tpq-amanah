@@ -149,6 +149,8 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
     if (day.value?.date === body.date && day.value?.slot === body.slot) {
       for (const t of data.saved) setLocal(t.santriId, 'drill', t)
       for (const id of data.removed) setLocal(id, 'drill', null)
+      // "Lanjut semua": the children's own tests and places
+      for (const a of data.advanced || []) setLocal(a.santriId, a.test.kind, a.test, a.position)
       // the next drill of this jilid starts after these pages
       if (data.saved.length) {
         const place = data.saved[0]

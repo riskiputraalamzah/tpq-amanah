@@ -13,6 +13,15 @@ export function drillStart(base, drills = {}, jilid = '1', positions = []) {
   return { jilid: String(jilid), page, pageTo: page }
 }
 
+// "Lanjut semua": what happens to one child's own place. { ok, text }; ok: it moves on when saved.
+export function ownPlace({ kind, repeat = false, test = null, place = null } = {}) {
+  if (repeat) return { ok: false, text: 'Perlu ulang: halaman sendiri tetap' }
+  if (test) return { ok: false, text: `Sudah dites hari ini: ${test.result === 'lanjut' ? 'Lanjut' : 'Ulang'}` }
+  if (!place || place.done) return { ok: false, text: 'Halaman sendiri belum diatur' }
+  if (kind !== 'jilid') return { ok: true, text: `Lanjut: ${place.surahName || 'surat'} ayat ${place.ayatFrom}` }
+  return { ok: true, text: place.page >= 36 ? `Lanjut: Jilid ${place.jilid} hal. 36, selesai` : `Lanjut: Jilid ${place.jilid} hal. ${place.page} → ${place.page + 1}` }
+}
+
 // the value most of them have (the first of the most frequent); `none` for an empty list
 export function commonOf(values, none) {
   const count = new Map()

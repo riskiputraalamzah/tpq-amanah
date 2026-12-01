@@ -9,6 +9,16 @@
         <h3 id="dlg-title" class="dlg-title">{{ dialogState.title }}</h3>
         <p v-if="dialogState.message" id="dlg-message" class="dlg-message">{{ dialogState.message }}</p>
 
+        <div v-if="dialogState.groups.length" class="dlg-groups">
+          <section v-for="group in dialogState.groups" :key="group.label" class="dlg-group" :class="{ 'is-warned': group.tone === 'danger' }">
+            <h4>{{ group.label }} <span>{{ group.items.length }}</span></h4>
+            <ol>
+              <li v-for="(item, index) in group.items" :key="index">{{ item }}</li>
+            </ol>
+          </section>
+        </div>
+        <p v-if="dialogState.note" class="dlg-note">{{ dialogState.note }}</p>
+
         <div v-if="dialogState.input" class="dlg-field">
           <label for="dlg-input" class="dlg-label">{{ dialogState.input.label }}</label>
           <!-- a reason or a note: a box of a few lines (Enter = new line, Ctrl+Enter = confirm) -->
@@ -80,8 +90,13 @@ watch(() => dialogState.open, async (open) => {
 }
 
 .dlg {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 440px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
   padding: 22px 20px calc(20px + env(safe-area-inset-bottom));
   border-radius: 22px 22px 0 0;
   background: #fbf9f3;
@@ -99,6 +114,7 @@ watch(() => dialogState.open, async (open) => {
 
 .dlg-icon {
   display: grid;
+  flex: none;
   place-items: center;
   width: 52px;
   height: 52px;
@@ -179,7 +195,96 @@ watch(() => dialogState.open, async (open) => {
 
 .dlg-actions {
   display: flex;
+  flex: none;
   gap: 10px;
+}
+
+/* lists of names: they scroll, the title and the buttons stay in view */
+.dlg-groups {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 10px;
+  min-height: 88px;
+  margin: 0 0 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+
+.dlg-group {
+  border: 1px solid rgba(11, 59, 42, 0.14);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.dlg-group h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 13px 13px 0 0;
+  background: #eef6f1;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.dlg-group h4 span {
+  flex: none;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff;
+  text-align: center;
+}
+
+.dlg-group.is-warned h4 {
+  background: #fff3d6;
+  color: #7a4b06;
+}
+
+.dlg-group ol {
+  margin: 0;
+  padding: 2px 12px;
+  list-style: none;
+  counter-reset: name;
+}
+
+.dlg-group li {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(11, 59, 42, 0.08);
+  font-size: 0.92rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  counter-increment: name;
+}
+
+.dlg-group li:first-child {
+  border-top: 0;
+}
+
+.dlg-group li::before {
+  content: counter(name) '.';
+  flex: none;
+  min-width: 1.6em;
+  color: #5b6b62;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlg-note {
+  flex: none;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #fff8ed;
+  color: #7c3a06;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
 }
 
 /* three choices: one under the other, the main one on top */

@@ -55,13 +55,24 @@
       <section class="dr-card dr-people">
         <h3><span>3</span> Santri <em>({{ chosen.length }} ikut)</em></h3>
         <p class="dr-hint">Semua dianggap lancar dengan nilai di atas. Ubah hanya yang berbeda; hilangkan centang bila tidak ikut.</p>
+        <label class="dr-advance" :class="{ 'is-on': advance }">
+          <input v-model="advance" type="checkbox" />
+          <span>
+            <strong>Lanjut semua yang dicentang</strong>
+            <small>Halaman tiap ananda ikut maju, sama seperti menekan "Lanjut" satu per satu. Yang "Perlu ulang" tidak dimajukan.</small>
+          </span>
+        </label>
         <ul>
           <li v-for="s in students" :key="s.id" class="dr-row" :class="{ 'is-open': rows[s.id]?.open, 'is-off': !rows[s.id]?.include }">
             <template v-if="rows[s.id]">
               <div class="dr-head">
                 <label class="dr-who">
                   <input v-model="rows[s.id].include" type="checkbox" :aria-label="`${s.name} ikut drill`" />
-                  <span><strong>{{ s.name }}</strong><small>{{ summary(s) }}</small></span>
+                  <span>
+                    <strong>{{ s.name }}</strong>
+                    <small>{{ summary(s) }}</small>
+                    <small v-if="advance && ownPlan(s)" class="dr-own" :class="{ 'is-skip': !ownPlan(s).ok }">{{ ownPlan(s).text }}</small>
+                  </span>
                 </label>
                 <button v-if="rows[s.id].include" type="button" class="dr-edit" :aria-expanded="rows[s.id].open" :aria-label="`Ubah nilai ${s.name}`" @click="rows[s.id].open = !rows[s.id].open">
                   <span class="dr-edit-narrow">{{ rows[s.id].open ? 'Selesai' : 'Ubah' }}</span><span class="dr-edit-wide">{{ rows[s.id].open ? 'Tutup catatan' : 'Catatan' }}</span>
@@ -104,7 +115,8 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
 import { useToast } from '@/composables/useToast'
-import { PAGES, NOTE_CHIPS, QUICK_SCORES, parseScore, scoreText, normalizeLevel, placeText } from '@/utils/kps'
+import { PAGES, NOTE_CHIPS, QUICK_SCORES, parseScore, scoreText, normalizeLevel, placeText, mainKind } from '@/utils/kps'
+import { ownPlace } from '@/utils/kpsDrill'
 import { SURAHS, ayatCount } from '@/utils/surahs'
 import { drillStart, commonOf, toggleChip, hasChip } from '@/utils/kpsDrill'
 
@@ -127,6 +139,7 @@ const ayatFrom = ref(1)
 const ayatTo = ref(1)
 const common = reactive({ score: null, notes: '' })
 const rows = reactive({}) // id -> { include, score?, notes?, repeat, open }: score / notes only when different
+const advance = ref(false) // also "Lanjut" on each ticked child's own page
 const busy = ref(false)
 const error = ref('')
 const failed = ref([])
@@ -269,10 +282,20 @@ const problem = computed(() => {
   const ok = Number.isInteger(ayatFrom.value) && ayatFrom.value >= 1 && Number.isInteger(ayatTo.value) && ayatTo.value >= ayatFrom.value && ayatTo.value <= maxAyat.value
   return ok ? '' : `Ayat ${SURAHS[surah.value - 1]?.[0] || ''} hanya 1 sampai ${maxAyat.value}.`
 })
-const canSave = computed(() => (chosen.value.length > 0 || removing.value.length > 0) && (dirty.value || !everSaved.value))
+// what "Lanjut semua" would do for this child (null: not in the drill)
+function ownPlan(s) {
+  const row = rows[s.id]
+  if (!row?.include) return null
+  const kind = mainKind(s.classId)
+  return ownPlace({ kind, repeat: row.repeat, test: props.kps.day.value?.tests?.[s.id]?.[kind], place: props.kps.placeFor(s, kind) })
+}
+const toAdvance = computed(() => (advance.value ? chosen.value.filter((s) => ownPlan(s)?.ok) : []))
+const canSave = computed(() => (chosen.value.length > 0 || removing.value.length > 0) && (dirty.value || !everSaved.value || toAdvance.value.length > 0))
 const saveLabel = computed(() => {
   if (!chosen.value.length && removing.value.length) return `Hapus drill ${removing.value.length} santri`
   if (!canSave.value && everSaved.value) return 'Drill tersimpan ✓'
+  const moving = toAdvance.value.length
+  if (moving) return !dirty.value && everSaved.value ? `Lanjutkan ${moving} santri` : `Simpan drill + Lanjut ${moving} santri`
   return `Simpan drill · ${chosen.value.length} santri`
 })
 
@@ -290,12 +313,20 @@ async function save() {
       ...place,
       entries: chosen.value.map((s) => ({ santriId: s.id, score: scoreOf(s.id), notes: notesOf(s.id), repeat: rows[s.id].repeat })),
       removeIds: removing.value.map((s) => s.id),
+      ...(advance.value ? { advance: true } : {}),
     })
     failed.value = data.failed || []
     for (const s of chosen.value) rows[s.id].open = false
     if (!failed.value.length) markClean()
-    if (data.saved.length) toast.success(`Drill tersimpan: ${data.saved.length} santri.`)
+    const moved = data.advanced?.length || 0
+    if (data.saved.length) toast.success(`Drill tersimpan: ${data.saved.length} santri.${moved ? ` Lanjut: ${moved} santri.` : ''}`)
     else if (data.removed.length) toast.success('Drill dihapus.')
+    // who could not be moved on, apart from those already tested
+    const stuck = (data.skipped || []).filter((x) => x.reason !== 'TESTED')
+    if (stuck.length) {
+      const names = stuck.map((x) => props.students.find((s) => s.id === x.santriId)?.name || x.santriId)
+      toast.warning(`Belum bisa Lanjut: ${names.join(', ')}. Atur halamannya di "Tes satu-satu".`)
+    }
     emit('saved', data.saved.map((t) => t.santriId))
   } catch (err) {
     error.value = err.response?.data?.error || 'Drill belum tersimpan. Periksa koneksi lalu coba lagi.'
@@ -338,6 +369,14 @@ async function save() {
 .dr-who { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
 .dr-who input { width: 22px; height: 22px; flex: none; accent-color: #0a5c40; }
 .dr-who span { display: grid; min-width: 0; }
+.dr-own { color: #0a5c40 !important; font-weight: 700; }
+.dr-own.is-skip { color: #8a5a07 !important; font-weight: 400; }
+.dr-advance { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1.5px solid rgba(11, 59, 42, 0.18); border-radius: 14px; cursor: pointer; }
+.dr-advance.is-on { border-color: #0a5c40; background: #eef6f1; }
+.dr-advance input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: #0a5c40; }
+.dr-advance span { display: grid; gap: 2px; min-width: 0; }
+.dr-advance strong { font-size: 0.94rem; }
+.dr-advance small { color: #4a5c52; font-size: 0.78rem; line-height: 1.45; }
 .dr-who strong { overflow-wrap: anywhere; font-size: 0.94rem; }
 .dr-who small { color: #5b6b62; font-size: 0.78rem; overflow-wrap: anywhere; }
 .dr-edit { flex: none; min-width: 72px; min-height: 42px; padding: 0 12px; border: 1.5px solid rgba(11, 59, 42, 0.18); border-radius: 10px; background: #fff; color: #0a5c40; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }

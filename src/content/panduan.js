@@ -10,6 +10,17 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-drill-lanjut',
+    date: '2026-12-01',
+    title: 'Drill: "Lanjut" untuk semua sekaligus',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'drill', guru: 'drill' },
+    points: {
+      admin: ['Guru bisa memajukan halaman semua santri yang dicentang bersamaan dengan menyimpan drill'],
+      guru: ['Centang "Lanjut semua yang dicentang": tidak perlu menekan Lanjut satu per satu', 'Nama santri di Isi KBM tampil utuh di HP, dan pengingat absen awal berupa daftar'],
+    },
+  },
+  {
     id: '2026-12-pj',
     date: '2026-12-01',
     title: 'Buka Absen jadi lebih seru',
@@ -170,18 +181,22 @@ const DRILL = {
     'Di bagian "Yang dibaca": pilih jilid dan halaman dari–sampai. Untuk Marhalah: surat serta ayatnya.',
     'Di bagian "Nilai untuk semua": ketuk nilai dan catatan cepat (boleh dikosongkan).',
     'Di bagian "Santri": hilangkan centang yang tidak ikut. Untuk yang berbeda, tekan "Ubah" (di layar yang lebar nilainya langsung ada di baris) lalu pilih nilai, "Perlu ulang", atau catatan.',
+    'Ingin halaman pribadi mereka ikut maju? Centang "Lanjut semua yang dicentang". Di bawah tiap nama tertulis halaman yang akan di-Lanjut-kan, lalu tombol simpannya menyebut jumlah santri.',
     'Tekan "Simpan drill". Di KBM, "Isi dari tes" menuliskannya ke jurnal.',
   ],
   tips: [
     'Drill tidak disimpan otomatis: belum ada yang tercatat sebelum "Simpan drill" ditekan.',
     'Santri yang tidak diubah dianggap lancar dengan nilai bersama. Mengganti nilai bersama tidak menimpa santri yang sudah dibedakan.',
-    'Halaman pribadi santri tidak bergeser dan nilai drill tidak masuk rata-rata tes pribadi.',
+    'Tanpa "Lanjut semua", halaman pribadi santri tidak bergeser. Nilai drill tidak pernah masuk rata-rata tes pribadi.',
+    '"Lanjut semua" memajukan halaman masing-masing santri (bukan halaman drill). Yang "Perlu ulang", sudah dites hari itu, atau belum punya halaman tidak dimajukan.',
+    'Batal untuk satu santri: di "Tes satu-satu" tekan tombol "Lanjut"-nya sekali lagi.',
     'Santri titipan dari jilid lain tidak dicentang otomatis.',
     'Drill berikutnya dimulai dari halaman setelah drill terakhir. Waktu pengisian sama dengan tes biasa.',
   ],
   shots: [
     shot('guru-drill-atur', '① pilih Drill bersama ② halaman dari–sampai ③ nilai untuk semua'),
     shot('guru-drill-santri', '① hilangkan centang yang tidak ikut ② "Ubah" yang berbeda ③ simpan'),
+    shot('guru-drill-lanjut', '① Lanjut semua yang dicentang ② simpan drill sekaligus Lanjut'),
     wideShot('guru-drill-laptop', 'Di laptop (halaman Tes mengaji): pengaturan di kiri, santri di kanan'),
   ],
 }

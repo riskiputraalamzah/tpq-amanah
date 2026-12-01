@@ -428,10 +428,6 @@
                 <div class="santri-name-stack">
                   <div class="santri-name-line">
                     <span class="santri-name">{{ santri.name }}</span>
-                    <span v-if="!santri.status" class="kosong-badge">Dikosongkan</span>
-                    <span v-if="santri.pjCheck === 'alfa'" class="pj-check-badge">Dialfa {{ santri.presenceByName || 'PJ' }} saat absen awal, pastikan</span>
-                    <span v-else-if="santri.pjCheck === 'unseen'" class="pj-check-badge is-unseen">Belum tercatat saat absen awal, pastikan</span>
-                    <span v-if="santri.titip" class="titip-badge">Titipan · {{ santri.titip.classId === '7' ? 'Marhalah' : `Jilid ${santri.titip.classId}` }}</span>
                     <button
                       v-if="!santri.titip"
                       type="button"
@@ -446,6 +442,13 @@
                     </button>
                   </div>
                   <span v-if="santri.nickname" class="kbm-nickname">Panggilan: <em>{{ santri.nickname }}</em></span>
+                  <!-- the labels get their own line, so they never squeeze the name on a phone -->
+                  <div v-if="!santri.status || santri.pjCheck || santri.titip" class="santri-flags">
+                    <span v-if="!santri.status" class="kosong-badge">Dikosongkan</span>
+                    <span v-if="santri.pjCheck === 'alfa'" class="pj-check-badge">Dialfa {{ santri.presenceByName || 'PJ' }} saat absen awal, pastikan</span>
+                    <span v-else-if="santri.pjCheck === 'unseen'" class="pj-check-badge is-unseen">Belum tercatat saat absen awal, pastikan</span>
+                    <span v-if="santri.titip" class="titip-badge">Titipan · {{ santri.titip.classId === '7' ? 'Marhalah' : `Jilid ${santri.titip.classId}` }}</span>
+                  </div>
                 </div>
               </div>
 
@@ -1548,14 +1551,15 @@ function remindPjCheck() {
   const alfa = roster.value.filter((s) => s.pjCheck === 'alfa');
   const unseen = roster.value.filter((s) => s.pjCheck === 'unseen');
   if (!alfa.length && !unseen.length) return;
-  const names = (list) => list.map((s) => s.name).join(', ');
-  const parts = [];
-  if (alfa.length) parts.push(`Dialfa saat absen awal: ${names(alfa)}.`);
-  if (unseen.length) parts.push(`Belum tercatat saat absen awal (sementara ditandai Hadir di form ini): ${names(unseen)}.`);
-  parts.push('Pastikan apakah sudah datang, lalu ubah statusnya di daftar bila perlu. Santri yang tetap alfa dikabarkan ke wali dengan nama dan nomor Antum sebagai pengajarnya.');
+  const names = (list) => list.map((s) => s.name);
+  const groups = [];
+  if (alfa.length) groups.push({ label: 'Dialfa saat absen awal', items: names(alfa), tone: 'danger' });
+  if (unseen.length) groups.push({ label: 'Belum tercatat (di form ini ditandai Hadir)', items: names(unseen) });
   ask({
     title: `Pastikan ${alfa.length + unseen.length} santri dari absen awal`,
-    message: parts.join(' '),
+    message: 'Cek apakah sudah datang, lalu ubah statusnya di daftar bila perlu.',
+    groups,
+    note: 'Santri yang tetap alfa dikabarkan ke wali dengan nama dan nomor Antum sebagai pengajarnya.',
     confirmText: 'Saya cek sekarang',
     cancelText: 'Tutup',
   });
@@ -2737,10 +2741,17 @@ onMounted(async () => {
   color: #64748b;
 }
 
+.santri-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 5px;
+}
+
 .pj-check-badge {
-  flex: none;
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  line-height: 1.35;
   background: #fff3d6;
   color: #7a4b06;
   font-size: 0.7rem;
@@ -2893,9 +2904,13 @@ onMounted(async () => {
 .santri-name-line {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
+  gap: 0.5rem;
   min-width: 0;
+  max-width: 100%;
+}
+
+.santri-name-line button {
+  flex: none;
 }
 
 .kbm-nickname {
@@ -2947,10 +2962,9 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .santri-name {
-    font-size: 0.9rem;
-    flex: 1;
+    font-size: 0.92rem;
     min-width: 0;
-    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 }
 
