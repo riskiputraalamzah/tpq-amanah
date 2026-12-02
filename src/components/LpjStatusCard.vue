@@ -1,5 +1,15 @@
 <template>
-  <section v-if="status?.batch || status?.kepalaSignatureNeeded" class="lpj-card" :class="done ? 'is-ready' : 'is-todo'" aria-labelledby="lpj-card-title">
+  <!-- while loading: the card's place, so the dashboard does not jump down when it arrives (utils/cardMemory.js) -->
+  <section v-if="loading && expected" class="lpj-card lpj-skeleton" role="status" aria-busy="true">
+    <span class="sr-only">Memuat kelengkapan LPJ</span>
+    <div class="lpj-head" aria-hidden="true">
+      <span class="bone bone-title"></span>
+      <span class="bone bone-period"></span>
+    </div>
+    <span class="bone bone-line" aria-hidden="true"></span>
+    <span class="bone bone-line bone-short" aria-hidden="true"></span>
+  </section>
+  <section v-else-if="status?.batch || status?.kepalaSignatureNeeded" class="lpj-card" :class="done ? 'is-ready' : 'is-todo'" aria-labelledby="lpj-card-title">
     <div class="lpj-head">
       <h2 id="lpj-card-title">Kelengkapan LPJ</h2>
       <span class="period">{{ (status.batch || status.kepalaSignatureNeeded).rangeLabel }}</span>
@@ -64,10 +74,17 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import api from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import { expectCard, rememberCard } from '@/utils/cardMemory'
 import { groupByMonth, kbmGapDates, kbmLink, attendanceLink } from '@/utils/lpjChecklist'
 
 // Loaded after the rest of the dashboard and never blocks it; shows nothing for teachers not in an LPJ.
 const status = ref(null)
+const loading = ref(true)
+const authStore = useAuthStore()
+const uid = authStore.user?.uid || authStore.user?.id || ''
+// a skeleton only for a teacher who had the card last time (or opens the Dashboard on this phone for the first time)
+const expected = expectCard('lpj', uid, true)
 
 const done = computed(() => !!status.value?.batch && status.value.ready && !status.value.kepalaSignatureNeeded)
 const kbmDates = computed(() => kbmGapDates(status.value?.gaps))
@@ -80,11 +97,69 @@ onMounted(async () => {
     status.value = data
   } catch {
     status.value = null
+  } finally {
+    loading.value = false
+    rememberCard('lpj', uid, !!(status.value?.batch || status.value?.kepalaSignatureNeeded))
   }
 })
 </script>
 
 <style scoped>
+.lpj-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-left-color: var(--gray-200);
+}
+
+.lpj-skeleton .lpj-head {
+  margin-bottom: 0;
+}
+
+.bone {
+  display: block;
+  height: 0.9rem;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background-size: 200% 100%;
+  animation: lpj-shimmer 1.5s ease-in-out infinite;
+}
+
+.bone-title {
+  width: 150px;
+  height: 1.1rem;
+}
+
+.bone-period {
+  width: 120px;
+}
+
+.bone-line {
+  width: 100%;
+}
+
+.bone-short {
+  width: 55%;
+}
+
+@keyframes lpj-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone { animation: none; }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .lpj-card {
   margin-bottom: var(--space-xl, 24px);
   padding: 16px 18px;

@@ -9,8 +9,17 @@
     <AdminDashboard v-if="isAdmin" />
     <template v-else>
 
-    <!-- New registrants waiting to be contacted (admin, or a guru given "Pendaftaran santri") -->
-    <router-link v-if="seesRegistrations && newRegistrations" to="/dashboard/pendaftaran" class="reg-alert">
+    <!-- New registrants waiting to be contacted (admin, or a guru given "Pendaftaran santri"). While the count loads,
+         a skeleton holds its place when there were registrants last time (utils/cardMemory.js) -->
+    <div v-if="seesRegistrations && regLoading && regExpected && !newRegistrations" class="reg-alert reg-skeleton" role="status" aria-busy="true">
+      <span class="reg-sr-only">Memuat pendaftar baru</span>
+      <span class="reg-alert-num reg-bone" aria-hidden="true"></span>
+      <span class="reg-alert-text" aria-hidden="true">
+        <span class="reg-bone reg-bone-line"></span>
+        <span class="reg-bone reg-bone-line reg-bone-short"></span>
+      </span>
+    </div>
+    <router-link v-else-if="seesRegistrations && newRegistrations" to="/dashboard/pendaftaran" class="reg-alert">
       <span class="reg-alert-num">{{ newRegistrations }}</span>
       <span class="reg-alert-text">
         <strong>Pendaftar baru menunggu dihubungi</strong>
@@ -60,6 +69,7 @@ import { loadPdfLibs } from '@/utils/pdf'
 import { useToast } from '@/composables/useToast'
 import LineIcon from '@/components/LineIcon.vue'
 import { ACCESS_CARDS } from '@/utils/guruRights'
+import { expectCard, rememberCard } from '@/utils/cardMemory'
 
 const { success, error: showError } = useToast()
 
@@ -69,8 +79,16 @@ const user = computed(() => authStore.user)
 const isAdmin = computed(() => authStore.isAdmin)
 const { count: newRegistrations, refresh: refreshRegistrations } = usePendaftaranCount()
 const seesRegistrations = computed(() => isAdmin.value || (authStore.user?.permissions?.features || []).includes('pendaftaran'))
+const regUid = authStore.user?.uid || authStore.user?.id || ''
+const regExpected = expectCard('pendaftaran', regUid, false)
+const regLoading = ref(false)
 onMounted(() => {
-  if (seesRegistrations.value) refreshRegistrations()
+  if (!seesRegistrations.value) return
+  regLoading.value = true
+  Promise.resolve(refreshRegistrations()).finally(() => {
+    regLoading.value = false
+    rememberCard('pendaftaran', regUid, Number(newRegistrations.value) > 0)
+  })
 })
 const isGuru = computed(() => authStore.isGuru)
 const isSantri = computed(() => authStore.isSantri)
@@ -321,6 +339,55 @@ watch(
   border: 1px solid #f3d58b;
   color: #3b2404;
   text-decoration: none;
+}
+
+.reg-skeleton {
+  border-color: var(--gray-200, #e5e7eb);
+  background: #fff;
+}
+
+.reg-skeleton .reg-bone {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background-size: 200% 100%;
+  animation: reg-shimmer 1.5s ease-in-out infinite;
+}
+
+.reg-skeleton .reg-alert-num {
+  width: 44px;
+}
+
+.reg-skeleton .reg-alert-text {
+  gap: 8px;
+}
+
+.reg-bone-line {
+  width: 75%;
+  height: 0.95rem;
+}
+
+.reg-bone-short {
+  width: 95%;
+  height: 0.8rem;
+}
+
+@keyframes reg-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reg-skeleton .reg-bone { animation: none; }
+}
+
+.reg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .reg-alert:focus-visible {

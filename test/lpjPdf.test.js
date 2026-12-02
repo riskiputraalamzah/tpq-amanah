@@ -228,7 +228,8 @@ test("teachers in an LPJ see their own checklist on the dashboard", () => {
   const home = fs.readFileSync(path.join(here, "../src/views/dashboard/DashboardHome.vue"), "utf8");
   assert.ok(home.includes('<LpjStatusCard v-if="isGuru" />'), "only on the teacher dashboard");
   assert.ok(card.includes("api.get('/lpj/me'"), "own data only");
-  assert.ok(card.includes('v-if="status?.batch || status?.kepalaSignatureNeeded"'), "hidden for teachers not in an LPJ (the Kepala TPQ may be asked to sign)");
+  // v-else-if: after the loading skeleton (utils/cardMemory.js)
+  assert.ok(card.includes('v-else-if="status?.batch || status?.kepalaSignatureNeeded"'), "hidden for teachers not in an LPJ (the Kepala TPQ may be asked to sign)");
   assert.ok(card.includes('to="/dashboard/profile"'), "profile link");
   assert.ok(card.includes(':to="attendanceLink(m.period)"') && card.includes(':to="kbmLink(m.first)"'), "each month links to that month");
 });
