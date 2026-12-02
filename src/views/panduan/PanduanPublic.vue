@@ -9,7 +9,8 @@
       <router-link to="/login?as=wali" class="pp-login">Masuk</router-link>
     </header>
     <main class="pp-main">
-      <PanduanGuide :roles="['wali']" tone="public" />
+      <!-- a visitor: what concerns only some parents (a retake) is left out -->
+      <PanduanGuide :roles="['wali']" tone="public" :tags="['munaqosyah', 'rapor']" />
       <p class="pp-staff">Ustadz/ustadzah dan admin: <router-link to="/login">masuk</router-link> lalu buka menu Panduan untuk panduan guru dan admin.</p>
     </main>
   </div>

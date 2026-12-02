@@ -273,6 +273,8 @@
         :early="!!sheet.pjMe?.early"
         @opened="onPjOpened"
       />
+      <!-- no PJ yet, but a KBM of this sesi was saved: its jilid is recorded and answered for by that teacher -->
+      <p v-if="kbmDoneNote" class="as-note" role="status">{{ kbmDoneNote }}</p>
       <section v-if="sheet.pj" class="as-pj" :class="{ 'is-me': isMePj }" role="status">
         <span class="as-pj-ico" aria-hidden="true">PJ</span>
         <span class="as-pj-text">
@@ -661,6 +663,16 @@ const recheckItems = ref([])
 const recheckTakeover = ref(false)
 const isToday = computed(() => sheet.value?.date === today)
 const isLive = computed(() => !!sheet.value && !sheet.value.dayOff && !sheet.value.sessionHoliday && !sheet.value.notOpenYet)
+// "Jilid 3 oleh Ustadz X. Jilid lain menunggu PJ Absen." (only while the sesi has no PJ)
+const kbmDoneNote = computed(() => {
+  const sh = sheet.value
+  if (!sh || sh.pj || !isLive.value || !isToday.value) return ''
+  const own = sh.defaultClassIds || []
+  const done = own.filter((c) => sh.responsible?.[c]?.kind === 'kbm')
+  if (!done.length) return ''
+  const list = done.map((c) => `${levelName(c)} oleh ${sh.responsible[c].names.join(', ')}`).join('; ')
+  return `Sudah dicatat lewat KBM: ${list}. ${done.length < own.length ? 'Jilid lain menunggu PJ Absen.' : 'Sesi ini belum punya PJ Absen.'}`
+})
 const isMePj = computed(() => !!sheet.value?.pj && sheet.value?.pjMe?.role === 'pj')
 // a teacher recorded izin/sakit today is not asked to open (the reason note says what to do)
 const showOpenCard = computed(() => {

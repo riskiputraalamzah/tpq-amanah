@@ -10,12 +10,17 @@
 
       <p v-if="loadError" class="w-note is-danger" role="alert">{{ loadError }}</p>
 
-      <!-- a new feature in the portal: one line to its guide, gone once the guide was opened on this phone -->
-      <router-link v-if="newFeatures.length && santri.length" :to="`/wali/panduan#wali-${newFeatures[0].topics.wali}`" class="new-feat">
-        <span class="new-feat-pill">Baru</span>
-        <span class="new-feat-text">{{ newFeatures.map((r) => r.title.split(' (')[0]).join(' · ') }}<small>Lihat cara pakainya</small></span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-      </router-link>
+      <!-- what is new for this parent: one line (the newest) to its topic in Panduan; closed for good with the cross -->
+      <div v-if="newFeatures.length && santri.length" class="new-feat">
+        <router-link :to="{ path: '/wali/panduan', query: { topik: newFeatures.length > 1 ? 'baru' : newFeatures[0].topics.wali } }" class="new-feat-link">
+          <span class="new-feat-icon" aria-hidden="true"><LineIcon name="sparkle" :size="18" /></span>
+          <span class="new-feat-text">
+            <span class="new-feat-title">Baru: {{ releaseTitle(newFeatures[0], 'wali') }}</span>
+            <small>{{ newFeatures.length > 1 ? `dan ${newFeatures.length - 1} pembaruan lainnya` : 'Lihat caranya' }}</small>
+          </span>
+        </router-link>
+        <button type="button" class="new-feat-close" aria-label="Tutup pembaruan" @click="closeNews()"><LineIcon name="x" :size="16" /></button>
+      </div>
 
       <!-- Compact, scannable announcements from the TPQ (no eyebrow kicker; expands inline) -->
       <section v-if="annOnHome.length" class="ann-list" aria-label="Pengumuman TPQ">
@@ -281,7 +286,9 @@ import { SHOW_NEW_REGISTRATION } from '@/utils/waliFeatures'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch, warmUpWali } from '@/utils/waliData'
 import { put } from '@/utils/waliCache'
-import { unseenReleases } from '@/content/panduan'
+import { releaseTitle } from '@/content/panduan'
+import { useWaliPanduan } from '@/composables/useWaliPanduan'
+import LineIcon from '@/components/LineIcon.vue'
 import { homeActivities } from '@/utils/waliActivities'
 
 // shown at once from the last visit (this phone), refreshed in the background (utils/waliCache.js)
@@ -318,8 +325,8 @@ const repliedFeedbackCount = computed(() => (Array.isArray(feedbacks.data.value)
 
 const dataDone = (s) => ['submitted', 'verified'].includes(s.profileStatus)
 const needsAttention = (s) => !dataDone(s) || !!s.verifiedNote || (s.thisMonth?.alfa > 0)
-// releases of the portal this phone has not opened in Panduan yet
-const newFeatures = ref(unseenReleases('wali'))
+// what is new in the portal for THIS parent (content/panduan.js newsFor), until seen or closed
+const { news: newFeatures, markSeen: closeNews } = useWaliPanduan(me)
 
 const homeLead = computed(() => {
   if (!santri.value.length) return 'Tautkan data ananda dengan kode slip dari TPQ Amanah.'
@@ -743,38 +750,72 @@ onMounted(() => refreshAnnouncements({ force: true }))
 .new-feat {
   display: flex;
   align-items: center;
-  gap: 10px;
   margin: 0 0 14px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: linear-gradient(150deg, #0a5c40, #053d2c);
-  color: #fbf9f3;
+  border: 1px solid rgba(11, 59, 42, 0.12);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.new-feat-link {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 8px 12px;
+  color: var(--w-ink);
   text-decoration: none;
 }
 
-.new-feat-pill {
+.new-feat-icon {
   flex: none;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #fcd34d;
-  color: #3a2405;
-  font-size: 0.72rem;
-  font-weight: 800;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #fff4d6;
+  color: #9a4708;
 }
 
 .new-feat-text {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 1px;
+}
+
+.new-feat-title {
+  overflow: hidden;
   font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .new-feat-text small {
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: #b6d3c4;
+  font-size: 0.8rem;
+  color: var(--w-muted);
+}
+
+.new-feat-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 56px;
+  border: 0;
+  background: transparent;
+  color: var(--w-muted);
+  cursor: pointer;
+}
+
+.new-feat-link:focus-visible,
+.new-feat-close:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: -3px;
+  border-radius: 14px;
 }
 
 /* Unified action dock (flat, quiet, touch-friendly): 4 tiles in a row, 2 x 2 on a very narrow phone */

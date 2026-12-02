@@ -19,6 +19,10 @@
     <template v-else-if="name === 'link'"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></template>
     <template v-else-if="name === 'refresh'"><polyline points="23 4 23 10 17 10" /><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" /></template>
     <template v-else-if="name === 'chevron-down'"><polyline points="6 9 12 15 18 9" /></template>
+    <template v-else-if="name === 'chevron-right'"><polyline points="9 18 15 12 9 6" /></template>
+    <template v-else-if="name === 'chevron-left'"><polyline points="15 18 9 12 15 6" /></template>
+    <template v-else-if="name === 'search'"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></template>
+    <template v-else-if="name === 'sparkle'"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" /></template>
     <template v-else-if="name === 'bolt'"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></template>
     <template v-else-if="name === 'users'"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.9" /><path d="M16 3.1a4 4 0 0 1 0 7.8" /></template>
     <template v-else-if="name === 'image'"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18" /></template>

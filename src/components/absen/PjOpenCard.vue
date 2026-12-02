@@ -1,6 +1,7 @@
 <template>
   <!-- PJ Absen (backend services/absen_pj_service.js): the first teacher who opens today's sesi answers for its roll
-       call. Hold to open; a teacher not marked present yet is marked hadir in the same hold. -->
+       call. Hold to open; a teacher not marked present yet is marked hadir in the same hold.
+       kbm: on the KBM form of a sesi nobody opened; the teacher may also fill in only their own jilid (emits skip). -->
   <section class="po" :class="{ 'is-join': joining }" aria-live="polite">
     <div class="po-head">
       <span class="po-badge" aria-hidden="true">{{ joining ? '🤝' : '📋' }}</span>
@@ -9,7 +10,11 @@
         <p class="po-lead">{{ lead }}</p>
       </div>
     </div>
-    <ul v-if="!joining" class="po-points">
+    <ul v-if="kbm && !joining" class="po-points">
+      <li><strong>Jadi PJ</strong>: Antum bertanggung jawab atas absen semua jilid sesi {{ slotLabel }}.</li>
+      <li><strong>{{ levelName }} saja</strong>: Antum hanya bertanggung jawab atas {{ levelName }}. PJ sesi menunggu guru lain.</li>
+    </ul>
+    <ul v-else-if="!joining" class="po-points">
       <li>Antum menjadi <strong>PJ Absen sesi {{ slotLabel }}</strong> hari ini.</li>
       <li>Santri yang belum terlihat saat doa pembuka boleh dikosongkan dulu, nanti dipastikan guru KBM-nya.</li>
       <li>Bila guru jilidnya tidak masuk, santri yang masih kosong menjadi tanggung jawab Antum.</li>
@@ -35,6 +40,7 @@
       @release="fx.release"
       @confirm="submit"
     />
+    <button v-if="kbm && !joining" type="button" class="po-skip" :disabled="busy" @click="emit('skip')">Hanya isi {{ levelName }}</button>
   </section>
 </template>
 
@@ -52,8 +58,10 @@ const props = defineProps({
   pj: { type: Object, default: null }, // the sesi's PJ: joining as a helper
   needsHadir: { type: Boolean, default: false },
   early: { type: Boolean, default: false },
+  kbm: { type: Boolean, default: false },
+  levelName: { type: String, default: '' },
 })
-const emit = defineEmits(['opened'])
+const emit = defineEmits(['opened', 'skip'])
 
 const fx = usePjFx()
 const auth = useAuthStore()
@@ -62,14 +70,15 @@ const error = ref('')
 const errorCode = ref('')
 const joining = computed(() => !!props.pj)
 
-const title = computed(() => (joining.value ? `Bantu absen sesi ${props.slotLabel}` : `Buka Absen Sesi ${props.slotLabel}`))
+const title = computed(() => (props.kbm && !joining.value ? `Sesi ${props.slotLabel} belum punya PJ Absen` : joining.value ? `Bantu absen sesi ${props.slotLabel}` : `Buka Absen Sesi ${props.slotLabel}`))
 const lead = computed(() =>
   joining.value
     ? `PJ Absen sesi ini ${props.pj.guruName}. Catat kehadiran Antum dulu, lalu Antum bisa ikut mengabsen santri.`
-    : 'Absen awal saat doa pembuka. Yang membuka absen sesi ini bertanggung jawab atas absennya.',
+    : props.kbm ? 'Pilih dulu, lalu form KBM terbuka di sini.' : 'Absen awal saat doa pembuka. Yang membuka absen sesi ini bertanggung jawab atas absennya.',
 )
 const holdLabel = computed(() => {
   if (joining.value) return 'Tahan: catat hadir & bantu absen'
+  if (props.kbm) return 'Tahan untuk menjadi PJ'
   return props.needsHadir ? `Tahan: catat hadir & buka absen ${props.slotLabel}` : `Tahan untuk buka absen ${props.slotLabel}`
 })
 async function submit() {
@@ -181,5 +190,21 @@ async function submit() {
 }
 .po :deep(.hc) {
   margin-top: 14px;
+}
+.po-skip {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 1.5px solid rgba(10, 92, 64, 0.28);
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  color: #0a5c40;
+  cursor: pointer;
+}
+.po-skip:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 2px;
 }
 </style>

@@ -74,3 +74,14 @@ test("the hold drives the full-screen effect on both buttons; it lives on the pa
   assert.ok(has(effect, '@pointerdown="tapStarted = true"') && has(effect, "if (tapStarted) fx.dismiss()"), "lifting the holding finger does not close the celebration");
   assert.ok(has(effect, "@media (prefers-reduced-motion: reduce)"));
 });
+
+test("KBM form asks for the PJ first (hold, or only the own jilid), and the KBM is never refused for want of one", () => {
+  assert.ok(has(kbm, "<PjOpenCard :key=\"`${targetDate}|${selectedSlotId}`\" kbm"));
+  assert.ok(has(kbm, '<section v-if="selectedLevelId && !pjAsk" class="workspace-section glass-card">'));
+  assert.ok(has(kbm, "setAbsenPj(data.existingSession ? { ...data.absenPj, ask: false } : data.absenPj);"));
+  assert.ok(has(kbm, "if (!pjAsk.value) remindPjCheck();"), "the check of the roll call waits for the answer");
+  assert.ok(has(kbm, "<PjHoldFx />"));
+  assert.ok(has(open, "Hanya isi {{ levelName }}"));
+  assert.ok(has(view, "Jilid lain menunggu PJ Absen."));
+  assert.ok(has(read("views/dashboard/guru/GuruDashboard.vue"), "belum punya PJ Absen"));
+});

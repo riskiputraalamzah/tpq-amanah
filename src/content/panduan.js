@@ -4,11 +4,43 @@
 // Screenshots: public/panduan/<file>.jpg, taken from the emulator with made-up names (390px phone; `wide` = laptop),
 // numbered marks drawn on the buttons the caption talks about (scratchpad e2e/shots-panduan.cjs).
 // `flow` draws who does what, in order. A test checks every menu of the dashboard is described here.
+//
+// What a person sees of it (user decision 2026-12-02):
+//   - "Yang baru" is promoted (the line on the wali's Beranda, the badges) for NEWS_DAYS only and until seen; a release
+//     listed in `quiet` for a role is a small change: in the list of "Yang baru", never promoted
+//   - a release that concerns the wali has its OWN title for them (titles.wali): a parent never reads the teachers' words
+//   - when: { wali: tag } = only for a parent it concerns (backend wali_service panduanTags: munaqosyah, susulan, rapor)
+//   - the guide is a help centre: groups of topics, one topic per screen (?topik=<id>)
 
 export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
+  {
+    id: '2026-12-panduan-baru',
+    date: '2026-12-02',
+    title: 'Panduan lebih rapi: cari, pilih topik, langsung ke fiturnya',
+    titles: { wali: 'Panduan portal lebih rapi dan mudah dicari' },
+    quiet: ['wali'],
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'beranda-admin', guru: 'absensi-guru', wali: 'beranda-wali' },
+    points: {
+      admin: ['Topik dikelompokkan; satu topik satu layar, dengan tombol "Buka fitur ini"', 'Wali hanya melihat pembaruan untuk wali, sesuai keadaan anandanya'],
+      guru: ['Topik dikelompokkan; satu topik satu layar, dengan tombol "Buka fitur ini"', 'Wali hanya melihat pembaruan untuk wali, sesuai keadaan anandanya'],
+      wali: ['Topik dikelompokkan dan bisa dicari; yang baru hanya yang berhubungan dengan ananda'],
+    },
+  },
+  {
+    id: '2026-12-pj-kbm',
+    date: '2026-12-02',
+    title: 'Isi KBM sekarang menanyakan PJ Absen',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'absen-admin', guru: 'kbm' },
+    points: {
+      admin: ['Guru yang langsung mengisi KBM diminta memilih: menjadi PJ sesi, atau hanya isi jilidnya', 'Sesi yang belum punya PJ 15 menit setelah mulai tampil di Beranda admin dan guru koordinator'],
+      guru: ['Sesi belum punya PJ? Tahan tombolnya di form KBM untuk menjadi PJ, atau pilih "Hanya isi Jilid …"', 'Absen Santri menampilkan jilid mana yang sudah dicatat lewat KBM'],
+    },
+  },
   {
     id: '2026-12-wa-latar',
     date: '2026-12-02',
@@ -23,6 +55,8 @@ export const RELEASES = [
     id: '2026-12-susulan-balas',
     date: '2026-12-01',
     title: 'Membalas pertanyaan wali soal ujian susulan',
+    titles: { wali: 'Balasan soal ujian susulan' },
+    when: { wali: 'susulan' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'susulan', guru: 'susulan', wali: 'susulan-wali' },
     points: {
@@ -57,6 +91,8 @@ export const RELEASES = [
     id: '2026-12-kabar-ringkas',
     date: '2026-12-01',
     title: 'Kabar mengaji lebih ringkas',
+    titles: { wali: 'Satu bacaan cukup satu paraf di Kartu Prestasi' },
+    quiet: ['wali'],
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'kps-admin', guru: 'kps-guru', wali: 'kps-wali' },
     points: {
@@ -80,6 +116,7 @@ export const RELEASES = [
     id: '2026-12-pj',
     date: '2026-12-01',
     title: 'Buka Absen jadi lebih seru',
+    quiet: ['guru'],
     roles: ['guru'],
     topics: { guru: 'absen-santri' },
     points: {
@@ -112,6 +149,8 @@ export const RELEASES = [
     id: '2026-11-drill',
     date: '2026-11-30',
     title: 'Drill bersama: satu jilid membaca halaman yang sama',
+    titles: { wali: 'Tes bersama berlabel Drill di Kartu Prestasi' },
+    quiet: ['wali'],
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'drill', guru: 'drill', wali: 'kps-wali' },
     points: {
@@ -124,6 +163,8 @@ export const RELEASES = [
     id: '2026-11-tes-kbm',
     date: '2026-11-30',
     title: 'Tes mengaji langsung saat mengisi KBM',
+    titles: { wali: 'Kartu Prestasi bisa dicetak lebih rapi' },
+    quiet: ['wali'],
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'kps-admin', guru: 'kps-guru', wali: 'kps-wali' },
     points: {
@@ -136,6 +177,8 @@ export const RELEASES = [
     id: '2026-11-susulan',
     date: '2026-11-30',
     title: 'Ujian susulan: konfirmasi wali dan surat pernyataan bertanda tangan',
+    titles: { wali: 'Jawab ujian susulan dari HP' },
+    when: { wali: 'susulan' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'susulan', guru: 'susulan', wali: 'susulan-wali' },
     points: {
@@ -159,6 +202,7 @@ export const RELEASES = [
     id: '2026-11-nyaman',
     date: '2026-11-30',
     title: 'Isian tidak mudah hilang, angka Kegiatan lebih tepat',
+    titles: { wali: 'Arti angka oranye kegiatan' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'isian-aman', guru: 'isian-aman', wali: 'kegiatan-wali' },
     points: {
@@ -171,6 +215,8 @@ export const RELEASES = [
     id: '2026-11-munaqosyah',
     date: '2026-11-29',
     title: 'Munaqosyah: dari nomor peserta sampai PDF hasil dan naik Marhalah',
+    titles: { wali: 'Hasil munaqosyah ananda' },
+    when: { wali: 'munaqosyah' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'munaqosyah-admin', guru: 'munaqosyah-guru', wali: 'munaqosyah-wali' },
     points: {
@@ -183,6 +229,8 @@ export const RELEASES = [
     id: '2026-11-rapor',
     date: '2026-11-28',
     title: 'Rapor digital (Laporan Perkembangan Santri)',
+    titles: { wali: 'Rapor ananda di portal' },
+    when: { wali: 'rapor' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'rapor-admin', guru: 'rapor-guru', wali: 'rapor-wali' },
     points: {
@@ -195,6 +243,7 @@ export const RELEASES = [
     id: '2026-11-kps',
     date: '2026-11-28',
     title: 'Kartu Prestasi Santri (nilai harian mengaji)',
+    titles: { wali: 'Paraf Kartu Prestasi dari HP' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'kps-admin', guru: 'kps-guru', wali: 'kps-wali' },
     points: {
@@ -207,6 +256,7 @@ export const RELEASES = [
     id: '2026-11-ttd',
     date: '2026-11-28',
     title: 'Tanda tangan digital',
+    titles: { wali: 'Tanda tangan digital' },
     roles: ['admin', 'guru', 'wali'],
     topics: { admin: 'ttd', guru: 'ttd', wali: 'ttd-wali' },
     points: {
@@ -415,7 +465,34 @@ const LPJ_ADMIN = {
 /* ------------------------------------------------------------------ wali */
 const WALI = {
   intro:
-    'Portal wali santri untuk memantau ananda dari HP: kehadiran, kartu prestasi mengaji, rapor, izin, pengumuman, dan kegiatan. Masuk cukup dengan nomor WhatsApp, tanpa password.',
+    'Cara memantau ananda dari HP: kehadiran, kartu prestasi, rapor, izin, dan kegiatan.',
+  popular: [
+    { topic: 'izin-wali', label: 'Izin / sakit', icon: 'calendar' },
+    { topic: 'kps-wali', label: 'Kartu prestasi & paraf', icon: 'book' },
+    { topic: 'rapor-wali', label: 'Membaca rapor', icon: 'star' },
+    { topic: 'absen-keliru', label: 'Absen keliru', icon: 'info' },
+  ],
+  groups: [
+    { title: 'Mengaji & nilai', icon: 'book', topics: ['kps-wali', 'kabar-wa', 'rapor-wali'] },
+    { title: 'Kehadiran', icon: 'calendar', topics: ['izin-wali', 'absen-keliru'] },
+    { title: 'Kegiatan & munaqosyah', icon: 'star', topics: ['kegiatan-wali', 'munaqosyah-wali', 'susulan-wali'] },
+    { title: 'Akun & data', icon: 'users', topics: ['masuk', 'beranda-wali', 'data-ananda', 'ttd-wali', 'lainnya-wali'] },
+  ],
+  // "Buka fitur ini". child: a page of the child (straight there when the parent has one child, else Beranda)
+  links: {
+    'kps-wali': { child: 'prestasi' },
+    'kabar-wa': { to: '/wali/akun' },
+    'rapor-wali': { child: 'rapor' },
+    'izin-wali': { child: 'izin', to: '/wali/izin' },
+    'absen-keliru': { child: 'progres' },
+    'kegiatan-wali': { child: 'kegiatan' },
+    'munaqosyah-wali': { child: 'kegiatan' },
+    'susulan-wali': { child: 'kegiatan' },
+    'beranda-wali': { to: '/wali' },
+    'data-ananda': { to: '/wali/akun' },
+    'ttd-wali': { to: '/wali/tanda-tangan' },
+    'lainnya-wali': { to: '/wali/pengumuman' },
+  },
   menus: [
     {
       title: 'Menu bawah',
@@ -531,6 +608,7 @@ const WALI = {
     },
     {
       id: 'munaqosyah-wali',
+      when: 'munaqosyah',
       title: 'Hasil munaqosyah ananda',
       summary: 'Hasil ujian bisa dibuka dari link pribadi di WhatsApp atau dari portal.',
       steps: [
@@ -545,6 +623,7 @@ const WALI = {
     },
     {
       id: 'susulan-wali',
+      when: 'susulan',
       title: 'Ujian susulan: menjawab & tanda tangan',
       summary: 'Bila ananda belum lulus, ustadz/ustadzah menanyakan apakah ananda ikut ujian susulan.',
       flow: [by('Guru', 'Bertanya lewat WA dan portal'), by('Wali', 'Pilih: ikut, belum, atau bertanya'), by('Wali', 'Bila ikut: tanda tangan surat'), by('Guru', 'Mendaftarkan saat jadwal keluar')],
@@ -570,7 +649,34 @@ const WALI = {
 /* ------------------------------------------------------------------ guru */
 const GURU = {
   intro:
-    'Dashboard ustadz/ustadzah: absensi diri, KBM dan jurnal, absen santri, tes mengaji (kartu prestasi), rapor, data santri dan wali. Semua bisa dari HP.',
+    'Cara memakai dashboard ustadz/ustadzah, semuanya bisa dari HP.',
+  popular: [
+    { topic: 'absen-santri', label: 'Absen & PJ', icon: 'users' },
+    { topic: 'kbm', label: 'Isi KBM', icon: 'book' },
+    { topic: 'kps-guru', label: 'Tes mengaji', icon: 'star' },
+    { topic: 'izin-guru', label: 'Catat izin', icon: 'calendar' },
+  ],
+  groups: [
+    { title: 'Absen & izin', icon: 'calendar', topics: ['absensi-guru', 'absen-santri', 'izin-guru'] },
+    { title: 'Mengajar & nilai', icon: 'book', topics: ['kbm', 'kps-guru', 'drill', 'rapor-guru'] },
+    { title: 'Santri & wali', icon: 'users', topics: ['data-santri-guru', 'wali-guru', 'tautkan-wali'] },
+    { title: 'Munaqosyah', icon: 'star', topics: ['munaqosyah-guru', 'susulan'] },
+    { title: 'Akun & LPJ', icon: 'file', topics: ['ttd', 'lpj-guru', 'isian-aman'] },
+  ],
+  links: {
+    'absensi-guru': { to: '/dashboard/attendance' },
+    'absen-santri': { to: '/dashboard/absen-santri' },
+    'izin-guru': { to: '/dashboard/izin-santri' },
+    kbm: { to: '/dashboard/kbm' },
+    'kps-guru': { to: '/dashboard/kbm' },
+    drill: { to: '/dashboard/kbm' },
+    'rapor-guru': { to: '/dashboard/rapor' },
+    'data-santri-guru': { to: '/dashboard/santri' },
+    'wali-guru': { to: '/dashboard/wali-santri' },
+    'tautkan-wali': { to: '/dashboard/wali-santri' },
+    ttd: { to: '/dashboard/profile' },
+    'lpj-guru': { to: '/dashboard/profile' },
+  },
   menus: [
     {
       title: 'Mengajar',
@@ -620,7 +726,7 @@ const GURU = {
         'Salah ketuk: tekan "Urungkan" di bawah layar. Setelah itu pun bisa: "Kembalikan" di bawah nama santri, atau buka "perubahan di sesi ini" di atas daftar.',
         'Santri jilid lain yang ikut sesi ini: tampilkan jilid lain atau pakai "Titip santri".',
       ],
-      tips: ['Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").', 'Jari terlepas sebelum penuh tidak menyimpan apa pun; tahan lagi.'],
+      tips: ['Langsung mengisi KBM tanpa membuka Absen Santri? Form KBM menanyakan PJ dulu (topik "KBM & jurnal").', 'Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").', 'Jari terlepas sebelum penuh tidak menyimpan apa pun; tahan lagi.'],
       shots: [
         shot('guru-pj-buka', '① tahan sampai penuh'),
         shot('guru-pj-cap', 'Antum menjadi PJ Absen sesi ini'),
@@ -651,7 +757,16 @@ const GURU = {
       id: 'kbm',
       title: 'KBM & jurnal',
       summary: 'Catat KBM Antum: absen santri dan jurnal materi.',
-      steps: ['Buka KBM / Mengajar, pilih tanggal di kalender lalu isi KBM.', 'Isi materi utama, materi penunjang, dan catatan guru. Materi penunjang dan catatan tampil di portal wali.'],
+      flow: [by('Guru', 'Pilih sesi dan jilid'), by('Guru', 'Sesi belum punya PJ? Pilih dulu'), by('Guru', 'Absen santri, tes, dan jurnal'), by('Guru', 'Simpan KBM')],
+      steps: [
+        'Buka KBM / Mengajar, pilih tanggal di kalender lalu isi KBM.',
+        'Bila sesi hari ini belum punya PJ Absen, pilih salah satu: tahan tombolnya untuk menjadi PJ semua jilid sesi itu, atau "Hanya isi Jilid …" untuk bertanggung jawab atas jilid Antum saja.',
+        'Periksa absen santri. Yang sudah dicatat di Absen Santri terisi sendiri.',
+        'Isi materi utama, materi penunjang, dan catatan guru. Materi penunjang dan catatan tampil di portal wali.',
+        'Tekan "Simpan KBM".',
+      ],
+      tips: ['Sudah memilih "Hanya isi Jilid …" lalu berubah pikiran? Tekan "Jadi PJ" di atas daftar santri.', 'Pertanyaan PJ hanya muncul selama sesi hari ini berlangsung. KBM hari lalu atau setelah sesi selesai langsung bisa diisi.', 'Bila PJ sudah ada, namanya tertulis di form; Antum tinggal mengisi jilid Antum.'],
+      shots: [shot('guru-kbm-pj', '① tahan menjadi PJ ② hanya isi jilid Antum')],
     },
     {
       id: 'munaqosyah-guru',
@@ -713,7 +828,37 @@ const GURU = {
 
 /* ------------------------------------------------------------------ admin */
 const ADMIN = {
-  intro: 'Dashboard admin TPQ: santri & wali, belajar mengajar, rapor, keuangan, WhatsApp, dan pengaturan.',
+  intro: 'Cara memakai dashboard admin. Panduan guru dan wali juga bisa dibaca di sini.',
+  popular: [
+    { topic: 'absen-admin', label: 'Absen & libur sesi', icon: 'calendar' },
+    { topic: 'rapor-admin', label: 'Rapor', icon: 'book' },
+    { topic: 'wa-admin', label: 'Pusat WhatsApp', icon: 'bolt' },
+    { topic: 'lpj-admin', label: 'LPJ Insentif', icon: 'file' },
+  ],
+  groups: [
+    { title: 'Sehari-hari', icon: 'calendar', topics: ['beranda-admin', 'absen-admin', 'izin-guru'] },
+    { title: 'Nilai & rapor', icon: 'book', topics: ['kps-admin', 'drill', 'rapor-admin'] },
+    { title: 'Santri & wali', icon: 'users', topics: ['pendaftaran-admin', 'tautkan-wali'] },
+    { title: 'Munaqosyah', icon: 'star', topics: ['munaqosyah-admin', 'susulan'] },
+    { title: 'Guru & LPJ', icon: 'file', topics: ['pengajar-admin', 'lpj-admin'] },
+    { title: 'WhatsApp & akun', icon: 'bolt', topics: ['wa-admin', 'ttd', 'isian-aman'] },
+  ],
+  links: {
+    'beranda-admin': { to: '/dashboard' },
+    'absen-admin': { to: '/dashboard/absen-santri' },
+    'izin-guru': { to: '/dashboard/izin-santri' },
+    'kps-admin': { to: '/dashboard/absen-santri' },
+    drill: { to: '/dashboard/absen-santri' },
+    'rapor-admin': { to: '/dashboard/rapor' },
+    'pendaftaran-admin': { to: '/dashboard/pendaftaran' },
+    'tautkan-wali': { to: '/dashboard/wali-santri' },
+    'munaqosyah-admin': { to: '/dashboard/munaqosyah' },
+    susulan: { to: '/dashboard/munaqosyah' },
+    'pengajar-admin': { to: '/dashboard/teachers' },
+    'lpj-admin': { to: '/dashboard/lpj-insentif' },
+    'wa-admin': { to: '/dashboard/whatsapp' },
+    ttd: { to: '/dashboard/profile' },
+  },
   menus: [
     {
       title: 'Santri & Wali',
@@ -824,7 +969,7 @@ const ADMIN = {
       id: 'absen-admin',
       title: 'Absen Santri, izin, dan libur sesi',
       summary: 'Admin melihat semua sesi dan bisa mengubah hari-hari lalu.',
-      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Status yang sudah tercatat diganti lewat "Ubah". "Perubahan di sesi ini" menunjukkan siapa mengubah apa, dengan tombol "Kembalikan".', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
+      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Sesi yang belum punya PJ Absen 15 menit setelah mulai tampil di "Perlu ditindaklanjuti" (juga di Beranda guru koordinator): ingatkan guru yang hadir untuk membukanya.', 'Guru yang langsung mengisi KBM memilih: menjadi PJ sesi, atau hanya isi jilidnya. KBM tetap tersimpan walau sesi belum punya PJ.', 'Status yang sudah tercatat diganti lewat "Ubah". "Perubahan di sesi ini" menunjukkan siapa mengubah apa, dengan tombol "Kembalikan".', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
     },
     IZIN_GURU,
     LPJ_ADMIN,
@@ -855,9 +1000,49 @@ export const GUIDES = { admin: ADMIN, guru: GURU, wali: WALI }
 // the roles a person may read: admin all, guru guru + wali (to explain to parents), wali / guest only wali
 export const rolesFor = (role) => (role === 'admin' ? ['admin', 'guru', 'wali'] : role === 'guru' ? ['guru', 'wali'] : ['wali'])
 
-// "Baru": releases for this role this device has not opened yet (by id, so two releases of one day both count)
+/* ------------------------------------------------------------------ what a person sees */
+export const NEWS_DAYS = 14
+const wibToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+const addDays = (iso, n) => new Date(new Date(`${iso}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10)
+
+export const releaseTitle = (release, role) => release.titles?.[role] || release.title
+export const isQuiet = (release, role) => !!release.quiet?.includes(role)
+// tags: what concerns this parent's children; null = everything (staff reading the guide of the wali)
+const concerns = (tag, tags) => !tag || !Array.isArray(tags) || tags.includes(tag)
+
+// "Yang baru" of a role, newest first
+export const releasesFor = (role, { tags = null } = {}) => RELEASES.filter((r) => r.roles.includes(role) && concerns(r.when?.[role], tags))
+// the ones worth telling: recent, not a small change, not seen yet
+export function newsFor(role, { tags = null, seen = [], today = wibToday() } = {}) {
+  const since = addDays(today, -NEWS_DAYS)
+  const known = new Set(seen)
+  return releasesFor(role, { tags }).filter((r) => r.date >= since && !isQuiet(r, role) && !known.has(r.id))
+}
+// the groups of a role's guide with their topics (a topic that does not concern this parent is left out)
+export function groupsFor(role, { tags = null } = {}) {
+  const byId = new Map(GUIDES[role].topics.map((t) => [t.id, t]))
+  return GUIDES[role].groups
+    .map((g) => ({ ...g, topics: g.topics.map((id) => byId.get(id)).filter((t) => t && concerns(t.when, tags)) }))
+    .filter((g) => g.topics.length)
+}
+// where "Buka fitur ini" goes; children: the parent's santriIds
+export function topicLink(role, topicId, children = []) {
+  const link = GUIDES[role].links?.[topicId]
+  if (!link) return ''
+  if (link.child && children.length === 1) return `/wali/santri/${children[0]}/${link.child}`
+  return link.to || (link.child ? '/wali' : '')
+}
+
+// Seen: by id (two releases of one day both count), on this device; a parent's also on their account (useWaliPanduan)
 const SEEN_KEY = (role) => `tpq.panduan.seen.${role}`
-const readSeen = (role, storage) => {
+const localStore = () => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null
+  } catch {
+    return null
+  }
+}
+export function readSeen(role, storage = localStore()) {
   try {
     const v = JSON.parse(storage?.getItem(SEEN_KEY(role)) || '[]')
     return Array.isArray(v) ? v : []
@@ -865,13 +1050,12 @@ const readSeen = (role, storage) => {
     return []
   }
 }
-export function unseenReleases(role, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
-  const seen = new Set(readSeen(role, storage))
-  return RELEASES.filter((r) => r.roles.includes(role) && !seen.has(r.id))
-}
-export function markReleasesSeen(role, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export const unseenReleases = (role, storage = localStore(), options = {}) => newsFor(role, { ...options, seen: readSeen(role, storage) })
+// ids: what was shown to this person (a release that did not concern them yet stays new)
+export function markReleasesSeen(role, ids, storage = localStore()) {
   try {
-    storage?.setItem(SEEN_KEY(role), JSON.stringify(RELEASES.filter((r) => r.roles.includes(role)).map((r) => r.id)))
+    const seen = new Set([...readSeen(role, storage), ...ids])
+    storage?.setItem(SEEN_KEY(role), JSON.stringify(RELEASES.filter((r) => seen.has(r.id)).map((r) => r.id)))
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('panduan-seen'))
   } catch {
     /* private mode */

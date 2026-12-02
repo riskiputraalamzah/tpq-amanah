@@ -112,7 +112,7 @@ import { useToast } from '@/composables/useToast'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
 import { put } from '@/utils/waliCache'
-import { unseenReleases } from '@/content/panduan'
+import { useWaliPanduan } from '@/composables/useWaliPanduan'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -125,7 +125,8 @@ const loading = computed(() => me.loading.value)
 const wali = computed(() => me.data.value?.wali || null)
 const santri = computed(() => me.data.value?.santri || [])
 const nameInput = ref('')
-const panduanNew = unseenReleases('wali').length
+const { news: panduanNews } = useWaliPanduan(me)
+const panduanNew = computed(() => panduanNews.value.length)
 const savingName = ref(false)
 
 const phone = computed(() => String(wali.value?.phone || '').replace(/^62/, '0').replace(/(\d{4})(\d{4})(\d+)/, '$1 $2 $3'))

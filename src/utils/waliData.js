@@ -37,6 +37,7 @@ const get = (url, params) => api.get(url, { cache: false, ...(params ? { params 
 
 export const WALI_KEYS = {
   me: 'me',
+  panduan: 'panduan',
   regs: 'regs',
   feedback: 'feedback',
   announcements: 'announcements',
@@ -52,6 +53,7 @@ export const WALI_KEYS = {
 
 export const waliFetch = {
   me: () => get('/wali/me'),
+  panduan: () => get('/wali/panduan'),
   regs: () => get('/pendaftaran/mine').then((d) => d || []),
   feedback: () => get('/wali-feedback/mine').then((d) => d || []),
   announcements: () => get('/wali-announcements/mine').then((d) => (Array.isArray(d) ? d : [])),

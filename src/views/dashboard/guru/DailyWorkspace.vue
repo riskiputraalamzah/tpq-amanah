@@ -297,8 +297,28 @@
           </div>
         </section>
 
+        <!-- PJ Absen (backend absen_pj_service.js askInfo): nobody opened today's sesi yet. Asked before the children are
+             recorded (a test here records "hadir" at the tap); never a reason to refuse the KBM itself. -->
+        <div v-if="pjAsk" class="kbm-pj-ask">
+          <PjOpenCard
+            :key="`${targetDate}|${selectedSlotId}`"
+            kbm
+            :date="targetDate"
+            :slot="selectedSlotId"
+            :slot-label="slotLabelNow"
+            :level-name="currentLevelName"
+            @opened="onPjOpened"
+            @skip="onlyMyJilid"
+          />
+        </div>
+        <p v-else-if="pjLine" class="kbm-pj-line" role="status">
+          <span class="kbm-pj-ico" aria-hidden="true">PJ</span>
+          <span>{{ pjLine }}</span>
+          <button v-if="pjSkipped" type="button" class="kbm-pj-link" @click="pjReopen">Jadi PJ</button>
+        </p>
+
         <!-- Section 3: Roster & Student Attendance -->
-        <section v-if="selectedLevelId" class="workspace-section glass-card">
+        <section v-if="selectedLevelId && !pjAsk" class="workspace-section glass-card">
           <!-- Notification if this level already saved in selected slot -->
           <div v-if="isAlreadySavedForCurrentSlot" class="already-saved-alert">
             <span class="alert-icon">⚠️</span>
@@ -531,7 +551,7 @@
         </section>
 
         <!-- Section 4: Journal & Curriculum -->
-        <section v-if="selectedLevelId" class="workspace-section glass-card">
+        <section v-if="selectedLevelId && !pjAsk" class="workspace-section glass-card">
           <div class="section-header">
             <span class="step-num">4</span>
             <div class="flex-1">
@@ -680,7 +700,7 @@
               Pilih Jilid / Marhalah lain di atas untuk mengisi kelas berikutnya.
             </p>
             <p v-else-if="!canSubmit && selectedLevelId" class="text-center text-xs text-gray-500 mt-2">
-              {{ recordedCount === 0 ? 'Pilih status minimal 1 santri untuk menyimpan.' : 'Lengkapi materi jurnal untuk menyimpan.' }}
+              {{ pjAsk ? 'Pilih dulu: menjadi PJ Absen, atau hanya isi jilid Antum.' : recordedCount === 0 ? 'Pilih status minimal 1 santri untuk menyimpan.' : 'Lengkapi materi jurnal untuk menyimpan.' }}
             </p>
           </div>
         </div>
@@ -823,6 +843,7 @@
     </Teleport>
 
     <KpsTestSheet :open="kpsSheet.open" :santri="kpsSheet.santri" :hadir="true" :kps="kps" :my-name="authStore.user?.displayName || ''" @close="kpsSheet.open = false" @saved="({ santriId }) => markTested(santriId)" />
+    <PjHoldFx />
   </div>
 </template>
 
@@ -840,6 +861,8 @@ import { normalizeLevel } from '@/utils/kbmCalendar';
 import KpsRow from '@/components/kps/KpsRow.vue';
 import KpsTestSheet from '@/components/kps/KpsTestSheet.vue';
 import KpsDrill from '@/components/kps/KpsDrill.vue';
+import PjOpenCard from '@/components/absen/PjOpenCard.vue';
+import PjHoldFx from '@/components/absen/PjHoldFx.vue';
 import { useKpsDay } from '@/composables/useKpsDay';
 import { journalFromTests, applyJournalLine } from '@/utils/kpsJournal';
 import { placeText } from '@/utils/kps';
@@ -1202,6 +1225,7 @@ watch(isBadal, async (on) => {
 const canSubmit = computed(() => {
   return (
     isTeacherPresentForWorkspace.value &&
+    !pjAsk.value &&
     (!isBadal.value || !!substituteFor.value) &&
     !isAlreadySavedForCurrentSlot.value &&
     !!selectedSlotId.value &&
@@ -1210,6 +1234,53 @@ const canSubmit = computed(() => {
     !!journalForm.value.material.trim()
   );
 });
+
+/* ---------------------------------------------------------------- PJ Absen of the sesi this KBM belongs to */
+// { pj, ask, role } from level-context; "Hanya isi jilid" is kept for this teacher, day and sesi (a second jilid of the
+// same sesi is not asked again)
+const absenPj = ref(null);
+const pjSkipped = ref(false);
+const slotLabelNow = computed(() => (selectedSlotId.value === 'wave_2' ? 'Malam' : 'Sore'));
+const pjSkipKey = () => `tpq.pjSkip.${authStore.user?.id || ''}.${targetDate.value}.${selectedSlotId.value}`;
+function setAbsenPj(info) {
+  absenPj.value = info || null;
+  try {
+    pjSkipped.value = !!info?.ask && sessionStorage.getItem(pjSkipKey()) === '1';
+  } catch {
+    pjSkipped.value = false;
+  }
+}
+const pjAsk = computed(() => !!selectedLevelId.value && !!absenPj.value?.ask && !pjSkipped.value && !isAlreadySavedForCurrentSlot.value);
+const pjLine = computed(() => {
+  if (!selectedLevelId.value || !absenPj.value) return '';
+  const pj = absenPj.value.pj;
+  if (pj) return `PJ Absen ${slotLabelNow.value}: ${pj.guruName}${pj.guruId === authStore.user?.id ? ' (Antum)' : ''}`;
+  return pjSkipped.value ? `Sesi ${slotLabelNow.value} belum punya PJ Absen. Antum mengisi ${currentLevelName.value} saja.` : '';
+});
+function onlyMyJilid() {
+  pjSkipped.value = true;
+  try {
+    sessionStorage.setItem(pjSkipKey(), '1');
+  } catch {
+    /* private mode: asked again next time */
+  }
+  remindPjCheck();
+}
+function pjReopen() {
+  pjSkipped.value = false;
+  try {
+    sessionStorage.removeItem(pjSkipKey());
+  } catch {
+    /* private mode */
+  }
+}
+// opened: as PJ, or as helper when another teacher was just ahead; null: the server does not let this one open it
+function onPjOpened(data) {
+  if (!data) return onlyMyJilid();
+  pjSkipped.value = false;
+  absenPj.value = { pj: data.pj, role: data.role, ask: false };
+  remindPjCheck();
+}
 
 // Slot helpers
 function getSavedSessionsForSlot(slotId) {
@@ -1497,6 +1568,7 @@ async function loadDailyContext(isAddingNewSession = false) {
 // Load Level Context (Roster & RPP)
 async function loadLevelContext(levelId) {
   loadingLevelContext.value = true;
+  absenPj.value = null;
   try {
     const { data } = await api.get('/teaching_sessions/level-context', {
       params: { date: targetDate.value, levelId, slotId: selectedSlotId.value },
@@ -1521,7 +1593,8 @@ async function loadLevelContext(levelId) {
             : null,
       ...(s.titip ? { titip: s.titip } : {})
     }));
-    remindPjCheck();
+    setAbsenPj(data.existingSession ? { ...data.absenPj, ask: false } : data.absenPj);
+    if (!pjAsk.value) remindPjCheck();
     rainMode.value = roster.value.some(s => !s.status);
     titipAway.value = data.titipAway || [];
 
@@ -1684,6 +1757,51 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.kbm-pj-ask :deep(.po) {
+  margin: 0 0 4px;
+}
+.kbm-pj-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(10, 92, 64, 0.2);
+  border-radius: 14px;
+  background: #f3faf6;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #0b3b2a;
+}
+.kbm-pj-line > span:nth-child(2) {
+  flex: 1;
+  min-width: 180px;
+}
+.kbm-pj-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #0a5c40;
+  color: #fcd34d;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.kbm-pj-link {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid rgba(10, 92, 64, 0.28);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  color: #0a5c40;
+  cursor: pointer;
+}
 .presence-link {
   color: #0a5c40;
   font-weight: 700;
