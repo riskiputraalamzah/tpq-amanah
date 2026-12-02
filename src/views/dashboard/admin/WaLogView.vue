@@ -45,7 +45,7 @@
           <div class="wl-qmain">
             <span class="wl-main">
               <strong>{{ q.name || 'Tanpa nama' }}</strong>
-              <span class="wl-number">{{ displayPhone(q.phone) }}</span>
+              <span v-if="q.phone" class="wl-number">{{ displayPhone(q.phone) }}</span>
               <span class="wl-what">
                 <span class="wl-pill" :class="`is-${SOURCE_CAT[q.source]}`">{{ SOURCE[q.source] }}</span>
                 <span class="wl-label">{{ q.label || q.kind }}</span>
@@ -160,8 +160,8 @@ const toast = useToast()
 const { ask } = useDialog()
 
 // the queue (Antrean)
-const SOURCE = { pendaftaran: 'Pendaftaran', pengumuman: 'Pengumuman wali', alfa: 'Kabar alfa' }
-const SOURCE_CAT = { pendaftaran: 'pendaftaran', pengumuman: 'pengumuman', alfa: 'wali_alfa' }
+const SOURCE = { pendaftaran: 'Pendaftaran', pengumuman: 'Pengumuman wali', alfa: 'Kabar alfa', guru: 'Guru', pengumuman_guru: 'Pengumuman guru', broadcast: 'Broadcast' }
+const SOURCE_CAT = { pendaftaran: 'pendaftaran', pengumuman: 'pengumuman', alfa: 'wali_alfa', guru: 'guru', pengumuman_guru: 'pengumuman', broadcast: 'broadcast' }
 const tab = ref(route.query.tab === 'antrean' ? 'antrean' : 'riwayat')
 const queue = ref(null)
 const queueLoading = ref(false)

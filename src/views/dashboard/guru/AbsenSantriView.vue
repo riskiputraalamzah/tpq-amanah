@@ -1370,7 +1370,7 @@ async function sendAll() {
     try {
       const marks = batch.map(([, m]) => ({ santriId: m.santriId, status: m.status, ...(m.override ? { override: true } : {}) }))
       // a past day: the person confirmed before the tap was queued (pastDayOk)
-      const { data } = await api.put('/santri-presence', { ...ctx, marks, ...(ctx.date < today ? { confirmLate: true } : {}) })
+      const { data } = await api.put('/santri-presence', { ...ctx, marks, ...(ctx.date < today ? { confirmLate: true } : {}) }, { background: true })
       const stillHere = ctx.date === date.value && ctx.slot === slot.value
       if (stillHere) {
         records.value = withPending(data.records, ctx.date, ctx.slot)

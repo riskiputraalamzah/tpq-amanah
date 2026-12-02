@@ -7,6 +7,9 @@
 //   - going back / to another page, and reloading or closing the tab, ask first.
 // Esc in a reply box on a page keeps the reply.
 // A drag that starts inside a pop-up and ends outside (selecting text) never closes it, typed or not.
+// A pop-up that is sending something (a save, a WhatsApp message) is held open the same way until the answer is
+// there (2026-12-02: a click outside closed "Kirim pengingat WA" half-way and nobody knew whether it went): a click
+// outside, Esc and the phone's back button wait; × / Batal too, for at most 10 seconds (utils/busyRules.js).
 // On an ordinary page, long text (a textarea) asks before the page is left.
 //
 // Attributes, for the rare case the guard cannot tell by itself:
@@ -14,9 +17,11 @@
 //   data-draft="off"        ignore this field / button / pop-up
 //   data-draft-edit         pressing this button changes what will be saved
 //   data-draft-page="off"   this page asks before leaving by itself
+// On a request: api.post(url, body, { background: true }) does not hold the pop-up open (autosaves, background sends).
 
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { PRESS_WINDOW_MS, createBusyTracker, holdsOpen } from './busyRules'
 import { isCloseButton, isSearchField, isTextField, isUnsaved, valueOf } from './draftRules'
 
 const DIALOGISH = '[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
@@ -94,6 +99,19 @@ function pageDirty() {
   return !!document.querySelector('[data-unsaved="1"]')
 }
 
+// the pop-up on top right now (the one a write belongs to when the box that was pressed is already gone)
+const LAYERS = `${DIALOGISH},[class*="overlay"],[class*="modal"],[class*="backdrop"],[class*="lightbox"],[class*="scrim"],.inset-0`
+function topPopup() {
+  let top = null
+  for (const el of document.querySelectorAll(LAYERS)) {
+    const popup = popupOf(el)
+    if (popup && visible(popup)) top = popup
+  }
+  return top
+}
+
+const isWrite = (method) => ['post', 'put', 'patch', 'delete'].includes(String(method).toLowerCase())
+
 function forget(root = null) {
   for (const map of [fields, chosen, pressed]) {
     for (const el of map.keys()) if (!root || root.contains(el)) map.delete(el)
@@ -106,6 +124,33 @@ export function installDraftGuard({ router, api }) {
   let downOn = null
   let bypass = null
   let toldAt = 0
+  let busyToldAt = 0
+  let actedIn = null // the pop-up where something was last pressed or chosen, and when
+  const busy = createBusyTracker({
+    touches: (a, b) => a === b || a.contains(b) || b.contains(a),
+    alive: (root) => root.isConnected,
+  })
+
+  const acted = (popup) => {
+    actedIn = popup ? { root: popup, at: Date.now() } : null
+  }
+
+  // the pop-up this write was started in: pressed there a moment ago, and still open (or the one under a closed box)
+  function popupOfWrite() {
+    if (!actedIn || Date.now() - actedIn.at > PRESS_WINDOW_MS) return null
+    return actedIn.root.isConnected && visible(actedIn.root) ? actedIn.root : topPopup()
+  }
+
+  const holds = (root, how) => !!root && holdsOpen(busy.busyFor(root), how)
+  const busyPopup = () => busy.roots().find(visible) || null
+
+  function tellBusy(root) {
+    shake(root)
+    if (Date.now() - busyToldAt > 3500) {
+      busyToldAt = Date.now()
+      toast.info('Masih diproses. Tunggu sebentar sampai selesai, ya.')
+    }
+  }
 
   const discard = (title) =>
     ask({ title, message: 'Isian yang belum disimpan akan hilang.', confirmText: 'Buang', cancelText: 'Lanjut mengisi', tone: 'danger' })
@@ -115,11 +160,15 @@ export function installDraftGuard({ router, api }) {
     event.stopImmediatePropagation()
   }
 
-  function nudge(root) {
+  function shake(root) {
     const box = root.firstElementChild || root
     if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       box.animate?.([{ translate: '0' }, { translate: '-10px' }, { translate: '9px' }, { translate: '-6px' }, { translate: '0' }], { duration: 320 })
     }
+  }
+
+  function nudge(root) {
+    shake(root)
     if (Date.now() - toldAt > 3500) {
       toldAt = Date.now()
       toast.info('Isian belum disimpan, jadi tidak ditutup. Untuk membatalkan, tekan × atau Batal.')
@@ -139,6 +188,7 @@ export function installDraftGuard({ router, api }) {
 
   const edited = (e) => {
     const el = e.target
+    if (e.type === 'change' && isElement(el)) acted(popupOf(el)) // a choice may save by itself (a switch, a photo)
     if (!isElement(el) || ignored(el) || isSearchField(el)) return
     if (isTextField(el)) {
       if (!fields.has(el)) fields.set(el, { base: '', typed: 0 })
@@ -153,6 +203,7 @@ export function installDraftGuard({ router, api }) {
 
   on('submit', (e) => {
     const popup = popupOf(e.target)
+    acted(popup)
     if (popup) pressed.set(popup, ++seq)
   })
 
@@ -170,6 +221,12 @@ export function installDraftGuard({ router, api }) {
       // pressed inside, released outside (selecting text): the browser calls that a click on the dark area
       if (downOn && downOn !== target && target.contains(downOn)) return stop(e)
       // a dark layer with nothing in it sits beside its box: look at whatever pop-up is open
+      const working = target.firstElementChild ? target : busyPopup()
+      if (holds(working, 'outside')) {
+        stop(e)
+        tellBusy(working)
+        return
+      }
       const root = dirtyIn(target) ? target : !target.firstElementChild ? dirtyPopup() : null
       if (root) {
         stop(e)
@@ -180,7 +237,7 @@ export function installDraftGuard({ router, api }) {
 
     if (!button) return
     const popup = popupOf(button)
-    if (!popup) return
+    if (!popup) return acted(null)
     const closes = isCloseButton({
       text: button.textContent,
       label: button.getAttribute('aria-label') || '',
@@ -188,6 +245,11 @@ export function installDraftGuard({ router, api }) {
       type: button.getAttribute('type') || '',
     })
     if (closes) {
+      if (holds(popup, 'button')) {
+        stop(e)
+        tellBusy(popup)
+        return
+      }
       // the app's own question box closes with its own buttons
       if (button.closest('.dlg-overlay') || !dirtyIn(popup)) return
       stop(e)
@@ -197,15 +259,24 @@ export function installDraftGuard({ router, api }) {
         bypass = button
         button.click()
       })
-    } else if (!ignored(button)) {
+    } else {
+      acted(popup)
+      if (ignored(button)) return
       if (button.matches(CHOICE_BUTTON)) chosen.set(popup, ++seq)
       else pressed.set(popup, ++seq)
     }
   })
 
   on('keydown', (e) => {
-    if (e.key !== 'Escape') return
     const own = isElement(e.target) ? popupOf(e.target) : null
+    if (e.key === 'Enter') acted(own) // Enter in a field may save
+    if (e.key !== 'Escape') return
+    const working = own || busyPopup()
+    if (holds(working, 'outside')) {
+      stop(e)
+      tellBusy(working)
+      return
+    }
     // a reply box on a page: Esc would throw the reply away
     const box = !own && isElement(e.target) && e.target.tagName === 'TEXTAREA' ? fields.get(e.target) : null
     if (box && valueOf(e.target).trim().length >= PAGE_MIN_CHARS && fieldUnsaved(e.target, box, null)) {
@@ -220,7 +291,7 @@ export function installDraftGuard({ router, api }) {
   })
 
   window.addEventListener('beforeunload', (e) => {
-    if (!dirtyPopup() && !pageDirty()) return
+    if (!dirtyPopup() && !pageDirty() && !busyPopup()) return
     e.preventDefault()
     e.returnValue = ''
   })
@@ -228,6 +299,14 @@ export function installDraftGuard({ router, api }) {
   // the phone's back button, a menu tap, any change of page
   router.beforeEach(async (to, from) => {
     if (!from.matched.length) return true
+    // only the back button (the address has already changed by then): a page change by the app itself (after the
+    // save, or the login page) goes on
+    const back = router.resolve(to.fullPath).href === window.location.pathname + window.location.search + window.location.hash
+    const working = back ? busyPopup() : null
+    if (working) {
+      tellBusy(working)
+      return false
+    }
     const leaving = to.path !== from.path
     if (!dirtyPopup() && !(leaving && pageDirty())) {
       if (leaving) forget()
@@ -238,9 +317,24 @@ export function installDraftGuard({ router, api }) {
     return yes
   })
 
-  // a write that succeeded: what was typed before the button that sent it is safe
-  api.interceptors.response.use((response) => {
-    if (['post', 'put', 'patch', 'delete'].includes(String(response.config?.method).toLowerCase())) savedAt = ++seq
-    return response
+  // a write that starts in a pop-up keeps it open until the answer is there
+  api.interceptors.request.use((config) => {
+    if (!isWrite(config.method) || config.background) return config
+    if (config.busyToken) busy.end(config.busyToken) // sent again (a new login token)
+    config.busyToken = busy.start(popupOfWrite())
+    return config
   })
+
+  // a write that succeeded: what was typed before the button that sent it is safe
+  api.interceptors.response.use(
+    (response) => {
+      busy.end(response.config?.busyToken)
+      if (isWrite(response.config?.method)) savedAt = ++seq
+      return response
+    },
+    (error) => {
+      busy.end(error?.config?.busyToken)
+      return Promise.reject(error)
+    },
+  )
 }

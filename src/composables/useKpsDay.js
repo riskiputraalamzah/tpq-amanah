@@ -104,7 +104,7 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
       while (pending.size) {
         const [key, op] = pending.entries().next().value
         try {
-          const { data } = op.method === 'delete' ? await api.delete('/kps/tests', { data: op.body }) : await api.post('/kps/tests', op.body)
+          const { data } = op.method === 'delete' ? await api.delete('/kps/tests', { data: op.body, background: true }) : await api.post('/kps/tests', op.body, { background: true })
           if (pending.get(key) === op) pending.delete(key)
           attempt = 0
           if (day.value && day.value.date === op.body.date && day.value.slot === op.body.slot) {

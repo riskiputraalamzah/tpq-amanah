@@ -10,6 +10,16 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-wa-latar',
+    date: '2026-12-02',
+    title: 'Kirim WA tanpa menunggu, pop-up tidak tertutup di tengah proses',
+    roles: ['admin'],
+    topics: { admin: 'wa-admin' },
+    points: {
+      admin: ['"Kirim pengingat WA" di Monitor KBM langsung masuk antrean; jendelanya boleh ditutup, hasilnya dikabarkan lewat notifikasi', 'Antrean di Pusat WhatsApp kini juga menampilkan pengingat guru, pesan tes, broadcast, dan pengumuman guru', 'Selama menyimpan atau mengirim, pop-up tidak tertutup karena tersenggol'],
+    },
+  },
+  {
     id: '2026-12-susulan-balas',
     date: '2026-12-01',
     title: 'Membalas pertanyaan wali soal ujian susulan',
@@ -822,7 +832,7 @@ const ADMIN = {
       id: 'wa-admin',
       title: 'Pusat WhatsApp',
       summary: 'Pantau bot dan semua pesan otomatis.',
-      steps: ['Ringkasan: status bot dan pesan hari ini.', 'Riwayat & Antrean: pesan terkirim, gagal, dan yang ditahan sampai 06.30.', 'Broadcast dan Pengingat Guru.'],
+      steps: ['Ringkasan: status bot dan pesan hari ini.', 'Riwayat & Antrean: pesan terkirim, gagal, yang menunggu (pendaftaran, wali, pengingat guru, broadcast), dan yang ditahan sampai 06.30.', 'Broadcast dan Pengingat Guru.'],
     },
     {
       id: 'pengajar-admin',

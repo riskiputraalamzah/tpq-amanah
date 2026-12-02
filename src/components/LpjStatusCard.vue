@@ -105,7 +105,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.lpj-skeleton {
+.lpj-card.lpj-skeleton {
   display: flex;
   flex-direction: column;
   gap: 10px;

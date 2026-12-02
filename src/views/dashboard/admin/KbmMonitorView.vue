@@ -152,12 +152,12 @@
           </div>
 
           <div v-if="isAdmin" class="nudge">
-            <button type="button" class="btn btn-primary" :disabled="!canNudge || nudge.sending" @click="sendNudge">
-              {{ nudge.sending ? 'Mengirim...' : 'Kirim pengingat WA' }}
+            <button type="button" class="btn btn-primary" :disabled="!canNudge || nudgeBusy" @click="sendNudge">
+              {{ nudgeBusy ? (nudge.state === 'sending' ? 'Memproses…' : 'Di antrean bot…') : 'Kirim pengingat WA' }}
             </button>
             <span class="nudge-note">{{ nudgeNote }}</span>
           </div>
-          <p v-if="nudge.state" class="nudge-state" :class="`tone-${nudge.state.tone}`" role="status">{{ nudge.state.text }}</p>
+          <p v-if="nudge" class="nudge-state" :class="`tone-${NUDGE_TONE[nudge.state] || 'muted'}`" role="status">{{ nudge.text }}</p>
 
           <h3>Perlu tindak lanjut ({{ detail.issues.length }})</h3>
           <p v-if="detail.issues.length === 0" class="all-good">Tidak ada. Semua hari mengajar sudah lengkap.</p>
@@ -205,6 +205,7 @@ import api, { clearApiCache } from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
+import { useWaBackground } from '@/composables/useWaBackground'
 import { loadExcelLib, downloadWorkbook } from '@/utils/excel'
 import { buildKbmMonitorWorkbook, monitorFilename } from '@/utils/excelExports'
 import {
@@ -238,8 +239,6 @@ const search = ref('')
 const onlyIssues = ref(false)
 const detail = ref(null)
 const detailEl = ref(null)
-const nudge = ref({ sending: false, state: null })
-let pollTimer = null
 
 const columns = computed(() => boardColumns(data.value?.days))
 const rows = computed(() => filterGurus(data.value?.gurus, { search: search.value, onlyIssues: onlyIssues.value }))
@@ -277,6 +276,12 @@ const completedDays = computed(() =>
 
 // a guru given "Monitor KBM" only looks; sending the WA nudge stays with the admin
 const isAdmin = computed(() => useAuthStore().user?.role === 'admin')
+// sent in the background (composables/useWaBackground.js): closing this pop-up or leaving the page loses nothing
+const wa = useWaBackground()
+const NUDGE_TONE = { sending: 'muted', queued: 'muted', sent: 'ok', failed: 'alert', waiting: 'warn', unknown: 'muted' }
+const nudgeKey = (guruId) => `kbm-nudge:${guruId}`
+const nudge = computed(() => (detail.value ? wa.of(nudgeKey(detail.value.guru.id)) : null))
+const nudgeBusy = computed(() => !!detail.value && wa.isBusy(nudgeKey(detail.value.guru.id)))
 const canNudge = computed(() => !!detail.value?.guru.wa?.canNudge && detail.value.issues.length > 0)
 const nudgeNote = computed(() => {
   const guru = detail.value?.guru
@@ -346,14 +351,7 @@ const onVisible = () => {
   }
 }
 
-const stopPolling = () => {
-  clearTimeout(pollTimer)
-  pollTimer = null
-}
-
 const openDetail = async (guru, focusDate = null) => {
-  stopPolling()
-  nudge.value = { sending: false, state: null }
   detail.value = { guru, issues: issuesOf(guru), focusDate }
   await nextTick()
   detailEl.value?.focus()
@@ -361,45 +359,25 @@ const openDetail = async (guru, focusDate = null) => {
 }
 
 const closeDetail = () => {
-  stopPolling()
   detail.value = null
 }
 
-const pollNudge = (id, startedAt) => {
-  pollTimer = setTimeout(async () => {
-    if (!detail.value) return
-    try {
-      clearApiCache('/wa-reminders/test')
-      const { data: job } = await api.get(`/wa-reminders/test/${id}`)
-      if (job.status === 'sent') {
-        nudge.value = { sending: false, state: { tone: 'ok', text: 'Pengingat terkirim ke WhatsApp guru.' } }
-        return
-      }
-      if (job.status === 'failed' || job.status === 'expired') {
-        nudge.value = { sending: false, state: { tone: 'alert', text: job.status === 'expired' ? 'Bot tidak mengambil pesan dalam 30 menit. Cek status bot di Pusat WhatsApp.' : `Gagal: ${job.error || 'bot tidak bisa mengirim'}` } }
-        return
-      }
-      if (Date.now() - startedAt > 3 * 60 * 1000) {
-        nudge.value = { sending: false, state: { tone: 'warn', text: 'Pengingat sudah diantrikan, bot belum mengambilnya. Akan terkirim saat bot aktif.' } }
-        return
-      }
-      pollNudge(id, startedAt)
-    } catch {
-      pollNudge(id, startedAt)
-    }
-  }, 3000)
-}
-
 const sendNudge = async () => {
-  if (!detail.value || nudge.value.sending) return
-  nudge.value = { sending: true, state: { tone: 'muted', text: 'Menunggu bot mengirim (biasanya kurang dari 1 menit)...' } }
-  try {
-    const { data: res } = await api.post(`/kbm-monitor/${detail.value.guru.id}/nudge`, { period: data.value.period })
-    detail.value.guru.lastNudge = { at: new Date().toISOString(), jobId: res.id }
-    pollNudge(res.id, Date.now())
-  } catch (err) {
-    nudge.value = { sending: false, state: { tone: 'alert', text: err.response?.data?.error || 'Gagal membuat pengingat.' } }
-  }
+  if (!detail.value) return
+  const { guru } = detail.value
+  const result = await wa.send({
+    key: nudgeKey(guru.id),
+    label: `Pengingat WA untuk ${guru.name}`,
+    expiredText: 'Bot tidak mengambil pesan dalam 30 menit. Cek status bot di Pusat WhatsApp.',
+    request: () =>
+      api.post(`/kbm-monitor/${guru.id}/nudge`, { period: data.value.period }, { timeout: 30000, background: true }).then((r) => r.data),
+  })
+  if (!result.ok) return
+  // "Terakhir diingatkan", also when the pop-up was closed (or the list reloaded) meanwhile
+  const lastNudge = { at: new Date().toISOString(), jobId: result.data.id }
+  const row = data.value?.gurus.find((g) => g.id === guru.id)
+  if (row) row.lastNudge = lastNudge
+  if (detail.value?.guru.id === guru.id) detail.value.guru.lastNudge = lastNudge
 }
 
 onMounted(() => {
@@ -407,7 +385,6 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
-  stopPolling()
   document.removeEventListener('visibilitychange', onVisible)
 })
 </script>

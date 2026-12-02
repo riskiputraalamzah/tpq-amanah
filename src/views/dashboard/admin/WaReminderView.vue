@@ -208,7 +208,7 @@
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" @click="closeTest">Tutup</button>
             <button type="button" class="btn btn-primary" :disabled="testDialog.sending || isDirty" @click="sendTest">
-              {{ testDialog.sending ? 'Menunggu bot...' : 'Kirim tes' }}
+              {{ testDialog.sending ? 'Memproses…' : 'Kirim tes' }}
             </button>
           </div>
         </div>
@@ -224,6 +224,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import api, { clearApiCache } from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useToast } from '@/composables/useToast'
+import { useWaBackground } from '@/composables/useWaBackground'
 
 const { success, error: showError, warning } = useToast()
 
@@ -243,7 +244,6 @@ const form = ref(null)
 const snapshot = ref('')
 const testDialog = ref(null)
 const testNumberInput = ref(null)
-let pollTimer = null
 
 // what the bot ran last (pengingat guru); the live online/offline status is in WaHubNav
 const lastRunItems = computed(() => runItems(bot.value.lastRuns))
@@ -365,47 +365,13 @@ const openTest = async (guru) => {
   testNumberInput.value?.focus()
 }
 
-const stopPolling = () => {
-  clearTimeout(pollTimer)
-  pollTimer = null
-}
-
 const closeTest = () => {
-  stopPolling()
   testDialog.value = null
 }
 
-const pollTest = (id, startedAt) => {
-  pollTimer = setTimeout(async () => {
-    if (!testDialog.value) return
-    try {
-      clearApiCache('/wa-reminders/test')
-      const { data } = await api.get(`/wa-reminders/test/${id}`)
-      if (data.status === 'sent') {
-        testDialog.value.state = { tone: 'ok', text: 'Terkirim. Cek WhatsApp di nomor tujuan.' }
-        testDialog.value.sending = false
-        return
-      }
-      if (data.status === 'failed' || data.status === 'expired') {
-        testDialog.value.state = {
-          tone: 'danger',
-          text: data.status === 'expired' ? 'Bot tidak mengambil pesan dalam 10 menit. Cek bot di VM.' : `Gagal: ${data.error || 'bot tidak bisa mengirim'}`,
-        }
-        testDialog.value.sending = false
-        return
-      }
-      if (Date.now() - startedAt > 3 * 60 * 1000) {
-        testDialog.value.state = { tone: 'warn', text: 'Bot belum mengambil pesan tes. Status akan diperbarui jika dibuka lagi nanti.' }
-        testDialog.value.sending = false
-        return
-      }
-      pollTest(id, startedAt)
-    } catch {
-      pollTest(id, startedAt)
-    }
-  }, 3000)
-}
-
+// Sent in the background (composables/useWaBackground.js): once it is in the queue the pop-up closes, and the result
+// comes as a toast wherever the admin is.
+const wa = useWaBackground()
 const sendTest = async () => {
   const dialog = testDialog.value
   if (!dialog || dialog.sending) return
@@ -414,19 +380,25 @@ const sendTest = async () => {
     return
   }
   dialog.sending = true
-  dialog.state = { tone: 'neutral', text: 'Menunggu bot mengambil pesan (biasanya kurang dari 1 menit)...' }
-  try {
-    const { data } = await api.post('/wa-reminders/test', { guruId: dialog.guru.id, type: dialog.type, targetNumber: dialog.number })
-    try {
-      localStorage.setItem(TEST_NUMBER_KEY, dialog.number.trim())
-    } catch {
-      // Remembering the number is only a convenience.
-    }
-    pollTest(data.id, Date.now())
-  } catch (err) {
-    dialog.sending = false
-    dialog.state = { tone: 'danger', text: err.response?.data?.error || 'Gagal membuat pesan tes.' }
+  dialog.state = null
+  const result = await wa.send({
+    key: `wa-test:${dialog.guru.id}:${dialog.type}:${dialog.number.trim()}`,
+    label: `Pesan tes ${dialog.guru.displayName}`,
+    expiredText: 'Bot tidak mengambil pesan dalam 10 menit. Cek bot di VM.',
+    request: () =>
+      api.post('/wa-reminders/test', { guruId: dialog.guru.id, type: dialog.type, targetNumber: dialog.number }, { timeout: 30000 }).then((r) => r.data),
+  })
+  dialog.sending = false
+  if (!result.ok) {
+    if (result.error) dialog.state = { tone: 'danger', text: result.error }
+    return
   }
+  try {
+    localStorage.setItem(TEST_NUMBER_KEY, dialog.number.trim())
+  } catch {
+    // Remembering the number is only a convenience.
+  }
+  if (testDialog.value === dialog) closeTest()
 }
 
 const warnBeforeLeave = (event) => {
@@ -442,7 +414,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  stopPolling()
   window.removeEventListener('beforeunload', warnBeforeLeave)
 })
 </script>
