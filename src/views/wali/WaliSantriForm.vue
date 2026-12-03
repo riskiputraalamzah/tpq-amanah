@@ -7,6 +7,22 @@
       <router-link to="/wali" class="w-btn w-btn-ghost">Kembali ke beranda</router-link>
     </div>
 
+    <!-- set nonaktif (backend santri_status_service.js): read only -->
+    <template v-else-if="santri.inactive">
+      <router-link to="/wali" class="w-back">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+        Beranda
+      </router-link>
+      <header class="sf-head"><h1 class="w-title">{{ santri.name }}</h1></header>
+      <p class="w-note is-warn"><span>Ananda tercatat tidak aktif di TPQ, jadi data hanya bisa dilihat. Bila keliru, beri tahu ustadz/ustadzah.</span></p>
+      <section v-for="s in STEPS" :key="s.key" class="w-card" :aria-label="s.title">
+        <h2 class="w-section-title sf-ro-title">{{ s.title }}</h2>
+        <dl class="sf-ro">
+          <div v-for="f in s.fields" :key="f.path"><dt>{{ f.label }}</dt><dd>{{ value(f) ? shown(f) : '-' }}</dd></div>
+        </dl>
+      </section>
+    </template>
+
     <!-- sent -->
     <div v-else-if="done" class="w-card w-center">
       <div class="w-done-icon" aria-hidden="true">
@@ -417,6 +433,10 @@ onMounted(load)
 </script>
 
 <style scoped>
+.sf-ro { display: grid; gap: 10px; margin: 0; }
+.sf-ro dt { font-size: 0.82rem; color: #5b6b62; }
+.sf-ro dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.sf-ro-title { margin-top: 0; }
 .sf-head {
   display: flex;
   flex-wrap: wrap;

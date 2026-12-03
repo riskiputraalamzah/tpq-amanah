@@ -397,7 +397,7 @@
                   :disabled="saving"
                   @click="softDeleteSantri(conflictSantri)"
                 >
-                  Nonaktifkan saja (riwayat tetap)
+                  Nonaktifkan (riwayat tetap)
                 </button>
                 <button
                   v-if="!conflictSantri.preview?.blocked"
@@ -419,6 +419,14 @@
             </div>
           </div>
         </Teleport>
+
+        <DeactivateSheet
+          v-if="deactivateFor"
+          :santri="deactivateFor"
+          :admin="adminMode"
+          @close="deactivateFor = null"
+          @done="applyStatus"
+        />
 
         <div v-if="listError" class="alert alert-error">{{ listError }}</div>
         <div v-else-if="filtered.length === 0" class="alert alert-warning">
@@ -607,6 +615,7 @@
                   <span class="badge" :class="statusBadgeClass(row.status)">{{
                     statusLabel(row.status)
                   }}</span>
+                  <span v-if="inactiveText(row)" class="inactive-note">{{ inactiveText(row) }}</span>
                 </td>
                 <td class="action-cell">
                   <button
@@ -625,6 +634,22 @@
                     @click="openEdit(row)"
                   >
                     {{ adminMode ? "Ubah" : "Ubah nama" }}
+                  </button>
+                  <button
+                    v-if="canEditRow(row) && isActiveRow(row)"
+                    type="button"
+                    class="action-link"
+                    @click="deactivateFor = row"
+                  >
+                    Nonaktifkan
+                  </button>
+                  <button
+                    v-if="canReactivate(row)"
+                    type="button"
+                    class="action-link promote-link"
+                    @click="reactivateSantri(row)"
+                  >
+                    Aktifkan lagi
                   </button>
                   <button
                     v-if="adminMode"
@@ -651,6 +676,7 @@
                   statusLabel(row.status)
                 }}</span>
               </p>
+              <p v-if="inactiveText(row)" class="inactive-note">{{ inactiveText(row) }}</p>
               <p v-if="row.nomorInduk" class="s-ni">
                 <span class="ni-number">{{ row.nomorInduk }}</span>
                 <button
@@ -741,6 +767,24 @@
               </button>
             </div>
             <div class="s-actions">
+              <button
+                v-if="canReactivate(row)"
+                type="button"
+                class="s-btn"
+                :aria-label="`Aktifkan lagi ${row.name}`"
+                @click="reactivateSantri(row)"
+              >
+                <span>Aktifkan lagi</span>
+              </button>
+              <button
+                v-if="canEditRow(row) && isActiveRow(row)"
+                type="button"
+                class="s-btn"
+                :aria-label="`Nonaktifkan ${row.name}`"
+                @click="deactivateFor = row"
+              >
+                <span>Nonaktifkan</span>
+              </button>
               <button
                 v-if="canEditRow(row)"
                 type="button"
@@ -918,6 +962,7 @@ import { useToast, useConfirm } from "@/composables/useToast";
 import { useDialog } from "@/composables/useDialog";
 import SantriProposals from "@/components/santri/SantriProposals.vue";
 import SantriPromotions from "@/components/santri/SantriPromotions.vue";
+import DeactivateSheet from "@/components/santri/DeactivateSheet.vue";
 
 const { success, error: showError, warning } = useToast();
 const { confirm } = useConfirm();
@@ -1248,22 +1293,46 @@ const purgeSantri = async (row) => {
   }
 };
 
-const softDeleteSantri = async (row) => {
-  listError.value = "";
-  saving.value = true;
+// Nonaktif (components/santri/DeactivateSheet.vue): the reason is asked, nothing is deleted
+const deactivateFor = ref(null);
+const softDeleteSantri = (row) => {
+  conflictSantri.value = null;
+  deactivateFor.value = row;
+};
+const isActiveRow = (row) =>
+  ["aktif", "-", ""].includes(String(row.status || "aktif").toLowerCase());
+const applyStatus = (data) => {
+  const item = santri.value.find((s) => s.id === data.id);
+  if (item) Object.assign(item, { status: data.status, inactive: data.inactive });
+  deactivateFor.value = null;
+};
+const REASON_TEXT = { berhenti: "Berhenti mengaji", pindah: "Pindah", cuti: "Cuti sementara", ganda: "Data ganda", lainnya: "" };
+const atOf = (v) => (v?._seconds ? v._seconds * 1000 : v ? new Date(v).getTime() : 0);
+const inactiveText = (row) => {
+  const x = row.inactive;
+  if (!x || isActiveRow(row)) return "";
+  const day = atOf(x.at) ? new Date(atOf(x.at)).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
+  return [REASON_TEXT[x.reason], x.note, [x.byName, day].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+};
+// the admin always; a guru within 7 days of a guru's own decision (the server checks it again)
+const canReactivate = (row) => {
+  if (String(row.status || "").toLowerCase() !== "nonaktif" || !canEditRow(row)) return false;
+  if (props.adminMode) return true;
+  return row.inactive?.byRole === "guru" && Date.now() - atOf(row.inactive.at) < 7 * 24 * 3600 * 1000;
+};
+const reactivateSantri = async (row) => {
+  const ok = await ask({
+    title: "Aktifkan lagi?",
+    message: `${row.name} kembali ke daftar absen dan KBM, dan kabar otomatis ke wali berjalan lagi.`,
+    confirmText: "Aktifkan",
+  });
+  if (!ok) return;
   try {
-    await api.delete(`/santri/${row.id}?soft=true`);
-    // the dialog holds a copy: update the row in the table
-    const item = santri.value.find((s) => s.id === row.id);
-    if (item) item.status = "nonaktif";
-    conflictSantri.value = null;
-    success(`Santri "${row.name}" berhasil dinonaktifkan.`);
+    const { data } = await api.post(`/santri/${row.id}/reactivate`);
+    applyStatus(data);
+    success(`${row.name} aktif lagi.`);
   } catch (error) {
-    const msg = error.response?.data?.error || "Gagal menonaktifkan santri.";
-    listError.value = msg;
-    showError(msg);
-  } finally {
-    saving.value = false;
+    showError(error.response?.data?.error || "Belum berhasil. Coba lagi.");
   }
 };
 
@@ -1646,6 +1715,13 @@ onMounted(fetchData);
 </script>
 
 <style scoped>
+.inactive-note {
+  display: block;
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #5b6b62;
+}
 @media (min-width: 1024px) {
   .santri-view {
     padding-top: 0;

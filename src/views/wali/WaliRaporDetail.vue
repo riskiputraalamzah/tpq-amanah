@@ -70,7 +70,7 @@
       </section>
 
       <!-- the parent's feedback + signature -->
-      <section class="w-card rd-wali" aria-labelledby="rd-wali">
+      <section v-if="!inactive" class="w-card rd-wali" aria-labelledby="rd-wali">
         <h2 id="rd-wali" class="rd-wali-title">Catatan dari Ayah/Bunda</h2>
         <p class="w-help">Masukan, terima kasih, atau pertanyaan untuk ustadz/ustadzah. Ikut tercetak di rapor.</p>
         <label class="sr-only" for="rd-note">Catatan untuk ustadz/ustadzah</label>
@@ -120,11 +120,13 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import SignatureImage from '@/components/signature/SignatureImage.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
+import { useChildInactive } from '@/utils/waliInactive'
 import { put } from '@/utils/waliCache'
 import { SIKAP, SIFAT, VALUE_LABEL, subjectsOf, gradeOf, levelName, num, longDate } from '@/utils/rapor'
 
 const route = useRoute()
 const santriId = route.params.santriId
+const inactive = useChildInactive(santriId)
 const periodId = route.params.periodId
 const key = WALI_KEYS.raporDetail(santriId, periodId)
 const res = useWaliResource(() => key, () => waliFetch.raporDetail(santriId, periodId))

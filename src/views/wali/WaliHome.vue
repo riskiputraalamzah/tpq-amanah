@@ -118,11 +118,14 @@
                 <strong>{{ s.name }}</strong>
               </div>
               <div class="child-meta">
+                <span v-if="s.inactive" class="w-pill is-idle">Tidak aktif</span>
                 <span class="child-level">{{ levelName(s.classId) }}</span>
                 <span v-if="s.nomorInduk" class="child-induk">No. induk {{ s.nomorInduk }}</span>
               </div>
             </div>
           </div>
+
+          <p v-if="s.inactive" class="w-note is-warn child-note"><span>Ananda tercatat tidak aktif di TPQ. Data hanya bisa dilihat dan kabar otomatis berhenti. Bila keliru, beri tahu ustadz/ustadzah.</span></p>
 
           <!-- Monthly attendance summary: one integrated strip, zero counts muted so real numbers pop -->
           <router-link :to="`/wali/santri/${s.santriId}/progres`" class="month-strip" :aria-label="`Kehadiran dan materi ${s.name}`">
@@ -143,7 +146,7 @@
 
           <!-- Alfa crosscheck shortcut (only when alfa > 0) -->
           <router-link
-            v-if="s.thisMonth?.alfa > 0"
+            v-if="s.thisMonth?.alfa > 0 && !s.inactive"
             :to="`/wali/santri/${s.santriId}/progres?koreksi=terbaru`"
             class="alfa-crosscheck-row"
           >
@@ -163,7 +166,7 @@
               </span>
               <span class="tile-label">Kartu prestasi</span>
             </router-link>
-            <router-link :to="`/wali/santri/${s.santriId}/izin`" class="tile">
+            <router-link v-if="!s.inactive" :to="`/wali/santri/${s.santriId}/izin`" class="tile">
               <span class="tile-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /><path d="m9.5 14.5 5 5m0-5-5 5" /></svg>
               </span>
@@ -196,6 +199,11 @@
           </div>
 
           <!-- Data ananda: verified with an active advisory note keeps the verified pill AND calls out what to update -->
+          <router-link v-if="s.inactive" :to="`/wali/santri/${s.santriId}`" class="data-row">
+            <span class="data-row-label">Data ananda</span>
+            <span class="data-row-hint">Lihat</span>
+          </router-link>
+          <template v-else>
           <div v-if="s.profileStatus === 'verified' && s.verifiedNote" class="data-cta is-verified-note">
             <div class="data-cta-head">
               <strong>Data ananda</strong>
@@ -228,7 +236,8 @@
             </p>
             <router-link :to="`/wali/santri/${s.santriId}`" class="w-btn w-btn-primary">{{ actionLabel(s) }}</router-link>
           </div>
-          <p v-if="s.hasPendingIdentity" class="w-note is-warn child-note">Perubahan identitas sedang dicek pengurus TPQ.</p>
+          </template>
+          <p v-if="s.hasPendingIdentity && !s.inactive" class="w-note is-warn child-note">Perubahan identitas sedang dicek pengurus TPQ.</p>
           <router-link :to="`/wali/bukan-anak/${s.santriId}`" class="not-mine" :aria-label="`${s.name} bukan anak Bapak/Ibu?`">Bukan anak Bapak/Ibu?</router-link>
         </article>
 
@@ -332,13 +341,13 @@ const savingName = ref(false)
 const repliedFeedbackCount = computed(() => (Array.isArray(feedbacks.data.value) ? feedbacks.data.value.filter((f) => f.reply?.text).length : 0))
 
 const dataDone = (s) => ['submitted', 'verified'].includes(s.profileStatus)
-const needsAttention = (s) => !dataDone(s) || !!s.verifiedNote || (s.thisMonth?.alfa > 0)
+const needsAttention = (s) => !s.inactive && (!dataDone(s) || !!s.verifiedNote || (s.thisMonth?.alfa > 0))
 // what is new in the portal for THIS parent (content/panduan.js newsFor), until seen or closed
 const { news: newFeatures, markSeen: closeNews } = useWaliPanduan(me)
 
 const homeLead = computed(() => {
   if (!santri.value.length) return 'Tautkan data ananda dengan kode slip dari TPQ Amanah.'
-  if (santri.value.some((s) => !dataDone(s) || s.verifiedNote)) return 'Pantau kehadiran, materi, dan lengkapi data ananda.'
+  if (santri.value.some((s) => !s.inactive && (!dataDone(s) || s.verifiedNote))) return 'Pantau kehadiran, materi, dan lengkapi data ananda.'
   return 'Pantau kehadiran, materi, dan kabar mengaji ananda.'
 })
 

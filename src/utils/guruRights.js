@@ -10,7 +10,7 @@ export const GURU_DEFAULT_RIGHTS = [
 ]
 
 // What a guru never gets, whatever is ticked
-export const NEVER_FOR_GURU = 'Akun & password, Profil TPQ, LPJ insentif, Pengumuman & Broadcast, Notifikasi WA, tambah/hapus santri, Export Excel data wali.'
+export const NEVER_FOR_GURU = 'Akun & password, Profil TPQ, LPJ insentif, Pengumuman & Broadcast, Notifikasi WA, tambah santri langsung, hapus santri permanen, Export Excel data wali.'
 
 // One tap for a coordinator (like Ustadzah Ella): what they usually need
 export const PRESETS = [

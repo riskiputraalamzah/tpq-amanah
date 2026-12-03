@@ -188,6 +188,7 @@ import { ref, computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useChildInactive } from '@/utils/waliInactive'
 import WaliChildSwitch from './WaliChildSwitch.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch, warmUpMonth } from '@/utils/waliData'
@@ -199,6 +200,7 @@ const monthQ = computed(() => (typeof route.query.bulan === 'string' ? route.que
 // shown at once from the last visit (or the warm-up after Beranda); another month keeps this one on screen until it
 // arrives (no blank page between months)
 const progress = useWaliResource(() => WALI_KEYS.progress(santriId, monthQ.value), (k) => waliFetch.progress(santriId, monthQ.value), { keepPrevious: true })
+const inactive = useChildInactive(santriId)
 const reportsRes = useWaliResource(() => WALI_KEYS.reports(santriId), () => waliFetch.reports(santriId))
 const loading = computed(() => progress.loading.value)
 const loadError = computed(() => progress.error.value)
@@ -270,7 +272,7 @@ const keyOf = (m) => `${m.date}|${m.slot}`
 const reportOf = (m) => reports.value[keyOf(m)] || null
 const wibToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 const weekAgo = () => new Date(Date.now() + 7 * 3600 * 1000 - 7 * 86400000).toISOString().slice(0, 10)
-const canReport = (m) => m.status === 'alfa' && m.date >= weekAgo() && m.date <= wibToday()
+const canReport = (m) => m.status === 'alfa' && m.date >= weekAgo() && m.date <= wibToday() && !inactive.value
 const unreportedAlfas = computed(() =>
   (data.value?.meetings || []).filter((m) => canReport(m) && !reportOf(m)),
 )

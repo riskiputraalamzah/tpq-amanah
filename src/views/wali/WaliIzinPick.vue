@@ -36,7 +36,8 @@ import { WALI_KEYS, waliFetch } from '@/utils/waliData'
 // shared store (Beranda already has them), so this shows at once; the tab itself links straight to a single child.
 const router = useRouter()
 const me = useWaliResource(() => WALI_KEYS.me, () => waliFetch.me())
-const santri = computed(() => me.data.value?.santri || [])
+// a child set nonaktif has no izin to send
+const santri = computed(() => (me.data.value?.santri || []).filter((s) => !s.inactive))
 const loading = computed(() => me.loading.value || (santri.value.length === 1 && !me.error.value))
 const loadError = computed(() => me.error.value)
 const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` : '')

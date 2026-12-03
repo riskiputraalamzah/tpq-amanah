@@ -45,7 +45,7 @@
       </section>
 
       <!-- paraf -->
-      <div v-if="data.unsignedCount" class="kp-sign-bar">
+      <div v-if="data.unsignedCount && !inactive" class="kp-sign-bar">
         <div>
           <strong>{{ data.unsignedCount }} tes belum diparaf</strong>
           <span>Paraf = tanda Ayah/Bunda sudah membaca.</span>
@@ -95,13 +95,13 @@
             <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
             Diparaf{{ t.sign?.name ? ` ${t.sign.name}` : '' }}<template v-if="t.sign?.at"> · {{ shortStamp(t.sign.at) }}</template>
           </span>
-          <button v-else type="button" class="kp-sign-one" :disabled="signing" @click="signOne(t)">Paraf</button>
+          <button v-else-if="!inactive" type="button" class="kp-sign-one" :disabled="signing" @click="signOne(t)">Paraf</button>
         </div>
       </article>
 
       <p class="kp-legend">
         Kriteria nilai: <b>A</b> 8,6–10 · <b>B</b> 7,6–8,5 · <b>C</b> ≤ 7,5. Nilai boleh tidak diisi ustadz/ustadzah.
-        <router-link v-if="!hasMySignature" to="/wali/tanda-tangan">Gambar tanda tangan untuk paraf (opsional)</router-link>
+        <router-link v-if="!hasMySignature && !inactive" to="/wali/tanda-tangan">Gambar tanda tangan untuk paraf (opsional)</router-link>
       </p>
     </template>
   </div>
@@ -116,12 +116,14 @@ import SignatureImage from '@/components/signature/SignatureImage.vue'
 import WaliChildSwitch from './WaliChildSwitch.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
+import { useChildInactive } from '@/utils/waliInactive'
 import { useAuthStore } from '@/stores/auth'
 import { PAGES, SESI, dayLabel, monthLabel, mainKind, mergeDrills, entryNotes, entryScore, entrySigned } from '@/utils/kps'
 
 const route = useRoute()
 const authStore = useAuthStore()
 const santriId = route.params.santriId
+const inactive = useChildInactive(santriId)
 const month = ref(String(route.query.month || ''))
 const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` : '')
 const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
