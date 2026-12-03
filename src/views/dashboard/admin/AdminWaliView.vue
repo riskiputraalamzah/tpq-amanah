@@ -161,6 +161,18 @@
             <span v-if="r.verifiedNote" class="wv-sub wv-verified-note">
               Catatan pembenahan: "{{ r.verifiedNote }}"<template v-if="r.verifiedNoteByName"> · {{ r.verifiedNoteByName }}</template><template v-if="r.verifiedNoteAt"> · {{ timeAgo(r.verifiedNoteAt, now) }}</template>
             </span>
+            <!-- the wali says "bukan anak saya": messages to them stopped, a teacher decides -->
+            <div v-for="d in r.disputes || []" :key="d.waliId" class="wv-dispute">
+              <p>
+                <strong>{{ relationLabel(d.relation) }} {{ displayPhone(d.phone) }}</strong> menyatakan ini bukan anaknya<template v-if="d.at"> · {{ timeAgo(d.at, now) }}</template>. Kabar ke nomor ini sudah berhenti.
+                <template v-if="d.note"><br />Nama anaknya menurut wali: "{{ d.note }}"</template>
+              </p>
+              <div v-if="canAct(r.classId)" class="wv-actions">
+                <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreDispute(r, d)">Tautkan lagi</button>
+                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="openUnlink('dispute', r, d)">Lepas tautan</button>
+              </div>
+            </div>
+            <span v-if="r.nameCheck" class="wv-sub wv-namecheck">Formulir diisi atas nama "{{ r.nameCheck }}"</span>
             <span v-if="routingText(r)" class="wv-sub wv-routing" :class="{ 'is-admin': r.routing.status === 'escalated' }">{{ routingText(r) }}</span>
           </div>
           <div class="wv-row-side">
@@ -169,6 +181,8 @@
             </span>
             <span v-if="r.verifiedNote" class="wv-pill is-warn">Perlu dibenahi</span>
             <span v-if="r.hasPendingIdentity" class="wv-pill is-warn">Ubah identitas</span>
+            <span v-if="r.disputes?.length" class="wv-pill is-danger">Bukan anaknya</span>
+            <span v-else-if="r.nameCheck" class="wv-pill is-danger">Cek nama</span>
             <div class="wv-actions">
               <button v-if="canAct(r.classId) && r.guardians.length < 2" type="button" class="wv-btn wv-btn-ghost" @click="makeCode(r)">
                 <LineIcon name="link" :size="16" /> Kode
@@ -181,6 +195,9 @@
               </button>
               <button v-if="r.profileStatus === 'empty' && r.guardians.length && canAct(r.classId)" type="button" class="wv-btn wv-btn-ghost" @click="openGuardians(r)">
                 Kelola wali
+              </button>
+              <button v-if="r.canRestoreForm && canAct(r.classId)" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreForm(r)">
+                Kembalikan formulir
               </button>
               <button v-if="r.profileStatus !== 'empty'" type="button" class="wv-btn wv-btn-primary" @click="openReview(r)">
                 Tinjau
@@ -312,6 +329,7 @@
       </div>
     </Teleport>
 
+    <UnlinkWaliSheet v-if="unlinkFor" v-bind="unlinkFor" @close="unlinkFor = null" @done="afterUnlink" />
     <LinkWaliSheet v-if="linkFor" :santri="linkFor" @close="linkFor = null" @linked="load({ quiet: true })" />
 
     <!-- code for one santri -->
@@ -404,7 +422,7 @@
                   <strong>{{ relationLabel(g.relation) }} · {{ displayPhone(g.phone) }}</strong>
                   <span class="wv-sub">{{ g.via === 'staff' ? 'Ditautkan pengurus' : `Tertaut lewat ${g.via === 'code' ? 'kode slip' : 'pengajuan'}` }}</span>
                 </div>
-                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="unlink(g, guardianSheet)">Lepas tautan</button>
+                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="openUnlink('unlink', guardianSheet, g)">Lepas tautan</button>
               </li>
             </ul>
             <p v-else class="wv-empty">Belum ada wali tertaut.</p>
@@ -438,6 +456,15 @@
               <div v-if="review.canVerify" class="wv-request-actions">
                 <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="decideIdentity(false)">Tolak</button>
                 <button type="button" class="wv-btn wv-btn-primary" :disabled="busy" @click="decideIdentity(true)">Setujui</button>
+              </div>
+            </div>
+
+            <!-- the form's name is not this santri's: perhaps the wrong family filled it in -->
+            <div v-if="review.nameCheck" class="wv-note is-danger wv-stack" role="note">
+              <span>Formulir ini diisi atas nama <strong>{{ review.nameCheck }}</strong>, sedangkan santrinya <strong>{{ review.santri.name }}</strong>. Bisa jadi salah tautan.</span>
+              <div v-if="review.canUnlink" class="wv-request-actions">
+                <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="acceptName">Sudah dicek, benar</button>
+                <button v-if="review.canVerify" type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="openUnlink('clear', review)">Salah orang</button>
               </div>
             </div>
 
@@ -496,12 +523,15 @@
                     <span>{{ relationLabel(g.relation) }} · WA {{ displayPhone(g.phone) }}</span>
                     <span class="wv-sub">{{ g.via === 'staff' ? 'ditautkan pengurus' : `lewat ${g.via === 'code' ? 'kode' : 'pengajuan'}` }}</span>
                   </div>
-                  <button v-if="review.canUnlink" type="button" class="wv-link is-danger" :disabled="busy" @click="unlink(g)">Lepas</button>
+                  <button v-if="review.canUnlink" type="button" class="wv-link is-danger" :disabled="busy" @click="openUnlink('unlink', review, g)">Lepas</button>
                 </li>
               </ul>
               <p v-else class="wv-sub">Belum ada wali tertaut.</p>
               <button v-if="review.canVerify && review.profile.hasKkPhoto" type="button" class="wv-btn wv-btn-ghost" @click="openKk">Lihat foto KK</button>
               <p v-else-if="!review.profile.hasKkPhoto" class="wv-sub">Foto KK tidak diunggah.</p>
+              <button v-if="review.canVerify && !review.nameCheck && review.profile.status !== 'empty'" type="button" class="wv-link is-danger" :disabled="busy" @click="openUnlink('clear', review)">
+                Formulir ini milik santri lain? Kosongkan atau pindahkan
+              </button>
             </div>
 
             <template v-if="review.canVerify && ['submitted', 'needs_fix', 'verified'].includes(review.profile.status)">
@@ -511,6 +541,9 @@
                   <input v-model="syncName" type="checkbox" /> Pakai nama "{{ valueAt(review.profile.data, 'santri.namaLengkap') }}" sebagai nama santri di sistem
                   (ikut berubah di absensi, nilai, dan tabungan)
                 </label>
+                <p v-if="syncName && review.nameCheck" class="wv-note is-danger" role="alert">
+                  Dua nama ini sangat berbeda. Kalau formulirnya milik anak lain, nama santri akan tertukar.
+                </p>
                 <p class="wv-sub">
                   <template v-if="review.profile.status === 'verified'">
                     Gunakan tombol di bawah hanya bila status Terverifikasi perlu dicabut menjadi <strong>Perlu diperbaiki</strong>, atau untuk menyinkronkan ulang nama santri.
@@ -546,6 +579,8 @@ import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import LinkWaliSheet from '@/components/santri/LinkWaliSheet.vue'
+import UnlinkWaliSheet from '@/components/santri/UnlinkWaliSheet.vue'
+import { sameName } from '@/utils/nameMatch'
 import { useDialog } from '@/composables/useDialog'
 import { useWaliBadge } from '@/composables/useWaliBadge'
 import PageSkeleton from '@/components/PageSkeleton.vue'
@@ -563,6 +598,7 @@ const STATUS_FILTERS = [
   { value: 'unlinked', label: 'Belum tertaut' },
   { value: 'remind', label: 'Perlu diingatkan' },
   { value: 'tocheck', label: 'Menunggu dicek' },
+  { value: 'linkcheck', label: 'Cek tautan' },
   { value: 'needs_fix', label: 'Perlu diperbaiki' },
   { value: 'verified', label: 'Terverifikasi' },
 ]
@@ -602,7 +638,8 @@ const slipError = ref('')
 const review = ref(null)
 const guardianSheet = ref(null)
 const fixNote = ref('')
-const syncName = ref(true)
+const syncName = ref(false) // off: the santri's name changes only when someone asks for it
+const unlinkFor = ref(null) // props of UnlinkWaliSheet
 const reviewError = ref('')
 const verifiedNoteInput = ref('')
 const verifiedNoteError = ref('')
@@ -673,6 +710,8 @@ const matchStatus = (r, f) => {
   if (f === 'all') return true
   if (f === 'unlinked') return r.guardians.length === 0
   if (f === 'remind') return needsReminder(r)
+  // the wali says it is not their child, or the form carries another name
+  if (f === 'linkcheck') return !!(r.disputes?.length || r.nameCheck)
   if (f === 'tocheck') return r.profileStatus === 'submitted' || r.hasPendingIdentity
   return r.profileStatus === f
 }
@@ -1021,6 +1060,25 @@ function candidatesFor(q) {
   const score = (r) => words.filter((w) => r.name.toLowerCase().includes(w)).length
   return [...list].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))
 }
+async function confirmLink(q) {
+  const s = rows.value.find((r) => r.santriId === choice.value[q.id])
+  if (!s) return false
+  const differs = !sameName(q.childName, s.name)
+  const otherClass = q.classId && s.classId && q.classId !== s.classId
+  return ask({
+    title: differs ? 'Namanya berbeda!' : 'Sudah orang yang benar?',
+    message: differs
+      ? `Wali menulis "${q.childName}", tapi yang dipilih ${s.name}. Kalau salah, wali ini menerima kabar anak orang lain.`
+      : 'Wali ini akan bisa melihat data ananda dan menerima kabarnya.',
+    tone: differs ? 'danger' : 'default',
+    groups: [
+      { label: 'Ditulis wali', tone: differs ? 'danger' : '', items: [q.childName, q.classId ? levelName(q.classId) : 'Jilid tidak diisi', `${relationLabel(q.relation)} ${q.waliName || ''} ${displayPhone(q.phone)}`.replace(/\s+/g, ' ')] },
+      { label: 'Ditautkan ke', tone: differs ? 'danger' : '', items: [s.name, `${levelName(s.classId)}${otherClass ? ' (beda jilid)' : ''}`, s.guardians.length ? `Wali saat ini: ${s.guardians.map((g) => `${relationLabel(g.relation)} ${displayPhone(g.phone)}`).join(', ')}` : 'Belum ada wali'] },
+    ],
+    confirmText: differs ? 'Sudah dicek, tautkan' : 'Ya, tautkan',
+    cancelText: 'Periksa lagi',
+  })
+}
 async function decide(q, approve) {
   let reason = ''
   if (!approve) {
@@ -1033,9 +1091,11 @@ async function decide(q, approve) {
     })
     if (reason === null) return
   }
+  // who is linked to whom, side by side, before anything is saved (a parent was once linked to another child this way)
+  if (approve && !(await confirmLink(q))) return
   busy.value = true
   try {
-    await api.post(`/wali/admin/link-requests/${q.id}/decide`, { approve, santriId: choice.value[q.id], reason })
+    await api.post(`/wali/admin/link-requests/${q.id}/decide`, { approve, santriId: choice.value[q.id], reason, confirmName: approve })
     showSuccess(approve ? 'Wali sudah ditautkan, dikabari lewat WA' : 'Pengajuan ditolak, wali dikabari lewat WA')
     await load({ quiet: true })
   } catch (err) {
@@ -1063,7 +1123,7 @@ async function openReview(r) {
   fixNote.value = ''
   verifiedNoteInput.value = ''
   verifiedNoteError.value = ''
-  syncName.value = true
+  syncName.value = false
   try {
     const { data } = await api.get(`/wali/admin/santri/${r.santriId}`, { cache: false })
     review.value = data
@@ -1103,10 +1163,19 @@ async function clearVerifiedNote() {
   }
 }
 async function decideReview(decision) {
+  const rename = decision === 'verified' && nameDiffers.value && syncName.value
+  const veryDifferent = rename && !!review.value.nameCheck
+  if (veryDifferent && !(await ask({
+    title: 'Ganti nama santri?',
+    message: `${review.value.santri.name} akan bernama "${valueAt(review.value.profile.data, 'santri.namaLengkap')}" di absensi, nilai, dan tabungan. Dua nama ini sangat berbeda: pastikan formulirnya memang milik anak ini.`,
+    tone: 'danger',
+    confirmText: 'Ya, ganti nama',
+    cancelText: 'Periksa lagi',
+  }))) return
   busy.value = true
   reviewError.value = ''
   try {
-    const { data } = await api.post(`/wali/admin/santri/${review.value.santri.id}/review`, { decision, note: fixNote.value, syncName: nameDiffers.value && syncName.value })
+    const { data } = await api.post(`/wali/admin/santri/${review.value.santri.id}/review`, { decision, note: fixNote.value, syncName: rename, confirmName: veryDifferent })
     review.value = null
     showSuccess(decision === 'verified'
       ? (data?.sync?.name ? `Data terverifikasi, wali dikabari lewat WA. Nama santri sekarang "${data.sync.name}".` : 'Data terverifikasi, wali dikabari lewat WA')
@@ -1120,9 +1189,17 @@ async function decideReview(decision) {
   }
 }
 async function decideIdentity(approve) {
+  const newName = approve ? review.value.profile.pendingIdentity?.['santri.namaLengkap'] : ''
+  if (newName && !sameName(newName, review.value.santri.name) && !(await ask({
+    title: 'Nama baru sangat berbeda',
+    message: `${review.value.santri.name} akan bernama "${newName}" di absensi, nilai, dan tabungan. Pastikan perubahan ini memang untuk anak ini.`,
+    tone: 'danger',
+    confirmText: 'Ya, setujui',
+    cancelText: 'Periksa lagi',
+  }))) return
   busy.value = true
   try {
-    const { data } = await api.post(`/wali/admin/santri/${review.value.santri.id}/identity`, { approve, syncName: approve })
+    const { data } = await api.post(`/wali/admin/santri/${review.value.santri.id}/identity`, { approve, syncName: !!newName })
     review.value = null
     showSuccess(approve ? 'Perubahan identitas disetujui, wali dikabari lewat WA' : 'Perubahan identitas ditolak, wali dikabari lewat WA')
     if (data?.sync?.nameSkipped) showWarning(data.sync.nameSkipped)
@@ -1141,35 +1218,78 @@ async function openKk() {
     showError(err.response?.data?.error || 'Foto KK tidak bisa dibuka')
   }
 }
-async function unlink(g, sheetTarget = null) {
-  const santriId = sheetTarget ? sheetTarget.santriId : review.value?.santri?.id
-  const santriName = sheetTarget ? sheetTarget.name : review.value?.santri?.name
-  const hasFilledData = sheetTarget ? sheetTarget.profileStatus !== 'empty' : review.value?.profile?.status !== 'empty'
-  if (!santriId) return
-  const ok = await ask({
-    title: 'Lepas tautan wali?',
-    message: `${relationLabel(g.relation)} (WA ${displayPhone(g.phone)}) tidak lagi terhubung dengan ${santriName} dan akan dikabari otomatis lewat WA bot TPQ.${hasFilledData ? ' Data yang sudah diisi tetap tersimpan.' : ' Setelah dilepas, santri bisa dibuatkan kode baru untuk wali yang sebenarnya.'}`,
-    tone: 'danger',
-    confirmText: 'Lepas tautan',
-  })
-  if (!ok) return
+// Letting a wali go / emptying a form of the wrong family: the sheet asks why, and what happens to the form.
+// The detail is read first: only the server knows whether a form is there, who filled it in, and who may empty it.
+async function openUnlink(mode, target, g = null) {
+  const santriId = target.santriId || target.santri?.id
+  if (!santriId || busy.value) return
   busy.value = true
   try {
-    await api.delete(`/wali/admin/guardians/${santriId}/${g.waliId}`)
-    if (sheetTarget && guardianSheet.value) {
-      const next = guardianSheet.value.guardians.filter((x) => x.waliId !== g.waliId)
-      guardianSheet.value = next.length ? { ...guardianSheet.value, guardians: next } : null
+    const { data } = await api.get(`/wali/admin/santri/${santriId}`, { cache: false })
+    const others = (data.guardians || []).some((x) => x.waliId !== g?.waliId)
+    unlinkFor.value = {
+      mode,
+      santri: { santriId, name: data.santri.name },
+      guardian: g,
+      hasForm: data.profile.status !== 'empty',
+      formName: valueAt(data.profile.data, 'santri.namaLengkap'),
+      filledByThis: !!g && (!data.filledBy || data.filledBy === g.waliId),
+      others: mode !== 'clear' && others,
+      canDecide: !!data.canVerify,
+      candidates: rows.value.filter((r) => r.profileStatus === 'empty' && canAct(r.classId)).map((r) => ({ santriId: r.santriId, name: r.name, classId: r.classId })),
     }
-    if (review.value && review.value.santri.id === santriId) {
-      review.value = { ...review.value, guardians: review.value.guardians.filter((x) => x.waliId !== g.waliId) }
-    }
-    showSuccess('Tautan wali dilepas, wali dikabari lewat WA')
-    load({ quiet: true })
   } catch (err) {
-    showError(err.response?.data?.error || 'Gagal melepas tautan')
+    showError(err.response?.data?.error || 'Data belum bisa dibuka')
   } finally {
     busy.value = false
   }
+}
+async function afterUnlink() {
+  const { mode, guardian, santri } = unlinkFor.value || {}
+  if (guardianSheet.value) {
+    const next = guardianSheet.value.guardians.filter((x) => x.waliId !== guardian?.waliId)
+    guardianSheet.value = next.length ? { ...guardianSheet.value, guardians: next } : null
+  }
+  if (review.value && review.value.santri.id === santri?.santriId) {
+    if (mode === 'clear') review.value = null
+    else await openReview({ santriId: santri.santriId })
+    if (review.value?.profile?.status === 'empty') review.value = null
+  }
+  load({ quiet: true })
+}
+async function run(fn, done, fail) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await fn()
+    showSuccess(done)
+    await load({ quiet: true })
+  } catch (err) {
+    showError(err.response?.data?.error || fail)
+  } finally {
+    busy.value = false
+  }
+}
+async function restoreDispute(r, d) {
+  const ok = await ask({
+    title: 'Tautkan lagi?',
+    message: `${relationLabel(d.relation)} ${displayPhone(d.phone)} menyatakan ${r.name} bukan anaknya. Tautkan lagi hanya bila sudah dipastikan ke walinya. Nomor ini dikabari lewat WA.`,
+    confirmText: 'Tautkan lagi',
+  })
+  if (ok) await run(() => api.post(`/wali/admin/disputes/${r.santriId}/${d.waliId}/decide`, { action: 'restore' }), 'Wali tertaut lagi, dikabari lewat WA', 'Belum bisa ditautkan lagi')
+}
+async function restoreForm(r) {
+  const ok = await ask({
+    title: 'Kembalikan formulir?',
+    message: `Isian ${r.name} yang dikosongkan akan kembali dan perlu dicek lagi. Foto KK tidak ikut kembali.`,
+    confirmText: 'Kembalikan',
+  })
+  if (ok) await run(() => api.post(`/wali/admin/santri/${r.santriId}/profile/restore`), 'Formulir dikembalikan', 'Formulir belum bisa dikembalikan')
+}
+async function acceptName() {
+  const id = review.value.santri.id
+  await run(() => api.post(`/wali/admin/santri/${id}/name-ok`), 'Ditandai sudah dicek', 'Belum tersimpan')
+  if (review.value?.santri.id === id) review.value = { ...review.value, nameCheck: '' }
 }
 
 // /dashboard/wali-santri?santri=ID (from Kelola Santri): open that santri right away
@@ -1929,6 +2049,22 @@ textarea.wv-input {
   margin-bottom: 14px;
 }
 
+.wv-dispute {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #f3b9b2;
+  background: #fdecea;
+  color: #7a1710;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.wv-dispute p { margin: 0; }
+.wv-dispute .wv-actions { justify-content: flex-start; }
+.wv-namecheck { color: #8e1b12; font-weight: 600; }
+.wv-stack { display: grid; gap: 10px; }
 .wv-note.is-danger {
   background: #fdecea;
   color: #7a1810;

@@ -14,7 +14,7 @@ test("AdminWaliView: empty-profile rows with linked guardians expose Kelola wali
   assert.ok(has(v, `@click="openGuardians(r)"`));
   assert.ok(has(v, `v-if="review.canUnlink"`), "review modal uses server canUnlink (admin + jilid guru), not admin-only");
   assert.ok(!has(v, `<button v-if="isAdmin" type="button" class="wv-link is-danger" @click="unlink(g)">`), "old admin-only unlink guard replaced");
-  assert.ok(has(v, "'Tautan wali dilepas, wali dikabari lewat WA'"));
+  assert.ok(has(read("src/components/santri/UnlinkWaliSheet.vue"), "Tautan wali dilepas, wali dikabari lewat WA."));
 });
 
 test("AdminWaliView: verified data supports sending and resolving an advisory note without downgrading verified status", () => {

@@ -62,6 +62,12 @@
         </router-link>
       </template>
 
+      <!-- "Bukan anak saya", waiting for the teacher -->
+      <div v-for="d in disputes" :key="d.santriId" class="w-note is-warn dispute-note">
+        <span>Bapak/Ibu memberi tahu bahwa <strong>{{ d.name }}</strong> bukan anaknya. Kabarnya sudah dihentikan, sedang dicek ustadz/ustadzah.</span>
+        <router-link :to="`/wali/bukan-anak/${d.santriId}`">Batalkan</router-link>
+      </div>
+
       <!-- No child linked yet: one obvious way in - the code on the paper slip ("pengkinian data").
            (A new family registering is switched off for now: utils/waliFeatures.js.) -->
       <div v-if="!santri.length" class="start">
@@ -223,6 +229,7 @@
             <router-link :to="`/wali/santri/${s.santriId}`" class="w-btn w-btn-primary">{{ actionLabel(s) }}</router-link>
           </div>
           <p v-if="s.hasPendingIdentity" class="w-note is-warn child-note">Perubahan identitas sedang dicek pengurus TPQ.</p>
+          <router-link :to="`/wali/bukan-anak/${s.santriId}`" class="not-mine" :aria-label="`${s.name} bukan anak Bapak/Ibu?`">Bukan anak Bapak/Ibu?</router-link>
         </article>
 
         <!-- Secondary utilities: calmer hierarchy below the children -->
@@ -300,6 +307,7 @@ const loading = computed(() => me.loading.value)
 const loadError = computed(() => saveError.value || me.error.value)
 const wali = computed(() => me.data.value?.wali || null)
 const santri = computed(() => me.data.value?.santri || [])
+const disputes = computed(() => me.data.value?.disputes || [])
 const requests = computed(() => me.data.value?.requests || [])
 // accepted: the child is under Ananda now; cancelled by the parent themselves: nothing to show (a failure: none shown)
 const registrations = computed(() =>
@@ -402,6 +410,9 @@ onMounted(() => refreshAnnouncements({ force: true }))
 </script>
 
 <style scoped>
+.not-mine { display: inline-flex; align-items: center; min-height: 44px; color: #5b6b62; font-size: 0.82rem; text-decoration: underline; text-underline-offset: 3px; }
+.dispute-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px; }
+.dispute-note a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 700; }
 .home-head {
   margin-bottom: 14px;
 }

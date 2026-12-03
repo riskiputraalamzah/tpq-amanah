@@ -418,6 +418,8 @@ const routes = [
     children: [
       { path: "", name: "WaliHome", component: () => import("../views/wali/WaliHome.vue") },
       // the forms hide the bottom navigation (they have their own bar at the bottom)
+      // "Ini bukan anak saya": from the child's card and the kabar alfa on WhatsApp
+      { path: "bukan-anak/:santriId", name: "WaliNotMine", component: () => import("../views/wali/WaliNotMine.vue"), meta: { hideNav: true } },
       { path: "tautkan", name: "WaliLink", component: () => import("../views/wali/WaliLink.vue"), meta: { hideNav: true } },
       { path: "santri/:santriId", name: "WaliSantriForm", component: () => import("../views/wali/WaliSantriForm.vue"), meta: { hideNav: true } },
       { path: "izin", name: "WaliIzinPick", component: () => import("../views/wali/WaliIzinPick.vue") },
