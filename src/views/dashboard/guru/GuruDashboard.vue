@@ -22,14 +22,7 @@
           <ul v-else class="gd-tasks">
             <!-- a coordinator: a sesi going on that nobody opened (15 minutes after its start) -->
             <li v-for="x in d.noPj || []" :key="x.slot">
-              <router-link :to="`/dashboard/absen-santri?date=${x.date}&slot=${x.slot}`" class="gd-task is-todo">
-                <span class="gd-task-mark" aria-hidden="true"><LineIcon name="users" :size="18" :stroke="2.4" /></span>
-                <span class="gd-task-text">
-                  <strong>Sesi {{ x.sesi }} belum punya PJ Absen</strong>
-                  <small>Ingatkan guru yang hadir untuk membuka absen</small>
-                </span>
-                <span class="gd-go" aria-hidden="true">›</span>
-              </router-link>
+              <PjMissingCard :item="x" :can-be-pj="!isOnLeave" @changed="load(true, { silent: true })" />
             </li>
             <li>
               <router-link to="/dashboard/attendance" class="gd-task" :class="d.tasks.attendance.done ? 'is-done' : 'is-todo'">
@@ -157,6 +150,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import LineIcon from '@/components/LineIcon.vue'
+import PjMissingCard from '@/components/absen/PjMissingCard.vue'
 import { useStickySide } from '@/composables/useStickySide'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']

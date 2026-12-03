@@ -75,7 +75,7 @@ watch(
   () => props.open,
   (v) => {
     if (v) {
-      reason.value = ''
+      reason.value = props.pj?.absent ? `PJ tercatat ${props.pj.absent}` : ''
       error.value = ''
     }
   },

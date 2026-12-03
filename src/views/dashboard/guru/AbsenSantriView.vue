@@ -258,7 +258,9 @@
       </p>
       <p v-if="!sheet.canEdit && !showOpenCard" class="as-note is-warn" role="status">
         {{ sheet.reason }}
-        <router-link v-if="/absen kehadiran/.test(sheet.reason)" to="/dashboard/attendance" class="as-inline-link">Buka Absensi</router-link>
+        <router-link v-if="sheet.selfAbsent || /absen kehadiran/.test(sheet.reason)" to="/dashboard/attendance" class="as-inline-link">
+          {{ sheet.selfAbsent ? 'Ternyata datang? Buka Absensi' : 'Buka Absensi' }}
+        </router-link>
       </p>
 
       <!-- PJ Absen: the first teacher who opens today's sesi answers for its roll call (backend absen_pj_service.js) -->
@@ -275,11 +277,14 @@
       />
       <!-- no PJ yet, but a KBM of this sesi was saved: its jilid is recorded and answered for by that teacher -->
       <p v-if="kbmDoneNote" class="as-note" role="status">{{ kbmDoneNote }}</p>
-      <section v-if="sheet.pj" class="as-pj" :class="{ 'is-me': isMePj }" role="status">
+      <section v-if="sheet.pj" class="as-pj" :class="{ 'is-me': isMePj, 'is-absent': sheet.pj.absent }" role="status">
         <span class="as-pj-ico" aria-hidden="true">PJ</span>
         <span class="as-pj-text">
-          <strong>PJ Absen {{ slotLabel }}: {{ sheet.pj.guruName }}<template v-if="isMePj"> (Antum)</template></strong>
-          <span class="as-pj-meta">
+          <strong>{{ sheet.pj.absent ? 'PJ perlu diganti' : `PJ Absen ${slotLabel}` }}: {{ sheet.pj.guruName }}<template v-if="isMePj"> (Antum)</template></strong>
+          <span v-if="sheet.pj.absent" class="as-pj-meta">
+            tercatat {{ sheet.pj.absent }}. {{ canTakeOver ? 'Mohon salah satu guru yang hadir mengambil alih.' : 'Menunggu guru yang hadir mengambil alih.' }}
+          </span>
+          <span v-else class="as-pj-meta">
             sejak {{ clockOf(sheet.pj.since) }}<template v-if="sheet.pj.earlyHelp"> · membantu dari sesi lain</template><template v-if="pjTakenFrom"> · mengambil alih dari {{ pjTakenFrom }}</template>
           </span>
         </span>
@@ -2365,6 +2370,12 @@ onBeforeUnmount(() => {
   background: linear-gradient(135deg, #fffaf0 0%, #f3faf6 100%);
 }
 
+.as-pj.is-absent {
+  border-color: #f3b9b2;
+  background: #fdf3f1;
+}
+.as-pj.is-absent .as-pj-ico { background: #9b1c1c; }
+.as-pj.is-absent .as-pj-take { border-color: #0a5c40; background: #0a5c40; color: #fff; }
 .as-pj-ico {
   flex: none;
   display: grid;

@@ -83,5 +83,8 @@ test("KBM form asks for the PJ first (hold, or only the own jilid), and the KBM 
   assert.ok(has(kbm, "<PjHoldFx />"));
   assert.ok(has(open, "Hanya isi {{ levelName }}"));
   assert.ok(has(view, "Jilid lain menunggu PJ Absen."));
-  assert.ok(has(read("views/dashboard/guru/GuruDashboard.vue"), "belum punya PJ Absen"));
+  assert.ok(has(read("views/dashboard/guru/GuruDashboard.vue"), "<PjMissingCard"));
+  assert.ok(has(read("views/dashboard/admin/AdminDashboard.vue"), "<PjMissingCard"));
+  assert.ok(has(read("components/absen/PjMissingCard.vue"), "belum punya PJ Absen"));
+  assert.ok(has(read("components/absen/PjMissingCard.vue"), "/santri-presence/pj/remind"));
 });

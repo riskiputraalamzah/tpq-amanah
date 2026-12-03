@@ -16,11 +16,14 @@
         <!-- 1. what waits -->
         <section class="ad-card" aria-labelledby="ad-act">
           <h2 id="ad-act" class="ad-title">Perlu ditindaklanjuti</h2>
-          <div v-if="!actions.length" class="ad-allgood">
+          <div v-if="!actions.length && !d.noPj?.length" class="ad-allgood">
             <span class="ad-allgood-icon" aria-hidden="true"><LineIcon name="check" :size="20" :stroke="3" /></span>
             <p><strong>Semua beres.</strong> Tidak ada yang menunggu Antum saat ini.</p>
           </div>
-          <ul v-else class="ad-actions">
+          <div v-if="d.noPj?.length" class="ad-nopj">
+            <PjMissingCard v-for="x in d.noPj" :key="x.slot" :item="x" admin @changed="load(true)" />
+          </div>
+          <ul v-if="actions.length" class="ad-actions">
             <li v-for="a in actions" :key="a.key">
               <router-link :to="a.to" class="ad-action" :class="`is-${a.tone}`">
                 <span class="ad-action-count">{{ a.count }}</span>
@@ -198,6 +201,7 @@ import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import LineIcon from '@/components/LineIcon.vue'
 import { formatRupiah } from '@/utils/money'
+import PjMissingCard from '@/components/absen/PjMissingCard.vue'
 import { useStickySide } from '@/composables/useStickySide'
 
 const SESI = [
@@ -217,7 +221,8 @@ const d = ref(null)
 // + new comments on Dokumentasi: kept per account (not in the shared, cached dashboard answer), same count as the menu
 const { count: newComments, refresh: refreshComments } = useGalleryCommentBadge()
 const actions = computed(() => [
-  ...(d.value?.actions || []),
+  // a sesi without PJ is shown with its own buttons (PjMissingCard)
+  ...(d.value?.actions || []).filter((a) => !d.value.noPj || !String(a.key).startsWith('tanpa-pj-')),
   ...(newComments.value
     ? [{ key: 'komentar', count: newComments.value, label: 'komentar baru di Dokumentasi', sub: 'Ucapan dan doa dari wali; balas atau hapus bila perlu', to: '/dashboard/dokumentasi?tab=komentar', tone: 'info' }]
     : []),
@@ -434,6 +439,12 @@ onBeforeUnmount(() => {
 }
 
 /* 1. actions */
+.ad-nopj {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
 .ad-actions {
   margin: 0;
   padding: 0;
