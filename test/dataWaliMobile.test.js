@@ -51,3 +51,26 @@ test("checking data is not an alarm: no red buttons, links or pills; red is for 
   for (const tag of template.match(/<[a-z-]+[^>]*is-danger[^>]*>/g) || []) assert.ok(/role="alert"/.test(tag), tag);
   assert.ok(has(squash(raw("src/utils/santriProfile.js")), "needs_fix: { label: 'Perlu diperbaiki', tone: 'warn' }"));
 });
+
+test("what waits is never hidden: menunggu wali / admin by name, the other jilid for Semua jilid, and no false Semua beres", () => {
+  assert.ok(has(v, "title: 'Menunggu wali'") && has(v, "title: 'Menunggu admin'"));
+  assert.ok(has(v, "if (isAdmin.value || !seesAll.value || !scope.value) return []"), "only a guru given Semua jilid");
+  assert.ok(has(v, "if (!waits && !away) return 'Semua beres. Tidak ada yang perlu ditindak.'"));
+  assert.ok(has(v, "Jilid lain · hanya dipantau"));
+  assert.ok(has(v, "{{ seesAll ? 'Semua jilid' : 'Jilid saya' }}"));
+});
+
+test("a verified form with a correction asked is followed up: waiting first, then Ingatkan", () => {
+  assert.ok(has(v, "(REMIND_STATUSES.includes(r.profileStatus) || noteOpen(r))"));
+  assert.ok(has(v, "noteOpen(r) ? timeOf(r.verifiedNoteAt) : 0)"));
+  assert.ok(has(v, "status: noteOpen(remind.value) ? 'verified_note' : remind.value.profileStatus"));
+  assert.ok(has(v, "{ value: 'note', label: 'Perlu dibenahi' }"));
+});
+
+test("the list says the same as the tasks: no tick without a wali; who handles a jilid that is only looked at", () => {
+  const state = v.slice(v.indexOf(squash("function rowState(r)")), v.indexOf(squash("const waliText")));
+  assert.ok(state.indexOf("label:'Belumtertaut'") < state.indexOf("ok:true"), "unlinked before the tick");
+  assert.ok(has(v, "Lepas tautan</button>"));
+  assert.ok(has(v, "Menautkan, melepas tautan, dan verifikasi dilakukan {{ handledBy(detailClass) }}."));
+  assert.ok(has(v, 'v-if="detailRow.canRestoreForm && canDecide(detailRow.classId)"'), "never a button the server refuses");
+});

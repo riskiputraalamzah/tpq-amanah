@@ -147,6 +147,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import LineIcon from '@/components/LineIcon.vue'
 import { useToast } from '@/composables/useToast'
@@ -163,7 +164,7 @@ const scopesLoaded = ref(false)
 const loading = ref(true)
 const loadError = ref('')
 const saving = ref(false)
-const filter = ref('')
+const filter = ref(useRoute().query.saring === 'jilid' ? 'jilid' : '') // from Beranda: who has no jilid yet
 const search = ref('')
 
 async function fetchTeachers() {

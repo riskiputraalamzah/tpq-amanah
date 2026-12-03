@@ -184,6 +184,13 @@ export function reminderMessage({ santriName, status, note = '', siteUrl, sender
       'Mohon diperbaiki lalu dikirim lagi lewat:',
       link,
     ],
+    verified_note: [
+      'Data ananda sudah terverifikasi, namun masih ada yang perlu dibenahi:',
+      note ? `_${note}_` : '',
+      '',
+      'Mohon diperbarui lewat:',
+      link,
+    ],
   }[status] || []
   return [
     `Assalamu'alaikum Bapak/Ibu wali dari *${santriName}*.`,

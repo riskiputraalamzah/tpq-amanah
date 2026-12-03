@@ -23,8 +23,8 @@ export const RELEASES = [
     roles: ['admin', 'guru'],
     topics: { admin: 'data-wali', guru: 'data-wali' },
     points: {
-      admin: ['Tab "Perlu tindakan" berisi yang harus dikerjakan, satu tombol per santri', 'Ketuk nama santri: wali tertaut dan "Riwayat proses" dari terdaftar sampai terverifikasi', 'Cetak slip, Export Excel, dan Kabar alfa ada di tombol ⋯ (HP) atau di kanan atas (laptop)'],
-      guru: ['Tab "Perlu tindakan" berisi yang harus Antum kerjakan, satu tombol per santri', 'Ketuk nama santri: wali tertaut dan "Riwayat proses" dari terdaftar sampai terverifikasi', 'Cetak slip kode ada di tombol ⋯'],
+      admin: ['Tab "Perlu tindakan" berisi yang harus dikerjakan, satu tombol per santri', 'Ketuk nama santri: wali tertaut dan "Riwayat proses" dari terdaftar sampai terverifikasi', 'Cetak slip, Export Excel, dan Kabar alfa ada di tombol ⋯ (HP) atau di kanan atas (laptop)', 'Beranda memberi tahu guru yang belum ditetapkan jilidnya'],
+      guru: ['Tab "Perlu tindakan" berisi yang harus Antum kerjakan, satu tombol per santri', 'Ketuk nama santri: wali tertaut dan "Riwayat proses" dari terdaftar sampai terverifikasi', 'Cetak slip kode ada di tombol ⋯; "Lepas tautan" ada setelah nama santri diketuk', 'Akses "Semua jilid": yang tertunda di jilid lain ikut terlihat, beserta gurunya'],
     },
   },
   {
@@ -420,14 +420,18 @@ const DATA_WALI = {
     'Tombol ⋯ di kanan atas: cetak slip kode. Admin juga Export Excel dan Kabar alfa; di laptop tombolnya langsung terlihat.',
   ],
   tips: [
-    'Wali yang baru dikabari tidak muncul lagi di "Perlu diingatkan" selama 3 hari.',
-    'Data terverifikasi tetapi ada yang kurang: buka santrinya, tab "Data ananda", lalu kirim pesan di "Ada yang perlu dibenahi?". Statusnya tetap terverifikasi.',
+    'Wali yang baru dikabari ada di lipatan "Menunggu wali". Setelah 3 hari pindah ke "Perlu diingatkan".',
+    'Melepas wali: ketuk nama santri, lalu "Lepas tautan" di bagian Wali tertaut. Hanya guru jilidnya dan admin.',
+    'Diberi akses "Semua jilid"? Yang masih tertunda di jilid lain ada di "Jilid lain", beserta gurunya. Hanya untuk dipantau.',
+    'Jilid belum ditetapkan admin? Data yang dikirim wali ada di "Menunggu admin", karena verifikasinya masih oleh admin.',
+    'Data terverifikasi tetapi ada yang kurang: buka santrinya, tab "Data ananda", lalu kirim pesan di "Ada yang perlu dibenahi?". Statusnya tetap terverifikasi, dan bila 3 hari belum diperbarui muncul tombol "Ingatkan".',
     'Santri lama: riwayat sebelum pembaruan ini diambil dari catatan yang ada, jadi bisa lebih ringkas.',
   ],
   shots: [
     shot('guru-data-wali', '① yang perlu tindakan ② semua santri ③ satu tombol per santri'),
     shot('guru-data-wali-periksa', '① minta perbaikan ② verifikasi'),
     shot('guru-data-wali-riwayat', 'Riwayat proses sampai terverifikasi'),
+    shot('guru-data-wali-pantau', 'Tugas beres; yang menunggu dan jilid lain tetap terlihat'),
   ],
 }
 

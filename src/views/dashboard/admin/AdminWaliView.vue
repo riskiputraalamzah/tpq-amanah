@@ -24,11 +24,13 @@
       Jilid yang Antum ampu belum diatur admin dan belum ada riwayat KBM. Minta admin mengaturnya di menu Kelola Pengajar.
     </p>
     <p v-else-if="scope && !isAdmin && scope.source === 'feature'" class="wv-note wv-scope">
-      Antum diberi akses ke <strong>semua jilid</strong> oleh admin. NIK, KK, lepas tautan, dan verifikasi data hanya untuk jilid yang Antum ampu; Antum tetap bisa mengirim pesan pembenahan untuk data terverifikasi.
+      <template v-if="actIds.length">Tugas Antum: <strong>{{ actLabel }}</strong>. Jilid lain hanya dilihat, kecuali mengirim pesan pembenahan untuk data terverifikasi.</template>
+      <template v-else>Antum melihat <strong>semua jilid</strong>, tetapi belum mengampu jilid. Yang bisa dilakukan: mengirim pesan pembenahan untuk data terverifikasi.</template>
+      <template v-if="actIds.length && !decideIds.length"> Verifikasi menunggu admin menetapkan jilid Antum.</template>
     </p>
     <p v-else-if="scope && !isAdmin" class="wv-note wv-scope">
       Jilid Antum: <strong>{{ scopeLabel }}</strong>.
-      <template v-if="scope.source === 'kbm'"> Diambil dari riwayat KBM 60 hari terakhir, belum ditetapkan admin.</template>
+      <template v-if="scope.source === 'kbm'"> Diambil dari riwayat KBM 60 hari terakhir. Verifikasi menunggu admin menetapkan jilid Antum.</template>
     </p>
 
     <template v-if="tab !== 'alfa'">
@@ -62,7 +64,7 @@
           <label v-if="classOptions.length > 1" class="wv-class" for="wv-class">
             <span class="sr-only">Jilid</span>
             <select id="wv-class" v-model="classFilter" class="wv-select">
-              <option value="">{{ isAdmin ? 'Semua jilid' : 'Jilid saya' }}</option>
+              <option value="">{{ seesAll ? 'Semua jilid' : 'Jilid saya' }}</option>
               <option v-for="c in classOptions" :key="c.value" :value="c.value">{{ c.label }}</option>
             </select>
           </label>
@@ -121,10 +123,11 @@
 
       <!-- ===== what waits for this person: one button each ===== -->
       <template v-if="tab === 'todo'">
-        <div v-if="!todoGroups.length" class="wv-done">
-          <span class="wv-done-ico" aria-hidden="true"><LineIcon name="check" :size="22" :stroke="3" /></span>
-          <p>{{ search.trim() ? 'Tidak ada yang cocok di sini. Coba tab Semua.' : 'Semua beres. Tidak ada yang perlu ditindak.' }}</p>
+        <div v-if="!todoGroups.length" class="wv-done" :class="{ 'is-slim': waitGroups.length || others.length }">
+          <span class="wv-done-ico" aria-hidden="true"><LineIcon name="check" :size="waitGroups.length || others.length ? 16 : 22" :stroke="3" /></span>
+          <p>{{ doneText }}</p>
         </div>
+        <h2 v-if="todoGroups.length && others.length" class="wv-zone">Tugas Antum · {{ actLabel }}</h2>
         <section v-for="g in todoGroups" :key="g.key" class="wv-block" :aria-labelledby="`wv-g-${g.key}`">
           <h2 :id="`wv-g-${g.key}`" class="wv-block-title">{{ g.title }} <span class="wv-block-n">{{ g.items.length }}</span></h2>
           <p v-if="g.hint" class="wv-block-hint">{{ g.hint }}</p>
@@ -141,7 +144,45 @@
           </ul>
           <button v-if="g.more" type="button" class="wv-more" @click="openGroups[g.key] = true">Tampilkan {{ g.more }} lainnya</button>
         </section>
-        <p v-if="waitingReminded" class="wv-block-hint wv-waiting">{{ waitingReminded }} wali baru dikabari dalam {{ REMIND_REST_DAYS }} hari terakhir, tinggal menunggu.</p>
+
+        <!-- nothing to press here: what this person's santri wait for, by name -->
+        <details v-for="w in waitGroups" :key="w.key" class="wv-fold" :open="!!search.trim()">
+          <summary>
+            <span class="wv-fold-title">{{ w.title }} <span class="wv-block-n">{{ w.items.length }}</span></span>
+            <span class="wv-sub wv-fold-names">{{ w.preview }}</span>
+          </summary>
+          <p class="wv-block-hint">{{ w.hint }}</p>
+          <ul class="wv-list">
+            <li v-for="x in w.items" :key="x.r.santriId" class="wv-row">
+              <button type="button" class="wv-row-open" @click="openDetail(x.r)">
+                <strong>{{ x.r.name }}</strong>
+                <span class="wv-sub">{{ x.sub }}</span>
+              </button>
+              <span class="wv-line-go" aria-hidden="true">›</span>
+            </li>
+          </ul>
+        </details>
+
+        <!-- "Semua jilid": the other jilid, to look at; their teacher or the admin acts -->
+        <section v-if="others.length" class="wv-block wv-others" aria-labelledby="wv-others-title">
+          <h2 id="wv-others-title" class="wv-zone">Jilid lain · hanya dipantau</h2>
+          <details v-for="o in others" :key="o.classId" class="wv-fold" :open="!!search.trim()">
+            <summary>
+              <span class="wv-fold-title">{{ levelName(o.classId) }} <span class="wv-block-n">{{ o.total }}</span></span>
+              <span class="wv-sub">{{ o.summary }}</span>
+              <span class="wv-sub">{{ o.who }}</span>
+            </summary>
+            <ul class="wv-list">
+              <li v-for="x in o.items" :key="x.r.santriId" class="wv-row">
+                <button type="button" class="wv-row-open" @click="openDetail(x.r)">
+                  <strong>{{ x.r.name }}</strong>
+                  <span class="wv-sub">{{ x.label }}</span>
+                </button>
+                <span class="wv-line-go" aria-hidden="true">›</span>
+              </li>
+            </ul>
+          </details>
+        </section>
       </template>
 
       <!-- ===== every santri: one line each, tap for the whole story ===== -->
@@ -156,8 +197,7 @@
                 <span class="wv-line-wali wv-sub">{{ waliText(r) }}</span>
                 <span class="wv-line-time wv-sub"><template v-if="rowTime(r)">{{ rowTime(r).label }} {{ timeAgo(rowTime(r).at, now) }}</template></span>
                 <span class="wv-line-state">
-                  <span v-if="r.verifiedNote" class="wv-pill is-warn">Perlu dibenahi</span>
-                  <span v-else-if="rowState(r).ok" class="wv-tick" role="img" aria-label="Terverifikasi"><LineIcon name="check" :size="15" :stroke="3" /></span>
+                  <span v-if="rowState(r).ok" class="wv-tick" role="img" aria-label="Terverifikasi"><LineIcon name="check" :size="15" :stroke="3" /></span>
                   <span v-else class="wv-pill" :class="`is-${rowState(r).tone}`">{{ rowState(r).label }}</span>
                 </span>
                 <span class="wv-line-go" aria-hidden="true">›</span>
@@ -283,11 +323,12 @@
                   </div>
                   <div class="wv-actions">
                     <a class="wv-btn wv-btn-ghost" :href="`https://wa.me/${digits(g.phone)}`" target="_blank" rel="noopener">Chat WA</a>
-                    <button v-if="review?.canUnlink" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="openUnlink('unlink', review, g)">Lepas</button>
+                    <button v-if="canAct(detailClass)" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="openUnlink('unlink', { santriId: detail.santriId }, g)">Lepas tautan</button>
                   </div>
                 </li>
               </ul>
               <p v-else class="wv-sub">Belum ada wali tertaut.</p>
+              <p v-if="!canAct(detailClass)" class="wv-sub wv-lookonly">Menautkan, melepas tautan, dan verifikasi dilakukan {{ handledBy(detailClass) }}.</p>
               <p v-if="detailRow?.lastReminder" class="wv-sub wv-reminded">{{ reminderText(detailRow.lastReminder) }}</p>
               <p v-if="detailRow?.canRestoreForm" class="wv-sub">Formulirnya pernah dikosongkan dan masih bisa dikembalikan.</p>
               <div v-if="detailRow && canAct(detailRow.classId)" class="wv-more-actions">
@@ -295,7 +336,7 @@
                   {{ detailRow.guardians.length ? 'Tautkan wali kedua' : 'Tautkan wali' }}
                 </button>
                 <button v-if="needsReminder(detailRow) && detailNeed?.key !== 'remind'" type="button" class="wv-btn wv-btn-ghost" @click="openRemind(detailRow)">Ingatkan</button>
-                <button v-if="detailRow.canRestoreForm" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreForm(detailRow)">Kembalikan formulir</button>
+                <button v-if="detailRow.canRestoreForm && canDecide(detailRow.classId)" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreForm(detailRow)">Kembalikan formulir</button>
               </div>
             </section>
 
@@ -428,7 +469,7 @@
                 </template>
               </template>
               <p v-else-if="!review.canVerify" class="wv-sub">
-                {{ review.profile.status === 'verified' ? 'NIK, KK, foto KK, lepas tautan, dan perubahan status verifikasi diproses oleh guru jilidnya atau admin.' : 'Data ini diproses oleh guru jilidnya atau admin.' }}
+                {{ canAct(detailClass) ? 'Jilid Antum belum ditetapkan admin, jadi verifikasi, NIK, KK, dan foto KK diproses admin.' : `NIK, KK, foto KK, dan verifikasi diproses ${handledBy(detailClass)}.` }}
               </p>
             </template>
           </div>
@@ -524,7 +565,7 @@
           <header class="wv-sheet-head">
             <div>
               <h3 id="remind-title">Ingatkan wali {{ remind.name }}</h3>
-              <span class="wv-pill" :class="`is-${(STATUS[remind.profileStatus] || STATUS.empty).tone}`">{{ (STATUS[remind.profileStatus] || STATUS.empty).label }}</span>
+              <span class="wv-pill" :class="`is-${remindState(remind).tone}`">{{ remindState(remind).label }}</span>
             </div>
             <button type="button" class="wv-close" aria-label="Tutup" @click="remind = null"><LineIcon name="x" :size="18" /></button>
           </header>
@@ -649,6 +690,7 @@ const STATUS_FILTERS = [
   { value: 'tocheck', label: 'Menunggu dicek' },
   { value: 'linkcheck', label: 'Cek tautan' },
   { value: 'needs_fix', label: 'Perlu diperbaiki' },
+  { value: 'note', label: 'Perlu dibenahi' },
   { value: 'verified', label: 'Terverifikasi' },
 ]
 
@@ -716,6 +758,7 @@ const classOptions = computed(() => {
   if (!scope.value) return []
   return CLASS_OPTIONS.filter((c) => (scope.value.classIds || []).includes(c.value))
 })
+const seesAll = computed(() => isAdmin.value || scope.value?.classIds === null)
 const scopeLabel = computed(() => classOptions.value.map((c) => c.label).join(', '))
 // Where this person acts (codes, slips, reminders, link requests): the admin everywhere, a guru the jilid they teach.
 // "Semua jilid" only shows more (the server says which: actClassIds).
@@ -724,6 +767,13 @@ const canAct = (classId) => actIds.value === null || actIds.value.includes(Strin
 // Where this person decides on the data (the admin, and the jilid's own teacher)
 const decideIds = computed(() => (isAdmin.value ? null : scope.value?.taughtClassIds ?? actIds.value))
 const canDecide = (classId) => decideIds.value === null || decideIds.value.includes(String(classId || ''))
+const actLabel = computed(() => CLASS_OPTIONS.filter((c) => canAct(c.value)).map((c) => c.label).join(', '))
+// who handles a jilid this person only looks at
+const teachersOf = (classId) => scope.value?.teachers?.[String(classId || '')] || []
+const handledBy = (classId) => {
+  const names = teachersOf(classId)
+  return names.length ? `${names.join(', ')} (guru ${levelName(classId)}) atau admin` : 'admin'
+}
 const slipClassOptions = computed(() => CLASS_OPTIONS.filter((c) => canAct(c.value)))
 const slipActive = ref([])
 const slipRegen = ref(false)
@@ -768,6 +818,7 @@ const matchStatus = (r, f) => {
   if (f === 'remind') return needsReminder(r)
   // the wali says it is not their child, or the form carries another name
   if (f === 'linkcheck') return !!(r.disputes?.length || r.nameCheck)
+  if (f === 'note') return noteOpen(r)
   if (f === 'tocheck') return r.profileStatus === 'submitted' || r.hasPendingIdentity
   return r.profileStatus === f
 }
@@ -901,7 +952,7 @@ function runMenu(m) {
 
 /* ---- what one santri needs from this person: one thing at a time, in this order */
 const REMIND_REST_DAYS = 3 // reminded, just linked or just asked to correct (the bot told them): nothing to do but wait
-const toldAt = (r) => Math.max(timeOf(r.lastReminder?.at), timeOf(r.linkedAt), timeOf(r.reviewedAt))
+const toldAt = (r) => Math.max(timeOf(r.lastReminder?.at), timeOf(r.linkedAt), timeOf(r.reviewedAt), noteOpen(r) ? timeOf(r.verifiedNoteAt) : 0)
 const NEED_LABEL = { decide: 'Putuskan', check: 'Periksa', link: 'Tautkan wali', remind: 'Ingatkan' }
 const BIG_LABEL = { check: 'Periksa data ananda', link: 'Tautkan wali', remind: 'Ingatkan wali lewat WA bot' }
 function need(r) {
@@ -910,9 +961,18 @@ function need(r) {
   if (canAct(r.classId) && (r.disputes?.length || r.nameCheck)) return as('decide')
   if (canDecide(r.classId) && (r.profileStatus === 'submitted' || r.hasPendingIdentity)) return as('check')
   if (!canAct(r.classId)) return null
+  // sent, but this teacher's jilid is not set by the admin: the admin verifies
+  if (r.profileStatus === 'submitted' || r.hasPendingIdentity) return as('admin', true)
   if (!r.guardians.length) return as('link')
   if (needsReminder(r)) return as('remind', now.value.getTime() - toldAt(r) < REMIND_REST_DAYS * 86400000)
   return null
+}
+// the same question for a jilid this person only looks at: what its teacher has to do
+function pendingOf(r) {
+  if (r.disputes?.length || r.nameCheck) return 'decide'
+  if (r.profileStatus === 'submitted' || r.hasPendingIdentity) return 'check'
+  if (!r.guardians.length) return 'link'
+  return needsReminder(r) ? 'remind' : ''
 }
 function act(r) {
   const key = need(r)?.key
@@ -925,8 +985,10 @@ function rowState(r) {
   if (r.disputes?.length) return { label: 'Bukan anaknya', tone: 'warn' }
   if (r.nameCheck) return { label: 'Cek nama', tone: 'warn' }
   if (r.hasPendingIdentity) return { label: 'Ubah identitas', tone: 'warn' }
+  // no wali: nobody to ask, whatever the form says (but a form sent is checked first, as in need())
+  if (!r.guardians.length && r.profileStatus !== 'submitted') return { label: 'Belum tertaut', tone: 'idle' }
+  if (noteOpen(r)) return { label: 'Perlu dibenahi', tone: 'warn' }
   if (r.profileStatus === 'verified') return { ok: true }
-  if (r.profileStatus === 'empty' && !r.guardians.length) return { label: 'Belum tertaut', tone: 'idle' }
   return STATUS[r.profileStatus] || STATUS.empty
 }
 const waliText = (r) => (r.guardians.length ? r.guardians.map((g) => `${relationLabel(g.relation)} ${displayPhone(g.phone)}`).join(', ') : 'Belum ada wali')
@@ -934,7 +996,7 @@ function needSub(r, key) {
   const at = levelName(r.classId)
   if (key === 'decide') return `${at} · ${r.disputes?.length ? 'Wali menyatakan bukan anaknya' : `Formulir atas nama ${r.nameCheck}`}`
   if (key === 'check') return `${at} · ${r.profileStatus === 'submitted' ? `Dikirim ${timeAgo(r.submittedAt, now.value)}` : 'Minta ubah identitas'}`
-  if (key === 'remind') return `${at} · ${(STATUS[r.profileStatus] || STATUS.empty).label}`
+  if (key === 'remind') return `${at} · ${remindState(r).label}`
   return at
 }
 const GROUP_LIMIT = 8
@@ -943,12 +1005,11 @@ const GROUPS = [
   { key: 'requests', title: 'Pengajuan tautan' },
   { key: 'decide', title: 'Cek tautan' },
   { key: 'link', title: 'Belum tertaut' },
-  { key: 'remind', title: 'Perlu diingatkan', hint: 'Wali sudah tertaut, datanya belum selesai. WA bot TPQ yang mengirim pengingatnya.' },
+  { key: 'remind', title: 'Perlu diingatkan', hint: 'Wali sudah tertaut, datanya belum selesai atau perlu dibenahi. WA bot TPQ yang mengirim pengingatnya.' },
 ]
 const needs = computed(() => filteredByClass.value.map((r) => ({ r, n: need(r) })).filter((x) => x.n))
 const openRequests = computed(() => requests.value.filter((q) => canAct(q.classId) && (!classFilter.value || !q.classId || q.classId === classFilter.value)))
 const todoTotal = computed(() => needs.value.filter((x) => !x.n.waiting).length + openRequests.value.length)
-const waitingReminded = computed(() => (search.value.trim() ? 0 : needs.value.filter((x) => x.n.waiting).length))
 const todoGroups = computed(() => {
   const q = search.value.trim().toLowerCase()
   const has = (name) => !q || String(name || '').toLowerCase().includes(q)
@@ -969,6 +1030,65 @@ const todoGroups = computed(() => {
     const all = openGroups[g.key] || items.length <= GROUP_LIMIT + 2
     return { ...g, items, shown: all ? items : items.slice(0, GROUP_LIMIT), more: all ? 0 : items.length - GROUP_LIMIT }
   }).filter((g) => g.items.length)
+})
+const found = (r) => {
+  const q = search.value.trim().toLowerCase()
+  return !q || String(r.name || '').toLowerCase().includes(q)
+}
+// folded under the tasks: nothing to press, but never hidden
+const WAITS = [
+  { key: 'remind', title: 'Menunggu wali', hint: `Sudah dikabari. Setelah ${REMIND_REST_DAYS} hari muncul di Perlu diingatkan bila belum selesai.` },
+  { key: 'admin', title: 'Menunggu admin', hint: 'Jilid Antum belum ditetapkan admin, jadi data ini diperiksa admin.' },
+]
+const waitGroups = computed(() => WAITS.map((w) => {
+  const items = needs.value
+    .filter((x) => x.n.waiting && x.n.key === w.key && found(x.r))
+    .sort((a, b) => toldAt(b.r) - toldAt(a.r) || byName(a.r, b.r))
+    .map(({ r }) => ({ r, sub: w.key === 'admin' ? needSub(r, 'check') : `${needSub(r, 'remind')} · dikabari ${timeAgo(toldAt(r), now.value)}` }))
+  const names = items.slice(0, 3).map((x) => x.r.name).join(', ')
+  return { ...w, items, preview: items.length > 3 ? `${names}, +${items.length - 3} lagi` : names }
+}).filter((w) => w.items.length))
+
+// "Semua jilid": what still waits in the jilid this person only looks at, by jilid
+const OTHER_LABEL = { check: 'menunggu dicek', decide: 'cek tautan', link: 'belum tertaut', remind: 'belum selesai diisi' }
+const others = computed(() => {
+  if (isAdmin.value || !seesAll.value || !scope.value) return []
+  const by = new Map()
+  const at = (id) => {
+    const k = String(id || '')
+    if (!by.has(k)) by.set(k, { classId: k, items: [], requests: 0 })
+    return by.get(k)
+  }
+  for (const r of filteredByClass.value) {
+    const key = canAct(r.classId) ? '' : pendingOf(r)
+    if (key && found(r)) at(r.classId).items.push({ r, key, label: key === 'remind' ? remindState(r).label : rowState(r).label })
+  }
+  if (!search.value.trim()) {
+    for (const q of requests.value) if (!canAct(q.classId) && (!classFilter.value || q.classId === classFilter.value)) at(q.classId).requests += 1
+  }
+  return [...by.values()]
+    .sort((a, b) => (a.classId || '99').localeCompare(b.classId || '99', undefined, { numeric: true }))
+    .map((o) => {
+      const order = Object.keys(OTHER_LABEL)
+      const parts = order.map((k) => [o.items.filter((x) => x.key === k).length, OTHER_LABEL[k]])
+      parts.splice(1, 0, [o.requests, 'pengajuan tautan'])
+      return {
+        ...o,
+        items: o.items.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key) || byName(a.r, b.r)),
+        total: o.items.length + o.requests,
+        summary: parts.filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(' · '),
+        who: teachersOf(o.classId).length ? `Guru: ${teachersOf(o.classId).join(', ')}` : 'Belum ada guru yang ditetapkan, ditangani admin',
+      }
+    })
+})
+// "Semua beres" only when nothing waits anywhere this person sees
+const doneText = computed(() => {
+  if (search.value.trim()) return waitGroups.value.length || others.value.length ? 'Tidak ada tugas Antum yang cocok.' : 'Tidak ada yang cocok di sini. Coba tab Semua.'
+  const waits = waitGroups.value.reduce((n, w) => n + w.items.length, 0)
+  const away = others.value.reduce((n, o) => n + o.total, 0)
+  if (!waits && !away) return 'Semua beres. Tidak ada yang perlu ditindak.'
+  const rest = [waits && `${waits} menunggu`, away && `${away} di jilid lain`].filter(Boolean).join(', ')
+  return `${actIds.value?.length === 0 ? 'Tidak ada tugas untuk Antum' : 'Tugas Antum beres'}. Masih ada ${rest}.`
 })
 const nameDiffers = computed(() => {
   const formName = valueAt(review.value?.profile?.data, 'santri.namaLengkap')
@@ -1088,7 +1208,14 @@ async function toggleAlfa() {
 
 /* ---- reminders: the teacher japri's the wali from their own WhatsApp; the page only records that it happened */
 function needsReminder(r) {
-  return r.guardians.length > 0 && REMIND_STATUSES.includes(r.profileStatus)
+  return r.guardians.length > 0 && (REMIND_STATUSES.includes(r.profileStatus) || noteOpen(r))
+}
+// verified, with a correction still asked of the wali ("Perlu dibenahi")
+function noteOpen(r) {
+  return r.profileStatus === 'verified' && !!r.verifiedNote
+}
+function remindState(r) {
+  return noteOpen(r) ? { label: 'Perlu dibenahi', tone: 'warn' } : STATUS[r.profileStatus] || STATUS.empty
 }
 function reminderText(rem) {
   const when = timeAgo(rem?.at, now.value)
@@ -1098,8 +1225,8 @@ function reminderText(rem) {
 const remindMessage = computed(() => remind.value
   ? reminderMessage({
     santriName: remind.value.name,
-    status: remind.value.profileStatus,
-    note: remind.value.adminNote,
+    status: noteOpen(remind.value) ? 'verified_note' : remind.value.profileStatus,
+    note: noteOpen(remind.value) ? remind.value.verifiedNote : remind.value.adminNote,
     siteUrl,
     senderName: authStore.user?.displayName || '',
   })
@@ -1294,6 +1421,7 @@ async function decide(q, approve) {
 /* ---- one santri: the sheet opens at once with what the list knows, the rest follows */
 const detailRow = computed(() => (detail.value ? rows.value.find((r) => r.santriId === detail.value.santriId) || null : null))
 const detailStatus = computed(() => review.value?.profile.status || detailRow.value?.profileStatus || 'empty')
+const detailClass = computed(() => detailRow.value?.classId || review.value?.santri.classId || '')
 const detailGuardians = computed(() => review.value?.guardians || detailRow.value?.guardians || [])
 const detailNeed = computed(() => need(detailRow.value))
 // the last line of the story: what is being waited for
@@ -1963,8 +2091,84 @@ textarea.wv-input {
   color: #475a50;
 }
 
-.wv-waiting {
-  margin: 14px 2px 0;
+/* what waits for someone else, folded */
+.wv-zone {
+  margin: 4px 0 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #7c3a0d;
+}
+
+.wv-fold {
+  margin-top: 12px;
+  border: 1px solid rgba(11, 59, 42, 0.12);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.wv-fold summary {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  padding: 12px 40px 12px 14px;
+  border-radius: 16px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.wv-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.wv-fold summary::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  width: 8px;
+  height: 8px;
+  border: solid #0a5c40;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.wv-fold[open] summary::after {
+  top: 24px;
+  transform: rotate(-135deg);
+}
+
+.wv-fold-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #0b3b2a;
+}
+
+.wv-fold-title .wv-block-n {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475a50;
+}
+
+.wv-fold .wv-block-hint {
+  margin: 0 14px 8px;
+}
+
+.wv-fold .wv-list {
+  border: 0;
+  border-top: 1px solid rgba(11, 59, 42, 0.1);
+  border-radius: 0 0 16px 16px;
+  box-shadow: none;
+}
+
+.wv-others {
+  margin-top: 24px;
+}
+
+.wv-lookonly {
+  margin: 10px 0 0;
 }
 
 .wv-more {
@@ -2001,6 +2205,22 @@ textarea.wv-input {
   border-radius: 50%;
   background: #0a5c40;
   color: #fcd34d;
+}
+
+/* more follows below: one line, not a full stop */
+.wv-done.is-slim {
+  grid-template-columns: auto 1fr;
+  justify-items: start;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #e3f1ea;
+  text-align: left;
+}
+
+.wv-done.is-slim .wv-done-ico {
+  width: 34px;
+  height: 34px;
 }
 
 /* Semua: one line each on the phone, a row of a table on a laptop */
