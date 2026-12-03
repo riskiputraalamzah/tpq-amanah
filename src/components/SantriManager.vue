@@ -951,6 +951,7 @@
 
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { useRoute } from "vue-router";
 import api, { clearApiCache } from "@/services/api";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import { sortSantri } from "@/utils/santriSort";
@@ -990,7 +991,9 @@ const adminTab = ref("roster");
 const saving = ref(false);
 const santri = ref([]);
 const classes = ref([]);
-const search = ref("");
+// ?cari=name (Beranda, "Lama tidak masuk"): that santri right away
+const route = useRoute();
+const search = ref(typeof route.query.cari === "string" ? route.query.cari : "");
 const levelFilter = ref("");
 // the list opens on the active santri; "Semua Status" shows the nonaktif and lulus too
 const DEFAULT_STATUS = "aktif";

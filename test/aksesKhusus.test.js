@@ -35,5 +35,5 @@ test("a code still valid: asked before replacing it (one santri); a jilid's slip
   assert.ok(has(v, "api.post('/wali/admin/codes', { santriId: r.santriId, replace })"));
   assert.ok(has(v, "if (ok) await makeCode(r, { replace: true })"));
   assert.ok(has(v, "skipActive: !slipRegen.value"));
-  assert.ok(has(v, '<button v-if="canAct(r.classId) && r.guardians.length < 2"'), "codes only where the guru acts");
+  assert.ok(has(v, '<button v-if="canAct(detailRow.classId) && detailRow.guardians.length < 2'), "codes only where the guru acts");
 });

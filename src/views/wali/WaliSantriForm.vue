@@ -48,8 +48,8 @@
         <span v-if="levelName(santri.classId)" class="sf-level">{{ levelName(santri.classId) }}</span>
       </header>
 
-      <p v-if="status === 'needs_fix' && adminNote" class="w-note is-danger" role="alert">
-        <span><strong>Perlu diperbaiki:</strong> {{ adminNote }}</span>
+      <p v-if="status === 'needs_fix' && adminNote" class="w-note is-warn" role="status">
+        <span><strong>Mohon dilengkapi:</strong> {{ adminNote }}</span>
       </p>
       <template v-else-if="status === 'verified'">
         <p v-if="verifiedNote" class="w-note is-warn" role="alert">

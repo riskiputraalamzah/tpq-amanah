@@ -39,7 +39,7 @@ test("unlinking asks why, and what happens to the form of the wrong family", () 
   assert.ok(has(s, "/profile/clear"));
   const v = read("src/views/dashboard/admin/AdminWaliView.vue");
   assert.ok(has(v, "openUnlink('clear', review)"));
-  assert.ok(has(v, "openUnlink('dispute', r, d)"));
+  assert.ok(has(v, "openUnlink('dispute', detailRow, d)"));
   assert.ok(has(v, "/profile/restore"));
   assert.ok(has(v, "/name-ok"));
 });

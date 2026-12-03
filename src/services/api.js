@@ -20,6 +20,7 @@ const SERVER_CACHED_URLS = [
   '/admin-dashboard',
   '/kbm-monitor',
   '/gallery/public',
+  '/wali/admin/progress',
 ]
 const SERVER_FRESH_WINDOW_MS = 90 * 1000
 const MUTATION_STORAGE_KEY = 'tpq_last_mutation_at'

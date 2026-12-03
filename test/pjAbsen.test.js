@@ -13,6 +13,8 @@ const open = read("components/absen/PjOpenCard.vue");
 const takeover = read("components/absen/PjTakeoverSheet.vue");
 const recheck = read("components/absen/PjRecheckSheet.vue");
 const view = read("views/dashboard/guru/AbsenSantriView.vue");
+const actions = read("composables/usePjActions.js");
+const dock = read("components/absen/PjDock.vue");
 const effect = read("components/absen/PjHoldFx.vue");
 const kbm = read("views/dashboard/guru/DailyWorkspace.vue");
 
@@ -27,15 +29,15 @@ test("HoldConfirm: press and hold (pointer and keyboard), rolls back when let go
 });
 
 test("Buka Absen: the hold also confirms the teacher's own attendance; joining as a helper when a PJ exists", () => {
-  assert.ok(has(open, "api.post('/santri-presence/pj/open', { date: props.date, slot: props.slot, confirmHadir: true })"));
+  assert.ok(has(actions, "api.post('/santri-presence/pj/open', { date, slot, confirmHadir: true })"));
   assert.ok(has(open, "datang awal, bantu sesi {{ slotLabel }}"));
   assert.ok(has(open, "'Tahan: catat hadir & bantu absen'"));
-  assert.ok(has(open, "seal: pj,"), "the PJ seal only for the PJ, not for a helper");
+  assert.ok(has(actions, "seal: pj,"), "the PJ seal only for the PJ, not for a helper");
 });
 
 test("Ambil alih PJ needs a reason before the hold; the check-again list re-marks in the teacher's name", () => {
   assert.ok(has(takeover, ':disabled="!reasonOk"'));
-  assert.ok(has(takeover, "api.post('/santri-presence/pj/takeover'"));
+  assert.ok(has(actions, "api.post('/santri-presence/pj/takeover'"));
   assert.ok(has(takeover, "<Teleport to=\"body\">"));
   assert.ok(has(recheck, "<Teleport to=\"body\">"));
   assert.ok(has(recheck, "Tetap alfa"));
@@ -59,12 +61,13 @@ test("KBM form: the alfa someone else wrote at the roll call and the children it
 });
 
 test("the hold drives the full-screen effect on both buttons; it lives on the page, outlasting the card", () => {
-  for (const source of [open, takeover]) {
+  for (const source of [open, takeover, dock]) {
     assert.ok(has(source, '@progress="fx.holding"') && has(source, '@release="fx.release"'));
     assert.ok(has(source, ':duration="PJ_HOLD_MS"'));
-    assert.ok(source.indexOf("fx.waiting(") < source.indexOf("fx.win("), "the celebration only after the server said yes");
-    assert.ok(source.includes("fx.fail(error.value)"));
+    assert.ok(has(source, "usePjActions()"));
   }
+  assert.ok(actions.indexOf("fx.waiting(") < actions.indexOf("awaitrequest()") && actions.indexOf("awaitrequest()") < actions.indexOf("fx.win("), "the celebration only after the server said yes");
+  assert.ok(actions.includes("fx.fail(error.value)"));
   assert.ok(has(view, "<PjHoldFx />"));
   assert.ok(has(view, "if (pjFx.active()) return void pjFx.closed().then(maybeOpenRecheck)"), "the check-again list waits for the effect");
   assert.ok(has(view, "await pjFx.closed()"));
@@ -87,4 +90,18 @@ test("KBM form asks for the PJ first (hold, or only the own jilid), and the KBM 
   assert.ok(has(read("views/dashboard/admin/AdminDashboard.vue"), "<PjMissingCard"));
   assert.ok(has(read("components/absen/PjMissingCard.vue"), "belum punya PJ Absen"));
   assert.ok(has(read("components/absen/PjMissingCard.vue"), "/santri-presence/pj/remind"));
+});
+
+test("Absen Santri: the PJ panel stays at the bottom, the list waits behind it, a blocked tap points to the button", () => {
+  assert.ok(has(view, "<PjDock v-if=\"dockMode\""));
+  assert.ok(!view.includes("<PjOpenCard"), "no second card above the list");
+  assert.ok(has(view, "if (canTakeOver.value && sh.pj.absent && dockSkipped.value !== sheetPjKey.value) return 'takeover'"));
+  assert.ok(has(view, "if (!canMark.value && dockMode.value && !isLocked(id)) nudge.value += 1"));
+  assert.ok(has(view, "'is-waiting': listWaits"));
+  assert.ok(has(view, ".as:has(.as-search:focus) .pd { display: none; }"), "never over the phone's keyboard");
+  assert.ok(has(dock, "position: sticky; bottom: calc(var(--nav-h, 0px) + var(--nav-over, 0px) + 12px);"), "above the phone's bottom bar");
+  assert.ok(has(dock, "background: #053d2c;") && has(dock, 'tone="gold"'));
+  assert.ok(has(dock, "Tahan tombol ini dulu untuk mulai absen") && has(dock, 'role="status"'));
+  assert.ok(has(dock, "Hanya bantu absen"), "a teacher may help without taking the task over");
+  assert.ok(has(dock, "@media (prefers-reduced-motion: reduce)"));
 });

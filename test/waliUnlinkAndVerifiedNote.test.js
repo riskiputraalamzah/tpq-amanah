@@ -8,11 +8,11 @@ import { squash, has } from "./helpers/sourceText.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => squash(fs.readFileSync(path.join(here, "..", p), "utf8"));
 
-test("AdminWaliView: empty-profile rows with linked guardians expose Kelola wali + Lepas tautan for admin and jilid guru", () => {
+test("Data Wali: the linked wali and Lepas are in the detail sheet of every santri, also with an empty form, for admin and jilid guru", () => {
   const v = read("src/views/dashboard/admin/AdminWaliView.vue");
-  assert.ok(has(v, `v-if="r.profileStatus === 'empty' && r.guardians.length && canAct(r.classId)"`), "empty rows like Syifa can be unlinked");
-  assert.ok(has(v, `@click="openGuardians(r)"`));
-  assert.ok(has(v, `v-if="review.canUnlink"`), "review modal uses server canUnlink (admin + jilid guru), not admin-only");
+  assert.ok(has(v, `<div v-if="detail.part === 'ringkas' || detailStatus === 'empty'" class="wv-sheet-body">`), "empty rows like Syifa can be unlinked");
+  assert.ok(has(v, `<li v-for="g in detailGuardians" :key="g.waliId" class="wv-guardian-item">`));
+  assert.ok(has(v, `<button v-if="review?.canUnlink" type="button"`), "review modal uses server canUnlink (admin + jilid guru), not admin-only");
   assert.ok(!has(v, `<button v-if="isAdmin" type="button" class="wv-link is-danger" @click="unlink(g)">`), "old admin-only unlink guard replaced");
   assert.ok(has(read("src/components/santri/UnlinkWaliSheet.vue"), "Tautan wali dilepas, wali dikabari lewat WA."));
 });

@@ -1,5 +1,5 @@
 <template>
-  <div data-draft-page="off" class="as" :class="{ 'is-admin': isAdmin }">
+  <div data-draft-page="off" class="as" :class="{ 'is-admin': isAdmin, 'is-waiting': listWaits }">
     <header class="as-head">
       <h1>Absen Santri</h1>
       <p>Catat santri yang datang di sesi ini, dari jilid mana pun. Dipakai untuk KBM dan portal wali, walau guru jilidnya berhalangan.</p>
@@ -263,18 +263,6 @@
         </router-link>
       </p>
 
-      <!-- PJ Absen: the first teacher who opens today's sesi answers for its roll call (backend absen_pj_service.js) -->
-      <PjOpenCard
-        v-if="showOpenCard"
-        :key="`${sheet.date}|${sheet.slot}|${sheet.pj?.guruId || ''}`"
-        :date="sheet.date"
-        :slot="sheet.slot"
-        :slot-label="slotLabel"
-        :pj="sheet.pj"
-        :needs-hadir="!!sheet.pjMe?.needsHadir"
-        :early="!!sheet.pjMe?.early"
-        @opened="onPjOpened"
-      />
       <!-- no PJ yet, but a KBM of this sesi was saved: its jilid is recorded and answered for by that teacher -->
       <p v-if="kbmDoneNote" class="as-note" role="status">{{ kbmDoneNote }}</p>
       <section v-if="sheet.pj" class="as-pj" :class="{ 'is-me': isMePj, 'is-absent': sheet.pj.absent }" role="status">
@@ -288,7 +276,7 @@
             sejak {{ clockOf(sheet.pj.since) }}<template v-if="sheet.pj.earlyHelp"> · membantu dari sesi lain</template><template v-if="pjTakenFrom"> · mengambil alih dari {{ pjTakenFrom }}</template>
           </span>
         </span>
-        <button v-if="canTakeOver" type="button" class="as-pj-take" @click="takeoverOpen = true">Ambil alih PJ</button>
+        <button v-if="canTakeOver && dockMode !== 'takeover'" type="button" class="as-pj-take" @click="takeoverOpen = true">Ambil alih PJ</button>
       </section>
       <button v-if="myPjAlfa.length && canMark" type="button" class="as-pj-check" @click="openRecheck(myPjAlfa, false)">
         <span><strong>{{ myPjAlfa.length }} santri</strong> dialfa saat absen awal dan kini tanggung jawab Antum. Pastikan sudah datang atau belum.</span>
@@ -468,7 +456,7 @@
             </div>
             <!-- not recorded yet (or being changed): the four choices. Recorded: held, so a stray tap changes nothing -->
             <div v-else-if="showsChoices(s.id)" class="as-pick">
-              <div class="as-choices" role="group" :aria-label="`Status ${s.name}`">
+              <div class="as-choices" role="group" :aria-label="`Status ${s.name}`" @click="onBlockedTap(s.id)">
                 <button v-for="st in STATUSES" :key="st.key" type="button" class="as-choice" :class="`is-${st.key}`"
                   :aria-pressed="statusOf(s.id) === st.key" :disabled="!canMark || isLocked(s.id)" @click="choose(s.id, st.key)">
                   {{ st.label }}
@@ -499,6 +487,25 @@
         "Kembalikan". Santri yang tidak dicatat tidak dianggap alfa, tetapi semua santri harus tercatat sebelum hari berakhir: saat sesi
         selesai, guru yang bertanggung jawab diingatkan lewat WhatsApp. Baris izin/sakit dari wali terkunci.
       </p>
+
+      <!-- PJ Absen: the first teacher who opens today's sesi answers for its roll call (backend absen_pj_service.js).
+           Last in the page, so it stays at the bottom of the screen while the list scrolls behind it -->
+      <PjDock
+        v-if="dockMode"
+        v-show="!undo"
+        :key="dockKey"
+        :mode="dockMode"
+        :date="sheet.date"
+        :slot="sheet.slot"
+        :slot-label="slotLabel"
+        :pj="sheet.pj"
+        :needs-hadir="!!sheet.pjMe?.needsHadir"
+        :early="!!sheet.pjMe?.early"
+        :nudge="nudge"
+        @opened="onPjOpened"
+        @taken="onTakeoverDone"
+        @skip="dockSkipped = sheetPjKey"
+      />
     </template>
   </div>
 </template>
@@ -512,7 +519,7 @@ import AbsenReports from '@/components/absen/AbsenReports.vue'
 import EarlyAudit from '@/components/absen/EarlyAudit.vue'
 import TitipSheet from '@/components/absen/TitipSheet.vue'
 import SessionHolidaySheet from '@/components/absen/SessionHolidaySheet.vue'
-import PjOpenCard from '@/components/absen/PjOpenCard.vue'
+import PjDock from '@/components/absen/PjDock.vue'
 import PjHoldFx from '@/components/absen/PjHoldFx.vue'
 import { usePjFx } from '@/composables/usePjFx'
 import PjTakeoverSheet from '@/components/absen/PjTakeoverSheet.vue'
@@ -691,6 +698,23 @@ const canTakeOver = computed(() => {
   const me = sheet.value?.pjMe
   return !isAdmin.value && isToday.value && isLive.value && !!sheet.value?.pj && !!me && me.role !== 'pj' && (!me.attendance || me.attendance === 'hadir')
 })
+// the panel at the bottom (PjDock): what has to be held first. The absent PJ's "not now" is for this PJ of this sesi only.
+const dockSkipped = ref('')
+const nudge = ref(0)
+const sheetPjKey = computed(() => (sheet.value ? `${sheet.value.date}|${sheet.value.slot}|${sheet.value.pj?.guruId || ''}` : ''))
+const dockMode = computed(() => {
+  const sh = sheet.value
+  if (!sh) return ''
+  if (canTakeOver.value && sh.pj.absent && dockSkipped.value !== sheetPjKey.value) return 'takeover'
+  if (!showOpenCard.value) return ''
+  return sh.pj ? 'join' : 'open'
+})
+const dockKey = computed(() => `${sheetPjKey.value}|${dockMode.value}`)
+// the list is there to read, not to mark yet
+const listWaits = computed(() => !isAdmin.value && isToday.value && isLive.value && !canMark.value && mode.value !== 'tes')
+function onBlockedTap(id) {
+  if (!canMark.value && dockMode.value && !isLocked(id)) nudge.value += 1
+}
 const pjTakenFrom = computed(() => {
   const h = [...(sheet.value?.pj?.history || [])].reverse().find((x) => x.type === 'takeover')
   return h?.fromGuruName || ''
@@ -2982,6 +3006,27 @@ onBeforeUnmount(() => {
 .as-choice:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+  pointer-events: none; /* the tap goes to the row: the panel at the bottom says what to do first */
+}
+
+/* not open for marking yet (no PJ, or this teacher is not marked hadir): readable, clearly not the thing to do now */
+.as.is-waiting .as-group {
+  opacity: 0.55;
+  filter: saturate(0.5);
+}
+.as-group {
+  transition: opacity 250ms ease, filter 250ms ease;
+}
+@media (max-width: 767px) {
+  /* the phone's keyboard leaves no room for it */
+  .as:has(.as-search:focus) .pd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-group {
+    transition: none;
+  }
 }
 
 /* the parent's izin/sakit: the row is held, the status it holds stays clear */

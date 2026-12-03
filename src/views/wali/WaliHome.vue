@@ -228,7 +228,7 @@
             <span class="data-row-hint">Lihat / ubah</span>
             <svg class="w-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
           </router-link>
-          <div v-else class="data-cta" :class="{ 'is-danger': s.profileStatus === 'needs_fix' }">
+          <div v-else class="data-cta">
             <p class="data-cta-text">
               <strong>Data ananda: {{ status(s).label.toLowerCase() }}</strong>
               <span v-if="s.profileStatus === 'needs_fix' && s.adminNote">Catatan admin: {{ s.adminNote }}</span>
@@ -1014,11 +1014,6 @@ onMounted(() => refreshAnnouncements({ force: true }))
   border: 1px solid #eed085;
 }
 
-.data-cta.is-danger {
-  background: #fdf2f0;
-  border-color: #f3b5ad;
-}
-
 .data-cta-text {
   display: flex;
   flex-direction: column;
@@ -1027,10 +1022,6 @@ onMounted(() => refreshAnnouncements({ force: true }))
   font-size: 0.86rem;
   line-height: 1.45;
   color: #5b3a06;
-}
-
-.data-cta.is-danger .data-cta-text {
-  color: #7a1810;
 }
 
 .data-cta-head {

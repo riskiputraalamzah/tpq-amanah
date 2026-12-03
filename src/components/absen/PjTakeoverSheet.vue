@@ -48,9 +48,8 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import api from '@/services/api'
-import { useAuthStore } from '@/stores/auth'
-import { usePjFx, PJ_HOLD_MS } from '@/composables/usePjFx'
+import { PJ_HOLD_MS } from '@/composables/usePjFx'
+import { usePjActions } from '@/composables/usePjActions'
 import HoldConfirm from './HoldConfirm.vue'
 
 const props = defineProps({
@@ -64,11 +63,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'done'])
 
 const QUICK = ['PJ pulang lebih awal', 'PJ ada keperluan mendadak', 'PJ mengajar di kelas lain']
-const fx = usePjFx()
-const auth = useAuthStore()
+const { busy, error, fx, takeOver } = usePjActions()
 const reason = ref('')
-const busy = ref(false)
-const error = ref('')
 const reasonOk = computed(() => reason.value.trim().length >= 3)
 
 watch(
@@ -86,26 +82,9 @@ function close() {
 }
 
 async function submit() {
-  if (busy.value || !reasonOk.value) return
-  busy.value = true
-  error.value = ''
-  fx.waiting('Memindahkan tugas…')
-  try {
-    const { data } = await api.post('/santri-presence/pj/takeover', { date: props.date, slot: props.slot, reason: reason.value.trim(), confirmHadir: true })
-    const name = auth.user?.displayName || ''
-    fx.win({
-      seal: true,
-      slotLabel: props.slotLabel,
-      headline: `Amanah diterima${name ? `, ${name}` : ''}`,
-      detail: `Antum sekarang PJ Absen sesi ${props.slotLabel}.${data?.pjAlfa?.length ? ' Periksa lagi santri yang alfa.' : ''}`,
-    })
-    emit('done', data)
-  } catch (err) {
-    error.value = err.response?.data?.error || 'Belum bisa mengambil alih. Coba lagi.'
-    fx.fail(error.value)
-  } finally {
-    busy.value = false
-  }
+  if (!reasonOk.value) return
+  const { ok, data } = await takeOver({ date: props.date, slot: props.slot, slotLabel: props.slotLabel, reason: reason.value })
+  if (ok) emit('done', data)
 }
 </script>
 

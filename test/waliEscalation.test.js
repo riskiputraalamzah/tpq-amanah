@@ -31,5 +31,5 @@ test("the menu badges: one object by key (pendaftaran, wali) for the sidebar, th
   assert.ok(has(layout, ':badges="badges"'));
   const chrome = read("src/components/MobileChrome.vue");
   assert.ok(has(chrome, "n += props.badges[m.badge] || 0"), "the Menu tab adds up what waits behind it");
-  assert.ok(has(read("src/composables/useWaliBadge.js"), "api.get('/wali/admin/badge', { cache: false })"));
+  assert.ok(has(read("src/composables/useWaliBadge.js"), "api.get('/wali/admin/badge', { params: fresh ? { fresh: '1' } : {}, cache: false })"));
 });

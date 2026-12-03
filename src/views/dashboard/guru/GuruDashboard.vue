@@ -85,15 +85,10 @@
           <h2 id="gd-att" class="gd-title">Perlu perhatian</h2>
           <p v-if="!d.attention.oftenAlfa.length && !d.attention.notLinked && !d.attention.dataUnfinished" class="gd-muted">Tidak ada yang perlu perhatian khusus. Alhamdulillah.</p>
           <template v-else>
-            <ul v-if="d.attention.oftenAlfa.length" class="gd-alfa">
-              <li v-for="a in d.attention.oftenAlfa" :key="a.santriId">
-                <span class="gd-alfa-n">{{ a.alfa }}x</span>
-                <span><strong>{{ a.name }}</strong> <small>{{ levelName(a.classId) }} · alfa bulan ini</small></span>
-              </li>
-            </ul>
-            <p v-if="d.attention.oftenAlfa.length" class="gd-help">Santri yang sering alfa: mungkin perlu ditanyakan ke walinya.</p>
+            <p v-if="d.attention.oftenAlfa.length && d.jilidStats" class="gd-help">Alfa lebih dari {{ d.jilidStats.limit }}× di bulan {{ monthName }}:</p>
+            <OftenAlfa v-if="d.attention.oftenAlfa.length" :items="d.attention.oftenAlfa" :month-name="monthName" />
             <div class="gd-minis">
-              <router-link v-if="d.attention.notLinked" to="/dashboard/wali-santri" class="gd-mini">
+              <router-link v-if="d.attention.notLinked" to="/dashboard/wali-santri?tampil=unlinked" class="gd-mini">
                 <strong>{{ d.attention.notLinked }}</strong>
                 <span>santri belum tertaut wali</span>
               </router-link>
@@ -103,7 +98,10 @@
               </router-link>
             </div>
           </template>
+          <LongAbsent v-if="d.jilidStats && d.scope.source !== 'none'" url="/guru-dashboard/lama-tidak-masuk" />
         </section>
+
+        <JilidStats v-if="d.jilidStats?.jilid.length" :stats="d.jilidStats" :title="d.scope.source === 'feature' ? 'Statistik semua jilid' : 'Statistik jilid saya'" />
       </div>
 
       <div ref="sideEl" class="gd-col gd-side" :style="{ '--side-top': `${sideTop}px` }">
@@ -151,6 +149,9 @@ import api from '@/services/api'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import LineIcon from '@/components/LineIcon.vue'
 import PjMissingCard from '@/components/absen/PjMissingCard.vue'
+import JilidStats from '@/components/stats/JilidStats.vue'
+import OftenAlfa from '@/components/stats/OftenAlfa.vue'
+import LongAbsent from '@/components/stats/LongAbsent.vue'
 import { useStickySide } from '@/composables/useStickySide'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -178,6 +179,7 @@ const longToday = computed(() => {
   const [y, m, dd] = iso.split('-').map(Number)
   return `${DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]}, ${dd} ${MONTHS[m - 1]} ${y}`
 })
+const monthName = computed(() => MONTHS[Number((d.value?.today.date || '2026-01').slice(5, 7)) - 1])
 const NON_HADIR = new Set(['izin', 'sakit', 'alfa', 'alpa', 'tidak_hadir'])
 const isOnLeave = computed(() => !!(d.value?.tasks?.kbm?.onLeave || NON_HADIR.has(String(d.value?.tasks?.attendance?.status || '').toLowerCase())))
 const kbmDone = computed(() => d.value && d.value.tasks.kbm.count > 0 && d.value.tasks.kbm.complete === d.value.tasks.kbm.count)
@@ -508,37 +510,6 @@ onBeforeUnmount(() => {
 .gd-pill.is-sakit { background: #fef3c7; color: #7c3a0d; }
 
 /* attention */
-.gd-alfa {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 6px;
-}
-
-.gd-alfa li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.gd-alfa small {
-  color: var(--muted);
-}
-
-.gd-alfa-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  min-width: 36px;
-  height: 30px;
-  border-radius: 10px;
-  background: #fdecea;
-  color: #8e1b12;
-  font-weight: 800;
-  font-size: 0.86rem;
-}
-
 .gd-minis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

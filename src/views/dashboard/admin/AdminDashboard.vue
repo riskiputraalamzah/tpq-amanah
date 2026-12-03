@@ -95,11 +95,11 @@
           <div class="ad-month">
             <div class="ad-kpi">
               <span class="ad-kpi-label">Kehadiran santri</span>
-              <strong class="ad-kpi-num">{{ d.attendanceMonth.presentPct ?? '–' }}<small v-if="d.attendanceMonth.presentPct !== null">%</small></strong>
-              <div class="ad-stack is-thin" role="img" :aria-label="`Hadir ${d.attendanceMonth.hadir}, izin ${d.attendanceMonth.izin}, sakit ${d.attendanceMonth.sakit}, alfa ${d.attendanceMonth.alfa}`">
+              <strong class="ad-kpi-num">{{ monthAtt.presentPct ?? '–' }}<small v-if="monthAtt.presentPct !== null">%</small></strong>
+              <div class="ad-stack is-thin" role="img" :aria-label="`Hadir ${monthAtt.hadir}, izin ${monthAtt.izin}, sakit ${monthAtt.sakit}, alfa ${monthAtt.alfa}`">
                 <span v-for="part in monthParts" :key="part.key" :class="`is-${part.key}`" :style="{ width: `${part.pct}%` }"></span>
               </div>
-              <span class="ad-kpi-sub">{{ d.attendanceMonth.hadir }} hadir · {{ d.attendanceMonth.izin + d.attendanceMonth.sakit }} izin/sakit · {{ d.attendanceMonth.alfa }} alfa</span>
+              <span class="ad-kpi-sub">{{ monthAtt.hadir }} hadir · {{ monthAtt.izin + monthAtt.sakit }} izin/sakit · {{ monthAtt.alfa }} alfa</span>
             </div>
             <router-link v-if="d.kbmMonth" to="/dashboard/kbm-monitor" class="ad-kpi is-link">
               <span class="ad-kpi-label">KBM lengkap</span>
@@ -117,6 +117,19 @@
               <span class="is-done"><strong>{{ d.pendaftaran.acceptedThisMonth }}</strong> diterima bulan ini</span>
             </span>
           </router-link>
+        </section>
+
+        <!-- per jilid: wali linked, attendance -->
+        <JilidStats v-if="d.jilidStats" :stats="d.jilidStats" />
+
+        <section v-if="d.jilidStats" class="ad-card" aria-labelledby="ad-care">
+          <h2 id="ad-care" class="ad-title">Santri perlu perhatian</h2>
+          <p v-if="!d.jilidStats.attention.length" class="ad-muted">Tidak ada santri yang alfa lebih dari {{ d.jilidStats.limit }}× di bulan {{ monthName }}.</p>
+          <template v-else>
+            <p class="ad-muted">Alfa lebih dari {{ d.jilidStats.limit }}× di bulan {{ monthName }}.</p>
+            <OftenAlfa :items="d.jilidStats.attention" :month-name="monthName" />
+          </template>
+          <LongAbsent url="/admin-dashboard/lama-tidak-masuk" />
         </section>
       </div>
 
@@ -202,6 +215,9 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import LineIcon from '@/components/LineIcon.vue'
 import { formatRupiah } from '@/utils/money'
 import PjMissingCard from '@/components/absen/PjMissingCard.vue'
+import JilidStats from '@/components/stats/JilidStats.vue'
+import OftenAlfa from '@/components/stats/OftenAlfa.vue'
+import LongAbsent from '@/components/stats/LongAbsent.vue'
 import { useStickySide } from '@/composables/useStickySide'
 
 const SESI = [
@@ -261,8 +277,10 @@ const sesiStarted = (key) => {
   return t >= (key === 'wave_2' ? '18:00' : '15:00')
 }
 const stackLabel = (s) => `${s.hadir} hadir, ${s.izin} izin, ${s.sakit} sakit, ${s.alfa} alfa, ${s.notRecorded} belum dicatat`
+// the same numbers as "Per jilid" (active santri, until today)
+const monthAtt = computed(() => d.value.jilidStats?.total || d.value.attendanceMonth)
 const monthParts = computed(() => {
-  const m = d.value.attendanceMonth
+  const m = monthAtt.value
   const whole = m.total || 1
   return STATUS.map((st) => ({ key: st.key, pct: (m[st.key] / whole) * 100 })).filter((p) => p.pct > 0)
 })

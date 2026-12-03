@@ -45,10 +45,9 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import api from '@/services/api'
-import { useAuthStore } from '@/stores/auth'
-import { usePjFx, PJ_HOLD_MS } from '@/composables/usePjFx'
+import { computed } from 'vue'
+import { PJ_HOLD_MS } from '@/composables/usePjFx'
+import { usePjActions } from '@/composables/usePjActions'
 import HoldConfirm from './HoldConfirm.vue'
 
 const props = defineProps({
@@ -63,11 +62,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['opened', 'skip'])
 
-const fx = usePjFx()
-const auth = useAuthStore()
-const busy = ref(false)
-const error = ref('')
-const errorCode = ref('')
+const { busy, error, errorCode, fx, openSesi, isStale } = usePjActions()
 const joining = computed(() => !!props.pj)
 
 const title = computed(() => (props.kbm && !joining.value ? `Sesi ${props.slotLabel} belum punya PJ Absen` : joining.value ? `Bantu absen sesi ${props.slotLabel}` : `Buka Absen Sesi ${props.slotLabel}`))
@@ -82,35 +77,10 @@ const holdLabel = computed(() => {
   return props.needsHadir ? `Tahan: catat hadir & buka absen ${props.slotLabel}` : `Tahan untuk buka absen ${props.slotLabel}`
 })
 async function submit() {
-  if (busy.value) return
-  busy.value = true
-  error.value = ''
-  errorCode.value = ''
-  fx.waiting(joining.value ? 'Mencatat kehadiran…' : 'Membuka absen…')
-  try {
-    // the hold is the confirmation of being here now: also for the teacher's own attendance
-    const { data } = await api.post('/santri-presence/pj/open', { date: props.date, slot: props.slot, confirmHadir: true })
-    const pj = data.role === 'pj'
-    const name = auth.user?.displayName || ''
-    fx.win({
-      seal: pj,
-      slotLabel: props.slotLabel,
-      headline: pj ? `Selamat bertugas${name ? `, ${name}` : ''}` : 'Siap membantu!',
-      detail: pj
-        ? `Antum PJ Absen sesi ${props.slotLabel} hari ini. Silakan absen santri saat doa pembuka.`
-        : `Kehadiran Antum tercatat. PJ sesi ini ${data.pj?.guruName || ''}.`,
-    })
-    // the page refreshes behind the effect
-    emit('opened', data)
-  } catch (err) {
-    const data = err.response?.data || {}
-    errorCode.value = data.code || ''
-    error.value = data.error || 'Absen belum bisa dibuka. Coba lagi.'
-    fx.fail(error.value)
-    if (data.code === 'PJ_GURU_ONLY' || data.notOpenYet) emit('opened', null)
-  } finally {
-    busy.value = false
-  }
+  const { ok, data, refusal } = await openSesi({ date: props.date, slot: props.slot, slotLabel: props.slotLabel, joining: joining.value })
+  // the page refreshes behind the effect
+  if (ok) emit('opened', data)
+  else if (isStale(refusal)) emit('opened', null)
 }
 </script>
 

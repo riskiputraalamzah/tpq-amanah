@@ -3,16 +3,19 @@
     <header class="wv-head">
       <div>
         <h1>Data Wali Santri</h1>
-        <p>Tautkan wali dengan santri lewat kode, lalu cek data yang mereka isi.</p>
+        <p>Tautkan wali, lalu cek data ananda yang mereka isi.</p>
       </div>
-      <div class="wv-head-actions">
-        <!-- the full data (NIK / KK in full): admin only -->
-        <button v-if="isAdmin" type="button" class="wv-btn wv-btn-ghost" :disabled="exporting || !visibleRows.length" @click="exportExcel">
-          <LineIcon name="table" :size="17" /> {{ exporting ? 'Menyiapkan…' : 'Export Excel' }}
+      <!-- laptop: the buttons themselves; phone: behind ⋯ -->
+      <div v-if="menuItems.length" class="wv-menu" @keydown.esc="menuOpen = false">
+        <button type="button" class="wv-menu-btn" aria-haspopup="true" :aria-expanded="menuOpen" aria-label="Menu lain" @click="menuOpen = !menuOpen">
+          <span aria-hidden="true">⋯</span>
         </button>
-        <button v-if="slipClassOptions.length" type="button" class="wv-btn wv-btn-primary" @click="openSlips">
-          <LineIcon name="file" :size="17" /> Cetak slip kode
-        </button>
+        <div v-if="menuOpen" class="wv-menu-back" @click="menuOpen = false"></div>
+        <div class="wv-menu-list" :class="{ 'is-open': menuOpen }">
+          <button v-for="m in menuItems" :key="m.key" type="button" class="wv-btn wv-btn-ghost" :disabled="m.disabled" @click="runMenu(m)">
+            <LineIcon :name="m.icon" :size="17" /> {{ m.label }}
+          </button>
+        </div>
       </div>
     </header>
 
@@ -28,84 +31,62 @@
       <template v-if="scope.source === 'kbm'"> Diambil dari riwayat KBM 60 hari terakhir, belum ditetapkan admin.</template>
     </p>
 
-    <!-- summary (clickable quick-jumps) -->
-    <section class="wv-summary" aria-label="Ringkasan">
-      <button type="button" class="wv-stat" @click="jumpSummary('all')">
-        <strong>{{ stats.linked }}/{{ rows.length }}</strong><span>santri tertaut wali</span>
-      </button>
-      <button type="button" class="wv-stat" @click="jumpSummary('verified')">
-        <strong>{{ stats.verified }}</strong><span>data terverifikasi</span>
-      </button>
-      <button type="button" class="wv-stat" :class="{ 'is-attn': stats.toCheck }" @click="jumpSummary('tocheck')">
-        <strong>{{ stats.toCheck }}</strong><span>menunggu dicek</span>
-      </button>
-      <button type="button" class="wv-stat" :class="{ 'is-attn': requests.length }" @click="tab = 'requests'">
-        <strong>{{ requests.length }}</strong><span>pengajuan tautan</span>
-      </button>
-    </section>
+    <template v-if="tab !== 'alfa'">
+      <p v-if="!loading && !loadError && rows.length" class="wv-sum">
+        <strong>{{ stats.linked }}</strong> dari {{ filteredByClass.length }} santri tertaut · <strong>{{ stats.verified }}</strong> terverifikasi
+      </p>
 
-    <div class="wv-tabs" role="tablist">
-      <button type="button" role="tab" :aria-selected="tab === 'santri'" :class="{ active: tab === 'santri' }" @click="tab = 'santri'">Santri</button>
-      <button type="button" role="tab" :aria-selected="tab === 'requests'" :class="{ active: tab === 'requests' }" @click="tab = 'requests'">
-        Pengajuan <span v-if="requests.length" class="wv-count">{{ requests.length }}</span>
-      </button>
-      <button v-if="isAdmin" type="button" role="tab" :aria-selected="tab === 'alfa'" :class="{ active: tab === 'alfa' }" @click="openAlfa">Kabar alfa</button>
-    </div>
+      <div class="wv-tabs" role="tablist" aria-label="Tampilan">
+        <button type="button" role="tab" :aria-selected="tab === 'todo'" :class="{ active: tab === 'todo' }" @click="tab = 'todo'">
+          Perlu tindakan <span v-if="todoTotal" class="wv-count">{{ todoTotal }}</span>
+        </button>
+        <button type="button" role="tab" :aria-selected="tab === 'all'" :class="{ active: tab === 'all' }" @click="tab = 'all'">Semua</button>
+      </div>
+    </template>
+    <button v-else type="button" class="wv-back" @click="tab = 'todo'"><LineIcon name="chevron-left" :size="18" /> Data Wali Santri</button>
 
     <PageSkeleton v-if="loading" :rows="6" label="Memuat data wali santri" />
-    <p v-else-if="loadError" class="wv-note is-danger" role="alert">{{ loadError }}</p>
+    <div v-else-if="loadError" class="wv-note is-danger wv-stack" role="alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="wv-btn wv-btn-ghost" @click="load()">Coba lagi</button>
+    </div>
 
-    <!-- santri -->
-    <template v-else-if="tab === 'santri'">
+    <template v-else-if="tab !== 'alfa'">
       <div class="wv-toolbar">
         <div class="wv-search-row">
           <div class="wv-search-box">
-            <svg class="wv-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+            <span class="wv-search-ico" aria-hidden="true"><LineIcon name="search" :size="16" /></span>
             <label class="sr-only" for="wv-search">Cari nama</label>
-            <input id="wv-search" v-model="search" type="search" class="wv-input wv-search-input" placeholder="Cari nama santri…" />
+            <input id="wv-search" v-model="search" type="search" class="wv-input wv-search-input" placeholder="Cari nama…" />
           </div>
+          <label v-if="classOptions.length > 1" class="wv-class" for="wv-class">
+            <span class="sr-only">Jilid</span>
+            <select id="wv-class" v-model="classFilter" class="wv-select">
+              <option value="">{{ isAdmin ? 'Semua jilid' : 'Jilid saya' }}</option>
+              <option v-for="c in classOptions" :key="c.value" :value="c.value">{{ c.label }}</option>
+            </select>
+          </label>
           <button
+            v-if="tab === 'all'"
             type="button"
             class="wv-filter-toggle"
             :aria-expanded="controlsOpen"
+            aria-label="Saring dan urutkan"
             :class="{ 'has-active': activeControlCount > 0 }"
             @click="controlsOpen = !controlsOpen"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
-              <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
-              <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" /><line x1="7" y1="12" x2="17" y2="12" /><line x1="10" y1="17" x2="14" y2="17" />
             </svg>
-            <span>Filter</span>
             <span v-if="activeControlCount" class="wv-filter-badge">{{ activeControlCount }}</span>
           </button>
         </div>
 
-        <!-- Single-row horizontal-scroll status strip (replaces 3 wrapping rows of pills) -->
-        <div class="wv-chips" role="group" aria-label="Saring status">
-          <button
-            v-for="f in STATUS_FILTERS"
-            :key="f.value"
-            type="button"
-            class="wv-chip"
-            :aria-pressed="statusFilter === f.value"
-            @click="statusFilter = f.value"
-          >
-            {{ f.label }} <span>{{ countFor(f.value) }}</span>
-          </button>
-        </div>
-
-        <!-- Compact dropdowns for Jilid, Urutkan, Kelompokkan (always inline on desktop; collapsible on mobile) -->
-        <div class="wv-controls-panel" :class="{ 'is-open': controlsOpen }">
-          <label v-if="classOptions.length > 1" class="wv-ctrl-field" for="wv-class">
-            <span>Jilid</span>
-            <select id="wv-class" v-model="classFilter" class="wv-select">
-              <option value="">{{ isAdmin ? 'Semua jilid' : 'Semua jilid saya' }}</option>
-              <option v-for="c in classOptions" :key="c.value" :value="c.value">{{ c.label }}</option>
+        <div v-if="tab === 'all'" class="wv-controls-panel" :class="{ 'is-open': controlsOpen }">
+          <label class="wv-ctrl-field" for="wv-status">
+            <span>Status</span>
+            <select id="wv-status" v-model="statusFilter" class="wv-select">
+              <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }} ({{ countFor(f.value) }})</option>
             </select>
           </label>
           <label class="wv-ctrl-field" for="wv-sort">
@@ -125,10 +106,9 @@
           </label>
         </div>
 
-        <!-- Active non-default filter summary pills on mobile when panel is collapsed -->
-        <div v-if="!controlsOpen && activeControlCount" class="wv-active-tags">
-          <button v-if="classFilter" type="button" class="wv-tag-clear" @click="classFilter = ''">
-            {{ levelName(classFilter) }} ×
+        <div v-if="tab === 'all' && !controlsOpen && activeControlCount" class="wv-active-tags">
+          <button v-if="statusFilter !== 'all'" type="button" class="wv-tag-clear" @click="statusFilter = 'all'">
+            {{ STATUS_FILTERS.find((f) => f.value === statusFilter)?.label }} ×
           </button>
           <button v-if="sortBy !== 'newest'" type="button" class="wv-tag-clear" @click="sortBy = 'newest'">
             Urut: {{ SORTS.find((s) => s.value === sortBy)?.label }} ×
@@ -139,78 +119,58 @@
         </div>
       </div>
 
-      <p v-if="statusFilter === 'remind' && visibleRows.length" class="wv-note">
-        Wali sudah tertaut, tapi datanya belum diisi, belum selesai, atau perlu diperbaiki. Tekan <strong>Ingatkan</strong>: WA bot TPQ yang mengirim pengingat ke wali.
-      </p>
-      <p v-if="!groupedRows.length" class="wv-empty">{{ statusFilter === 'remind' ? 'Tidak ada wali yang perlu diingatkan.' : 'Tidak ada santri yang cocok.' }}</p>
-      <section v-for="grp in groupedRows" v-else :key="grp.key" class="wv-block" :aria-label="grp.title || 'Daftar santri'">
-      <h3 v-if="grp.title" class="wv-block-title">{{ grp.title }} <span>{{ grp.note }}</span></h3>
-      <ul class="wv-list">
-        <li v-for="r in grp.rows" :key="`${grp.key}-${r.santriId}`" class="wv-row">
-          <div class="wv-row-main">
-            <strong>{{ r.name }}</strong>
-            <span class="wv-sub">
-              {{ levelName(r.classId) }}<template v-if="r.nomorInduk"> · {{ r.nomorInduk }}</template>
-              <template v-if="rowTime(r)"> · <time :title="fullDateTime(rowTime(r).at)">{{ rowTime(r).label }} {{ timeAgo(rowTime(r).at, now) }}</time></template>
-            </span>
-            <span v-if="r.guardians.length" class="wv-sub">
-              Wali: <template v-for="(g, i) in r.guardians" :key="g.waliId">{{ i ? ', ' : '' }}{{ relationLabel(g.relation) }} {{ displayPhone(g.phone) }}</template>
-            </span>
-            <span v-else class="wv-sub is-muted">Belum ada wali tertaut</span>
-            <span v-if="r.lastReminder" class="wv-sub wv-reminded">{{ reminderText(r.lastReminder) }}</span>
-            <span v-if="r.verifiedNote" class="wv-sub wv-verified-note">
-              Catatan pembenahan: "{{ r.verifiedNote }}"<template v-if="r.verifiedNoteByName"> · {{ r.verifiedNoteByName }}</template><template v-if="r.verifiedNoteAt"> · {{ timeAgo(r.verifiedNoteAt, now) }}</template>
-            </span>
-            <!-- the wali says "bukan anak saya": messages to them stopped, a teacher decides -->
-            <div v-for="d in r.disputes || []" :key="d.waliId" class="wv-dispute">
-              <p>
-                <strong>{{ relationLabel(d.relation) }} {{ displayPhone(d.phone) }}</strong> menyatakan ini bukan anaknya<template v-if="d.at"> · {{ timeAgo(d.at, now) }}</template>. Kabar ke nomor ini sudah berhenti.
-                <template v-if="d.note"><br />Nama anaknya menurut wali: "{{ d.note }}"</template>
-              </p>
-              <div v-if="canAct(r.classId)" class="wv-actions">
-                <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreDispute(r, d)">Tautkan lagi</button>
-                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="openUnlink('dispute', r, d)">Lepas tautan</button>
-              </div>
-            </div>
-            <span v-if="r.nameCheck" class="wv-sub wv-namecheck">Formulir diisi atas nama "{{ r.nameCheck }}"</span>
-            <span v-if="routingText(r)" class="wv-sub wv-routing" :class="{ 'is-admin': r.routing.status === 'escalated' }">{{ routingText(r) }}</span>
-          </div>
-          <div class="wv-row-side">
-            <span class="wv-pill" :class="`is-${(STATUS[r.profileStatus] || STATUS.empty).tone}`">
-              {{ (STATUS[r.profileStatus] || STATUS.empty).label }}
-            </span>
-            <span v-if="r.verifiedNote" class="wv-pill is-warn">Perlu dibenahi</span>
-            <span v-if="r.hasPendingIdentity" class="wv-pill is-warn">Ubah identitas</span>
-            <span v-if="r.disputes?.length" class="wv-pill is-danger">Bukan anaknya</span>
-            <span v-else-if="r.nameCheck" class="wv-pill is-danger">Cek nama</span>
-            <div class="wv-actions">
-              <button v-if="canAct(r.classId) && r.guardians.length < 2" type="button" class="wv-btn wv-btn-ghost" @click="makeCode(r)">
-                <LineIcon name="link" :size="16" /> Kode
+      <!-- ===== what waits for this person: one button each ===== -->
+      <template v-if="tab === 'todo'">
+        <div v-if="!todoGroups.length" class="wv-done">
+          <span class="wv-done-ico" aria-hidden="true"><LineIcon name="check" :size="22" :stroke="3" /></span>
+          <p>{{ search.trim() ? 'Tidak ada yang cocok di sini. Coba tab Semua.' : 'Semua beres. Tidak ada yang perlu ditindak.' }}</p>
+        </div>
+        <section v-for="g in todoGroups" :key="g.key" class="wv-block" :aria-labelledby="`wv-g-${g.key}`">
+          <h2 :id="`wv-g-${g.key}`" class="wv-block-title">{{ g.title }} <span class="wv-block-n">{{ g.items.length }}</span></h2>
+          <p v-if="g.hint" class="wv-block-hint">{{ g.hint }}</p>
+          <ul class="wv-list">
+            <li v-for="x in g.shown" :key="x.id" class="wv-row">
+              <button type="button" class="wv-row-open" @click="x.row ? openDetail(x.row) : openRequest(x.request)">
+                <strong>{{ x.name }}</strong>
+                <span class="wv-sub">{{ x.sub }}</span>
               </button>
-              <button v-if="canAct(r.classId) && r.guardians.length < 2" type="button" class="wv-btn wv-btn-ghost" :aria-label="`Tautkan nomor wali ${r.name}`" @click="linkFor = { santriId: r.santriId, name: r.name }">
-                Tautkan nomor
+              <button type="button" class="wv-btn wv-row-act" :class="g.key === 'remind' ? 'wv-btn-ghost' : 'wv-btn-primary'" :aria-label="`${x.label}: ${x.name}`" :disabled="busy" @click="x.row ? act(x.row) : openRequest(x.request)">
+                {{ x.label }}
               </button>
-              <button v-if="canAct(r.classId) && needsReminder(r)" type="button" class="wv-btn wv-btn-ghost wv-btn-remind" @click="openRemind(r)">
-                Ingatkan
+            </li>
+          </ul>
+          <button v-if="g.more" type="button" class="wv-more" @click="openGroups[g.key] = true">Tampilkan {{ g.more }} lainnya</button>
+        </section>
+        <p v-if="waitingReminded" class="wv-block-hint wv-waiting">{{ waitingReminded }} wali baru dikabari dalam {{ REMIND_REST_DAYS }} hari terakhir, tinggal menunggu.</p>
+      </template>
+
+      <!-- ===== every santri: one line each, tap for the whole story ===== -->
+      <template v-else>
+        <p v-if="!groupedRows.length" class="wv-empty">Tidak ada santri yang cocok.</p>
+        <section v-for="grp in groupedRows" v-else :key="grp.key" class="wv-block" :aria-label="grp.title || 'Daftar santri'">
+          <h2 v-if="grp.title" class="wv-block-title">{{ grp.title }} <span class="wv-block-n">{{ grp.note }}</span></h2>
+          <ul class="wv-list">
+            <li v-for="r in grp.rows" :key="`${grp.key}-${r.santriId}`" class="wv-row is-line">
+              <button type="button" class="wv-line" @click="openDetail(r)">
+                <span class="wv-line-name"><strong>{{ r.name }}</strong> <span class="wv-sub">· {{ levelName(r.classId) }}</span></span>
+                <span class="wv-line-wali wv-sub">{{ waliText(r) }}</span>
+                <span class="wv-line-time wv-sub"><template v-if="rowTime(r)">{{ rowTime(r).label }} {{ timeAgo(rowTime(r).at, now) }}</template></span>
+                <span class="wv-line-state">
+                  <span v-if="r.verifiedNote" class="wv-pill is-warn">Perlu dibenahi</span>
+                  <span v-else-if="rowState(r).ok" class="wv-tick" role="img" aria-label="Terverifikasi"><LineIcon name="check" :size="15" :stroke="3" /></span>
+                  <span v-else class="wv-pill" :class="`is-${rowState(r).tone}`">{{ rowState(r).label }}</span>
+                </span>
+                <span class="wv-line-go" aria-hidden="true">›</span>
               </button>
-              <button v-if="r.profileStatus === 'empty' && r.guardians.length && canAct(r.classId)" type="button" class="wv-btn wv-btn-ghost" @click="openGuardians(r)">
-                Kelola wali
-              </button>
-              <button v-if="r.canRestoreForm && canAct(r.classId)" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreForm(r)">
-                Kembalikan formulir
-              </button>
-              <button v-if="r.profileStatus !== 'empty'" type="button" class="wv-btn wv-btn-primary" @click="openReview(r)">
-                Tinjau
-              </button>
-            </div>
-          </div>
-        </li>
-      </ul>
-      </section>
+              <button v-if="need(r) && !need(r).waiting" type="button" class="wv-btn wv-btn-ghost wv-line-act" :aria-label="`${need(r).label}: ${r.name}`" :disabled="busy" @click="act(r)">{{ need(r).label }}</button>
+            </li>
+          </ul>
+        </section>
+      </template>
     </template>
 
     <!-- kabar alfa: the bot tells the wali when their child was alfa (admin) -->
-    <template v-else-if="tab === 'alfa'">
+    <template v-else>
       <PageSkeleton v-if="!alfa" :rows="3" label="Memuat kabar alfa" />
       <template v-else>
         <section class="wv-card wv-alfa-switch" aria-labelledby="alfa-title">
@@ -259,30 +219,287 @@
       </template>
     </template>
 
-    <!-- link requests -->
-    <template v-else>
-      <p v-if="!requests.length" class="wv-empty">Tidak ada pengajuan tautan.</p>
-      <article v-for="q in requests" :key="q.id" class="wv-card wv-request">
-        <div class="wv-request-head">
-          <strong>{{ q.childName }}</strong>
-          <span class="wv-sub">{{ q.classId ? levelName(q.classId) : 'Jilid tidak diisi' }} · {{ relationLabel(q.relation) }} {{ q.waliName || '' }}</span>
-          <span class="wv-sub">WA {{ displayPhone(q.phone) }} · <time :title="fullDateTime(q.createdAt)">{{ timeAgo(q.createdAt, now) }}</time></span>
-          <p v-if="q.note" class="wv-quote">"{{ q.note }}"</p>
-        </div>
-        <label class="wv-label" :for="`req-${q.id}`">Santri yang dimaksud</label>
-        <select :id="`req-${q.id}`" v-model="choice[q.id]" class="wv-input">
-          <option value="">Pilih santri…</option>
-          <option v-for="s in candidatesFor(q)" :key="s.santriId" :value="s.santriId">
-            {{ s.name }} · {{ levelName(s.classId) }}{{ s.guardians.length >= 2 ? ' (sudah 2 wali)' : '' }}
-          </option>
-        </select>
-        <div v-if="canAct(q.classId)" class="wv-request-actions">
-          <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="decide(q, false)">Tolak</button>
-          <button type="button" class="wv-btn wv-btn-primary" :disabled="busy || !choice[q.id]" @click="decide(q, true)">Tautkan</button>
-        </div>
-        <p v-else class="wv-sub">Diproses oleh guru jilidnya atau admin.</p>
-      </article>
-    </template>
+    <!-- ===== one santri: who the wali is, the story so far, everything that can be done; and the data itself ===== -->
+    <Teleport to="body">
+      <div v-if="detail" class="wv-overlay" @click.self="closeDetail()" @keydown.esc="closeDetail()">
+        <section ref="sheetEl" class="wv-sheet wv-sheet-wide" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+          <header class="wv-sheet-head is-sticky">
+            <div>
+              <h3 id="detail-title">{{ detailRow?.name || review?.santri.name }}</h3>
+              <span class="wv-sub">{{ levelName(detailRow?.classId || review?.santri.classId) }}<template v-if="detailRow?.nomorInduk"> · No. induk {{ detailRow.nomorInduk }}</template></span>
+              <div class="wv-head-pills">
+                <span class="wv-pill" :class="`is-${(STATUS[detailStatus] || STATUS.empty).tone}`">{{ (STATUS[detailStatus] || STATUS.empty).label }}</span>
+                <span v-if="review?.profile.verifiedNote" class="wv-pill is-warn">Perlu dibenahi</span>
+                <span v-if="review?.profile.pendingIdentity" class="wv-pill is-warn">Ubah identitas</span>
+              </div>
+            </div>
+            <button type="button" class="wv-close" aria-label="Tutup" :disabled="busy" @click="closeDetail()"><LineIcon name="x" :size="18" /></button>
+          </header>
+          <div v-if="detailStatus !== 'empty'" class="wv-parts" role="tablist" aria-label="Bagian">
+            <button type="button" role="tab" :aria-selected="detail.part === 'ringkas'" :class="{ active: detail.part === 'ringkas' }" @click="showPart('ringkas')">Ringkasan &amp; riwayat</button>
+            <button type="button" role="tab" :aria-selected="detail.part === 'data'" :class="{ active: detail.part === 'data' }" @click="showPart('data')">Data ananda</button>
+          </div>
+
+          <!-- ringkasan -->
+          <div v-if="detail.part === 'ringkas' || detailStatus === 'empty'" class="wv-sheet-body">
+            <div v-if="detailStatus === 'verified'" class="wv-hero">
+              <span class="wv-hero-ico" aria-hidden="true"><LineIcon name="check" :size="20" :stroke="3" /></span>
+              <p>
+                <strong>Data ananda sudah terverifikasi</strong>
+                <span v-if="review?.profile.verifiedAt">{{ dateTimeText(review.profile.verifiedAt) }}<template v-if="review.profile.verifiedByName"> · oleh {{ review.profile.verifiedByName }}</template></span>
+              </p>
+            </div>
+            <button v-if="detailNeed && BIG_LABEL[detailNeed.key]" type="button" class="wv-btn wv-btn-big" :class="detailNeed.waiting ? 'wv-btn-ghost' : 'wv-btn-primary'" :disabled="busy" @click="act(detailRow)">
+              {{ BIG_LABEL[detailNeed.key] }}
+            </button>
+            <p v-if="detailRow && routingText(detailRow)" class="wv-sub wv-routing" :class="{ 'is-admin': detailRow.routing.status === 'escalated' }">{{ routingText(detailRow) }}</p>
+
+            <!-- the wali says "bukan anak saya": messages to them stopped, a teacher decides -->
+            <div v-for="d in detailRow?.disputes || []" :key="d.waliId" class="wv-dispute">
+              <p>
+                <strong>{{ relationLabel(d.relation) }} {{ displayPhone(d.phone) }}</strong> menyatakan ini bukan anaknya<template v-if="d.at"> · {{ timeAgo(d.at, now) }}</template>. Kabar ke nomor ini sudah berhenti.
+                <template v-if="d.note"><br />Nama anaknya menurut wali: "{{ d.note }}"</template>
+              </p>
+              <div v-if="canAct(detailRow.classId)" class="wv-actions">
+                <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreDispute(detailRow, d)">Tautkan lagi</button>
+                <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="openUnlink('dispute', detailRow, d)">Lepas tautan</button>
+              </div>
+            </div>
+            <div v-if="review?.nameCheck" class="wv-note is-warn wv-stack" role="note">
+              <span>Formulir ini diisi atas nama <strong>{{ review.nameCheck }}</strong>, sedangkan santrinya <strong>{{ review.santri.name }}</strong>. Mohon dipastikan.</span>
+              <div v-if="review.canUnlink" class="wv-request-actions">
+                <button v-if="review.canVerify" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="openUnlink('clear', review)">Salah orang</button>
+                <button type="button" class="wv-btn wv-btn-primary" :disabled="busy" @click="acceptName">Sudah dicek, benar</button>
+              </div>
+            </div>
+
+            <section class="wv-part" aria-labelledby="d-wali">
+              <h4 id="d-wali">Wali tertaut</h4>
+              <ul v-if="detailGuardians.length" class="wv-guardian-list">
+                <li v-for="g in detailGuardians" :key="g.waliId" class="wv-guardian-item">
+                  <div class="wv-guardian-meta">
+                    <strong>{{ relationLabel(g.relation) }} · {{ displayPhone(g.phone) }}</strong>
+                    <span class="wv-sub">{{ g.via === 'staff' ? 'Ditautkan pengurus' : `Tertaut lewat ${g.via === 'code' ? 'kode' : 'pengajuan'}` }}</span>
+                  </div>
+                  <div class="wv-actions">
+                    <a class="wv-btn wv-btn-ghost" :href="`https://wa.me/${digits(g.phone)}`" target="_blank" rel="noopener">Chat WA</a>
+                    <button v-if="review?.canUnlink" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="openUnlink('unlink', review, g)">Lepas</button>
+                  </div>
+                </li>
+              </ul>
+              <p v-else class="wv-sub">Belum ada wali tertaut.</p>
+              <p v-if="detailRow?.lastReminder" class="wv-sub wv-reminded">{{ reminderText(detailRow.lastReminder) }}</p>
+              <p v-if="detailRow?.canRestoreForm" class="wv-sub">Formulirnya pernah dikosongkan dan masih bisa dikembalikan.</p>
+              <div v-if="detailRow && canAct(detailRow.classId)" class="wv-more-actions">
+                <button v-if="canAct(detailRow.classId) && detailRow.guardians.length < 2 && detailNeed?.key !== 'link'" type="button" class="wv-btn wv-btn-ghost" @click="pickFor = detailRow">
+                  {{ detailRow.guardians.length ? 'Tautkan wali kedua' : 'Tautkan wali' }}
+                </button>
+                <button v-if="needsReminder(detailRow) && detailNeed?.key !== 'remind'" type="button" class="wv-btn wv-btn-ghost" @click="openRemind(detailRow)">Ingatkan</button>
+                <button v-if="detailRow.canRestoreForm" type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="restoreForm(detailRow)">Kembalikan formulir</button>
+              </div>
+            </section>
+
+            <section class="wv-part" aria-labelledby="d-history">
+              <h4 id="d-history">Riwayat proses</h4>
+              <PageSkeleton v-if="!review && !reviewLoadError" :rows="3" label="Memuat riwayat" />
+              <div v-else-if="!review" class="wv-note is-warn wv-stack" role="alert">
+                <span>{{ reviewLoadError }}</span>
+                <button type="button" class="wv-btn wv-btn-ghost" @click="openReview({ santriId: detail.santriId })">Coba lagi</button>
+              </div>
+              <ProfileTimeline v-else :steps="review.timeline || []" :next="nextStep" :now="now" />
+            </section>
+
+            <button v-if="review?.canVerify && !review.nameCheck && review.profile.status !== 'empty'" type="button" class="wv-link" :disabled="busy" @click="openUnlink('clear', review)">
+              Formulir ini milik santri lain? Kosongkan atau pindahkan
+            </button>
+          </div>
+
+          <!-- data ananda -->
+          <div v-else class="wv-sheet-body">
+            <PageSkeleton v-if="!review && !reviewLoadError" :rows="5" label="Memuat data ananda" />
+            <p v-else-if="!review" class="wv-note is-warn" role="alert">{{ reviewLoadError }}</p>
+            <template v-else>
+              <div v-if="review.profile.pendingIdentity" class="wv-note is-warn">
+                <strong>Wali mengajukan perubahan identitas:</strong>
+                <ul class="wv-diff">
+                  <li v-for="(v, path) in review.profile.pendingIdentity" :key="path">
+                    {{ labelOf(path) }}: <s>{{ valueAt(review.profile.data, path) || '-' }}</s> → <strong>{{ v || '-' }}</strong>
+                  </li>
+                </ul>
+                <div v-if="review.canVerify" class="wv-request-actions">
+                  <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="decideIdentity(false)">Tolak</button>
+                  <button type="button" class="wv-btn wv-btn-primary" :disabled="busy" @click="decideIdentity(true)">Setujui</button>
+                </div>
+              </div>
+              <p v-if="review.profile.status === 'needs_fix' && review.profile.adminNote" class="wv-note is-warn">Yang diminta diperbaiki: "{{ review.profile.adminNote }}"</p>
+              <p v-if="review.nameCheck" class="wv-note is-warn">
+                Formulir ini diisi atas nama <strong>{{ review.nameCheck }}</strong>, sedangkan santrinya <strong>{{ review.santri.name }}</strong>. Pastikan dulu di Ringkasan.
+              </p>
+
+              <div v-for="s in STEPS" :key="s.key" class="wv-group">
+                <strong>{{ s.title }}</strong>
+                <dl>
+                  <div v-for="f in s.fields" :key="f.path" class="wv-dl-row">
+                    <dt>{{ f.label }}</dt>
+                    <dd>{{ shownValue(f, valueAt(review.profile.data, f.path)) }}</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="wv-group">
+                <strong>Foto KK</strong>
+                <button v-if="review.canVerify && review.profile.hasKkPhoto" type="button" class="wv-btn wv-btn-ghost wv-kk-btn" @click="openKk">Lihat foto KK</button>
+                <p v-else class="wv-sub">{{ review.profile.hasKkPhoto ? 'Sudah diunggah (dilihat guru jilidnya atau admin).' : 'Tidak diunggah.' }}</p>
+              </div>
+
+              <!-- advisory note for already-verified data: keeps status "verified" -->
+              <section v-if="review.profile.status === 'verified' && review.canSendVerifiedNote" class="wv-verified-card" aria-label="Pesan pembenahan data">
+                <div class="wv-verified-head">
+                  <strong>Ada yang perlu dibenahi?</strong>
+                  <span class="wv-sub">Kirim pesan ke wali. Statusnya tetap Terverifikasi; pesan tampil di portal wali dan dikirim WA bot TPQ.</span>
+                </div>
+                <div v-if="review.profile.verifiedNote" class="wv-note is-warn wv-verified-active">
+                  <div>
+                    <strong>Catatan aktif:</strong> {{ review.profile.verifiedNote }}
+                    <span class="wv-sub wv-block-sub">
+                      Dikirim<template v-if="review.profile.verifiedNoteByName"> oleh {{ review.profile.verifiedNoteByName }}</template><template v-if="review.profile.verifiedNoteAt"> · {{ timeAgo(review.profile.verifiedNoteAt, now) }}</template>
+                    </span>
+                  </div>
+                  <button type="button" class="wv-btn wv-btn-ghost" :disabled="verifiedNoteBusy" @click="clearVerifiedNote">
+                    Tandai selesai
+                  </button>
+                </div>
+                <template v-if="review.guardians.length">
+                  <label class="wv-label" for="verified-note">{{ review.profile.verifiedNote ? 'Perbarui atau kirim ulang pesan' : 'Pesan untuk wali' }}</label>
+                  <textarea
+                    id="verified-note"
+                    v-model="verifiedNoteInput"
+                    class="wv-input"
+                    rows="2"
+                    maxlength="500"
+                    placeholder="Contoh: Mohon lengkapi RT/RW alamat atau unggah ulang foto KK yang lebih jelas"
+                  ></textarea>
+                  <p v-if="verifiedNoteError" class="wv-note is-danger" role="alert">{{ verifiedNoteError }}</p>
+                  <div class="wv-request-actions">
+                    <button type="button" class="wv-btn wv-btn-wa" :disabled="verifiedNoteBusy || !verifiedNoteInput.trim()" @click="sendVerifiedNote">
+                      {{ verifiedNoteBusy ? 'Mengirim…' : 'Kirim pesan ke WA wali' }}
+                    </button>
+                  </div>
+                </template>
+                <p v-else class="wv-sub">Belum ada wali tertaut untuk dikirimi pesan.</p>
+              </section>
+
+              <template v-if="review.canVerify && ['submitted', 'needs_fix', 'verified'].includes(review.profile.status)">
+                <button v-if="review.profile.status === 'verified' && !reopen" type="button" class="wv-btn wv-btn-ghost" @click="reopen = true">Ubah status atau samakan nama</button>
+                <template v-else>
+                  <div class="wv-group">
+                    <label v-if="nameDiffers" class="wv-check">
+                      <input v-model="syncName" type="checkbox" /> Pakai nama "{{ valueAt(review.profile.data, 'santri.namaLengkap') }}" sebagai nama santri di sistem
+                      (ikut berubah di absensi, nilai, dan tabungan)
+                    </label>
+                    <p v-if="syncName && review.nameCheck" class="wv-note is-warn" role="alert">
+                      Dua nama ini sangat berbeda. Kalau formulirnya milik anak lain, nama santri akan tertukar.
+                    </p>
+                    <p v-if="review.profile.status === 'verified'" class="wv-sub">
+                      Data ini sudah terverifikasi. Pakai "Minta perbaikan" hanya bila wali harus mengirim ulang datanya.
+                    </p>
+                    <p v-else class="wv-sub">
+                      Saat diverifikasi, jenis kelamin, tempat dan tanggal lahir<template v-if="nameDiffers && syncName">, serta nama</template>
+                      ikut tersimpan di data santri (Kelola Santri). NIK, KK, alamat, dan data orang tua tetap di sini, hanya admin dan guru jilidnya yang bisa melihat.
+                    </p>
+                  </div>
+                  <div v-if="askFix" class="wv-fix">
+                    <label class="wv-label" for="fix-note">Apa yang perlu diperbaiki wali?</label>
+                    <textarea id="fix-note" v-model="fixNote" class="wv-input" rows="3" maxlength="500" placeholder="Contoh: NIK belum sesuai KK"></textarea>
+                    <p class="wv-sub">Dikirim ke WA wali oleh bot TPQ.</p>
+                  </div>
+                  <p v-if="reviewError" class="wv-note is-danger" role="alert">{{ reviewError }}</p>
+                  <div class="wv-decide is-sticky">
+                    <template v-if="askFix">
+                      <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="askFix = false">Kembali</button>
+                      <button type="button" class="wv-btn wv-btn-gold" :disabled="busy || !fixNote.trim()" @click="decideReview('needs_fix')">{{ busy ? 'Mengirim…' : 'Kirim ke wali' }}</button>
+                    </template>
+                    <template v-else>
+                      <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="openFix">Minta perbaikan</button>
+                      <button v-if="review.profile.status !== 'verified' || (nameDiffers && syncName)" type="button" class="wv-btn wv-btn-primary" :disabled="busy" @click="decideReview('verified')">
+                        {{ busy ? 'Menyimpan…' : review.profile.status === 'verified' ? 'Simpan nama' : 'Verifikasi' }}
+                      </button>
+                    </template>
+                  </div>
+                </template>
+              </template>
+              <p v-else-if="!review.canVerify" class="wv-sub">
+                {{ review.profile.status === 'verified' ? 'NIK, KK, foto KK, lepas tautan, dan perubahan status verifikasi diproses oleh guru jilidnya atau admin.' : 'Data ini diproses oleh guru jilidnya atau admin.' }}
+              </p>
+            </template>
+          </div>
+        </section>
+      </div>
+    </Teleport>
+
+    <!-- a parent who lost the code: which santri is meant -->
+    <Teleport to="body">
+      <div v-if="reqFor" class="wv-overlay" @click.self="closeRequest" @keydown.esc="closeRequest">
+        <section class="wv-sheet" role="dialog" aria-modal="true" aria-labelledby="req-title">
+          <header class="wv-sheet-head">
+            <div>
+              <h3 id="req-title">Pengajuan tautan</h3>
+              <span class="wv-sub"><time :title="fullDateTime(reqFor.createdAt)">{{ timeAgo(reqFor.createdAt, now) }}</time></span>
+            </div>
+            <button type="button" class="wv-close" aria-label="Tutup" :disabled="busy" @click="closeRequest"><LineIcon name="x" :size="18" /></button>
+          </header>
+          <div class="wv-sheet-body">
+            <div class="wv-request-head">
+              <span class="wv-sub">Ditulis wali</span>
+              <strong>{{ reqFor.childName }}</strong>
+              <span class="wv-sub">{{ reqFor.classId ? levelName(reqFor.classId) : 'Jilid tidak diisi' }} · {{ relationLabel(reqFor.relation) }} {{ reqFor.waliName || '' }}</span>
+              <span class="wv-sub">WA {{ displayPhone(reqFor.phone) }}</span>
+              <p v-if="reqFor.note" class="wv-quote">"{{ reqFor.note }}"</p>
+            </div>
+            <label class="wv-label" for="req-santri">Santri yang dimaksud</label>
+            <select id="req-santri" v-model="choice[reqFor.id]" class="wv-input">
+              <option value="">Pilih santri…</option>
+              <option v-for="s in candidatesFor(reqFor)" :key="s.santriId" :value="s.santriId">
+                {{ s.name }} · {{ levelName(s.classId) }}{{ s.guardians.length >= 2 ? ' (sudah 2 wali)' : '' }}
+              </option>
+            </select>
+            <div v-if="canAct(reqFor.classId)" class="wv-decide">
+              <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="decide(reqFor, false)">Tolak</button>
+              <button type="button" class="wv-btn wv-btn-primary" :disabled="busy || !choice[reqFor.id]" @click="decide(reqFor, true)">Tautkan</button>
+            </div>
+            <p v-else class="wv-sub">Diproses oleh guru jilidnya atau admin.</p>
+          </div>
+        </section>
+      </div>
+    </Teleport>
+
+    <!-- "Tautkan wali": one question, three ways -->
+    <Teleport to="body">
+      <div v-if="pickFor" class="wv-overlay" @click.self="pickFor = null" @keydown.esc="pickFor = null">
+        <section class="wv-sheet" role="dialog" aria-modal="true" aria-labelledby="pick-title">
+          <header class="wv-sheet-head">
+            <div>
+              <h3 id="pick-title">Tautkan wali</h3>
+              <span class="wv-sub">{{ pickFor.name }} · {{ levelName(pickFor.classId) }}</span>
+            </div>
+            <button type="button" class="wv-close" aria-label="Tutup" :disabled="busy" @click="pickFor = null"><LineIcon name="x" :size="18" /></button>
+          </header>
+          <div class="wv-sheet-body">
+            <button type="button" class="wv-choice" :disabled="busy" @click="pickNumber">
+              <span class="wv-choice-ico" aria-hidden="true"><LineIcon name="users" :size="20" /></span>
+              <span><strong>Saya tahu nomor WA walinya</strong><small>Langsung tertaut, wali dikabari lewat WA.</small></span>
+            </button>
+            <button type="button" class="wv-choice" :disabled="busy" @click="pickCode">
+              <span class="wv-choice-ico" aria-hidden="true"><LineIcon name="link" :size="20" /></span>
+              <span><strong>{{ busy ? 'Membuat kode…' : 'Kirim kode ke wali' }}</strong><small>Wali memasukkan kodenya sendiri di portal.</small></span>
+            </button>
+            <button v-if="pickFor.classId" type="button" class="wv-choice" :disabled="busy" @click="pickSlip">
+              <span class="wv-choice-ico" aria-hidden="true"><LineIcon name="file" :size="20" /></span>
+              <span><strong>Cetak slip {{ levelName(pickFor.classId) }}</strong><small>Kertas kode untuk semua yang belum tertaut.</small></span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
 
     <!-- the KK photo (private): shown here, never as a public link -->
     <Teleport to="body">
@@ -330,7 +547,7 @@
     </Teleport>
 
     <UnlinkWaliSheet v-if="unlinkFor" v-bind="unlinkFor" @close="unlinkFor = null" @done="afterUnlink" />
-    <LinkWaliSheet v-if="linkFor" :santri="linkFor" @close="linkFor = null" @linked="load({ quiet: true })" />
+    <LinkWaliSheet v-if="linkFor" :santri="linkFor" @close="linkFor = null" @linked="afterAction(linkFor.santriId)" />
 
     <!-- code for one santri -->
     <Teleport to="body">
@@ -400,180 +617,11 @@
         </section>
       </div>
     </Teleport>
-
-    <!-- manage linked guardians when the santri's profile is still empty (e.g. linked to the wrong parent) -->
-    <Teleport to="body">
-      <div v-if="guardianSheet" class="wv-overlay" @click.self="guardianSheet = null" @keydown.esc="guardianSheet = null">
-        <section class="wv-sheet" role="dialog" aria-modal="true" aria-labelledby="guardians-title">
-          <header class="wv-sheet-head">
-            <div>
-              <h3 id="guardians-title">Wali tertaut · {{ guardianSheet.name }}</h3>
-              <span class="wv-sub">{{ levelName(guardianSheet.classId) }}<template v-if="guardianSheet.nomorInduk"> · {{ guardianSheet.nomorInduk }}</template></span>
-            </div>
-            <button type="button" class="wv-close" aria-label="Tutup" @click="guardianSheet = null"><LineIcon name="x" :size="18" /></button>
-          </header>
-          <div class="wv-sheet-body">
-            <p class="wv-sub">
-              Jika wali salah tertaut dengan santri ini, lepas tautannya agar santri bisa dibuatkan kode baru untuk wali yang sebenarnya. Wali yang dilepas akan dikabari otomatis lewat WA bot TPQ.
-            </p>
-            <ul v-if="guardianSheet.guardians.length" class="wv-guardian-list">
-              <li v-for="g in guardianSheet.guardians" :key="g.waliId" class="wv-guardian-item">
-                <div class="wv-guardian-meta">
-                  <strong>{{ relationLabel(g.relation) }} · {{ displayPhone(g.phone) }}</strong>
-                  <span class="wv-sub">{{ g.via === 'staff' ? 'Ditautkan pengurus' : `Tertaut lewat ${g.via === 'code' ? 'kode slip' : 'pengajuan'}` }}</span>
-                </div>
-                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="openUnlink('unlink', guardianSheet, g)">Lepas tautan</button>
-              </li>
-            </ul>
-            <p v-else class="wv-empty">Belum ada wali tertaut.</p>
-          </div>
-        </section>
-      </div>
-    </Teleport>
-
-    <!-- review one santri's data -->
-    <Teleport to="body">
-      <div v-if="review" class="wv-overlay" @click.self="review = null">
-        <section class="wv-sheet wv-sheet-wide" role="dialog" aria-modal="true" aria-labelledby="review-title">
-          <header class="wv-sheet-head">
-            <div>
-              <h3 id="review-title">{{ review.santri.name }}</h3>
-              <div class="wv-head-pills">
-                <span class="wv-pill" :class="`is-${(STATUS[review.profile.status] || STATUS.empty).tone}`">{{ (STATUS[review.profile.status] || STATUS.empty).label }}</span>
-                <span v-if="review.profile.verifiedNote" class="wv-pill is-warn">Perlu dibenahi</span>
-              </div>
-            </div>
-            <button type="button" class="wv-close" aria-label="Tutup" @click="review = null"><LineIcon name="x" :size="18" /></button>
-          </header>
-          <div class="wv-sheet-body">
-            <div v-if="review.profile.pendingIdentity" class="wv-note is-warn">
-              <strong>Wali mengajukan perubahan identitas:</strong>
-              <ul class="wv-diff">
-                <li v-for="(v, path) in review.profile.pendingIdentity" :key="path">
-                  {{ labelOf(path) }}: <s>{{ valueAt(review.profile.data, path) || '-' }}</s> → <strong>{{ v || '-' }}</strong>
-                </li>
-              </ul>
-              <div v-if="review.canVerify" class="wv-request-actions">
-                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="decideIdentity(false)">Tolak</button>
-                <button type="button" class="wv-btn wv-btn-primary" :disabled="busy" @click="decideIdentity(true)">Setujui</button>
-              </div>
-            </div>
-
-            <!-- the form's name is not this santri's: perhaps the wrong family filled it in -->
-            <div v-if="review.nameCheck" class="wv-note is-danger wv-stack" role="note">
-              <span>Formulir ini diisi atas nama <strong>{{ review.nameCheck }}</strong>, sedangkan santrinya <strong>{{ review.santri.name }}</strong>. Bisa jadi salah tautan.</span>
-              <div v-if="review.canUnlink" class="wv-request-actions">
-                <button type="button" class="wv-btn wv-btn-ghost" :disabled="busy" @click="acceptName">Sudah dicek, benar</button>
-                <button v-if="review.canVerify" type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy" @click="openUnlink('clear', review)">Salah orang</button>
-              </div>
-            </div>
-
-            <!-- advisory note for already-verified data: keeps status "verified" -->
-            <section v-if="review.profile.status === 'verified' && review.canSendVerifiedNote" class="wv-verified-card" aria-label="Pesan pembenahan data">
-              <div class="wv-verified-head">
-                <strong>Pesan pembenahan (tetap terverifikasi)</strong>
-                <span class="wv-sub">Status tetap Terverifikasi. Pesan tampil di portal wali dan dikirim otomatis lewat WA bot TPQ.</span>
-              </div>
-              <div v-if="review.profile.verifiedNote" class="wv-note is-warn wv-verified-active">
-                <div>
-                  <strong>Catatan aktif:</strong> {{ review.profile.verifiedNote }}
-                  <span class="wv-sub wv-block-sub">
-                    Dikirim<template v-if="review.profile.verifiedNoteByName"> oleh {{ review.profile.verifiedNoteByName }}</template><template v-if="review.profile.verifiedNoteAt"> · {{ timeAgo(review.profile.verifiedNoteAt, now) }}</template>
-                  </span>
-                </div>
-                <button type="button" class="wv-btn wv-btn-ghost" :disabled="verifiedNoteBusy" @click="clearVerifiedNote">
-                  Tandai selesai
-                </button>
-              </div>
-              <template v-if="review.guardians.length">
-                <label class="wv-label" for="verified-note">{{ review.profile.verifiedNote ? 'Perbarui atau kirim ulang pesan pembenahan' : 'Tulis pesan yang perlu dibenahi wali' }}</label>
-                <textarea
-                  id="verified-note"
-                  v-model="verifiedNoteInput"
-                  class="wv-input"
-                  rows="2"
-                  maxlength="500"
-                  placeholder="Contoh: Mohon lengkapi RT/RW alamat atau unggah ulang foto KK yang lebih jelas"
-                ></textarea>
-                <p v-if="verifiedNoteError" class="wv-note is-danger" role="alert">{{ verifiedNoteError }}</p>
-                <div class="wv-request-actions">
-                  <button type="button" class="wv-btn wv-btn-wa" :disabled="verifiedNoteBusy || !verifiedNoteInput.trim()" @click="sendVerifiedNote">
-                    {{ verifiedNoteBusy ? 'Mengirim…' : 'Kirim pesan ke WA wali' }}
-                  </button>
-                </div>
-              </template>
-              <p v-else class="wv-sub">Belum ada wali tertaut untuk dikirimi pesan.</p>
-            </section>
-
-            <div v-for="s in STEPS" :key="s.key" class="wv-group">
-              <strong>{{ s.title }}</strong>
-              <dl>
-                <div v-for="f in s.fields" :key="f.path" class="wv-dl-row">
-                  <dt>{{ f.label }}</dt>
-                  <dd>{{ shownValue(f, valueAt(review.profile.data, f.path)) }}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div class="wv-group">
-              <strong>Wali tertaut</strong>
-              <ul v-if="review.guardians.length" class="wv-guardian-list">
-                <li v-for="g in review.guardians" :key="g.waliId" class="wv-guardian-item">
-                  <div class="wv-guardian-meta">
-                    <span>{{ relationLabel(g.relation) }} · WA {{ displayPhone(g.phone) }}</span>
-                    <span class="wv-sub">{{ g.via === 'staff' ? 'ditautkan pengurus' : `lewat ${g.via === 'code' ? 'kode' : 'pengajuan'}` }}</span>
-                  </div>
-                  <button v-if="review.canUnlink" type="button" class="wv-link is-danger" :disabled="busy" @click="openUnlink('unlink', review, g)">Lepas</button>
-                </li>
-              </ul>
-              <p v-else class="wv-sub">Belum ada wali tertaut.</p>
-              <button v-if="review.canVerify && review.profile.hasKkPhoto" type="button" class="wv-btn wv-btn-ghost" @click="openKk">Lihat foto KK</button>
-              <p v-else-if="!review.profile.hasKkPhoto" class="wv-sub">Foto KK tidak diunggah.</p>
-              <button v-if="review.canVerify && !review.nameCheck && review.profile.status !== 'empty'" type="button" class="wv-link is-danger" :disabled="busy" @click="openUnlink('clear', review)">
-                Formulir ini milik santri lain? Kosongkan atau pindahkan
-              </button>
-            </div>
-
-            <template v-if="review.canVerify && ['submitted', 'needs_fix', 'verified'].includes(review.profile.status)">
-              <div class="wv-group">
-                <strong v-if="review.profile.status === 'verified'">Ubah status verifikasi / sinkron nama</strong>
-                <label v-if="nameDiffers" class="wv-check">
-                  <input v-model="syncName" type="checkbox" /> Pakai nama "{{ valueAt(review.profile.data, 'santri.namaLengkap') }}" sebagai nama santri di sistem
-                  (ikut berubah di absensi, nilai, dan tabungan)
-                </label>
-                <p v-if="syncName && review.nameCheck" class="wv-note is-danger" role="alert">
-                  Dua nama ini sangat berbeda. Kalau formulirnya milik anak lain, nama santri akan tertukar.
-                </p>
-                <p class="wv-sub">
-                  <template v-if="review.profile.status === 'verified'">
-                    Gunakan tombol di bawah hanya bila status Terverifikasi perlu dicabut menjadi <strong>Perlu diperbaiki</strong>, atau untuk menyinkronkan ulang nama santri.
-                  </template>
-                  <template v-else>
-                    Saat diverifikasi, jenis kelamin, tempat dan tanggal lahir<template v-if="nameDiffers && syncName">, serta nama</template>
-                    ikut tersimpan di data santri (Kelola Santri). NIK, KK, alamat, dan data orang tua tetap di sini, hanya admin dan guru jilidnya yang bisa melihat.
-                  </template>
-                </p>
-                <label class="wv-label" for="fix-note">{{ review.profile.status === 'verified' ? 'Catatan jika mencabut verifikasi' : 'Catatan perbaikan untuk wali' }}</label>
-                <textarea id="fix-note" v-model="fixNote" class="wv-input" rows="2" placeholder="Contoh: NIK belum sesuai KK"></textarea>
-              </div>
-              <p v-if="reviewError" class="wv-note is-danger" role="alert">{{ reviewError }}</p>
-              <div class="wv-request-actions">
-                <button type="button" class="wv-btn wv-btn-ghost is-danger" :disabled="busy || !fixNote.trim()" @click="decideReview('needs_fix')">Minta perbaikan</button>
-                <button type="button" class="wv-btn wv-btn-primary" :disabled="busy" @click="decideReview('verified')">Verifikasi</button>
-              </div>
-            </template>
-            <p v-else-if="!review.canVerify" class="wv-sub">
-              {{ review.profile.status === 'verified' ? 'NIK, KK, foto KK, lepas tautan, dan perubahan status verifikasi diproses oleh guru jilidnya atau admin.' : 'Data ini diproses oleh guru jilidnya atau admin.' }}
-            </p>
-          </div>
-        </section>
-      </div>
-    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -585,6 +633,7 @@ import { useDialog } from '@/composables/useDialog'
 import { useWaliBadge } from '@/composables/useWaliBadge'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import LineIcon from '@/components/LineIcon.vue'
+import ProfileTimeline from '@/components/wali-data/ProfileTimeline.vue'
 import { STATUS, STEPS, RELATIONS, REMIND_STATUSES, getPath, displayPhone, linkCodeMessage, reminderMessage } from '@/utils/santriProfile'
 import { timeAgo, dateTimeText, fullDateTime, timeOf } from '@/utils/timeAgo'
 import { loadPdfLibs } from '@/utils/pdf'
@@ -617,15 +666,11 @@ const loadError = ref('')
 const kkView = ref(null) // { url, name }: the KK photo being looked at
 const rows = ref([])
 const requests = ref([])
-const tab = ref('santri')
+const tab = ref('todo') // todo | all | alfa
 const classFilter = ref('')
 const search = ref('')
 const statusFilter = ref('all')
 const controlsOpen = ref(false)
-function jumpSummary(status) {
-  tab.value = 'santri'
-  statusFilter.value = status
-}
 const busy = ref(false)
 const linkFor = ref(null) // "Tautkan nomor": the santri whose parent's number is being typed
 const choice = ref({})
@@ -636,7 +681,14 @@ const slipClass = ref('1')
 const slipOnlyUnlinked = ref(true)
 const slipError = ref('')
 const review = ref(null)
-const guardianSheet = ref(null)
+const detail = ref(null) // the open santri: { santriId, part: 'ringkas' | 'data' }
+const reviewLoadError = ref('')
+const reopen = ref(false) // verified data: the status / name part was asked for
+const askFix = ref(false) // "Minta perbaikan" was pressed: the note is asked for
+const reqFor = ref(null) // the link request being looked at
+const pickFor = ref(null) // "Tautkan wali": the row whose way is being chosen
+const menuOpen = ref(false)
+const openGroups = reactive({})
 const fixNote = ref('')
 const syncName = ref(false) // off: the santri's name changes only when someone asks for it
 const unlinkFor = ref(null) // props of UnlinkWaliSheet
@@ -669,6 +721,9 @@ const scopeLabel = computed(() => classOptions.value.map((c) => c.label).join(',
 // "Semua jilid" only shows more (the server says which: actClassIds).
 const actIds = computed(() => (isAdmin.value ? null : scope.value?.actClassIds ?? scope.value?.classIds ?? []))
 const canAct = (classId) => actIds.value === null || actIds.value.includes(String(classId || ''))
+// Where this person decides on the data (the admin, and the jilid's own teacher)
+const decideIds = computed(() => (isAdmin.value ? null : scope.value?.taughtClassIds ?? actIds.value))
+const canDecide = (classId) => decideIds.value === null || decideIds.value.includes(String(classId || ''))
 const slipClassOptions = computed(() => CLASS_OPTIONS.filter((c) => canAct(c.value)))
 const slipActive = ref([])
 const slipRegen = ref(false)
@@ -683,7 +738,8 @@ async function loadSlipActive() {
     slipActive.value = []
   }
 }
-function openSlips() {
+function openSlips(classId = '') {
+  if (classId && slipClassOptions.value.some((c) => c.value === classId)) slipClass.value = classId
   if (!slipClassOptions.value.some((c) => c.value === slipClass.value)) slipClass.value = slipClassOptions.value[0]?.value || ''
   slipError.value = ''
   slipOpen.value = true
@@ -768,7 +824,7 @@ const readGroupBy = () => {
 const groupBy = ref(readGroupBy())
 const onlyShared = ref(false)
 const activeControlCount = computed(() =>
-  (classFilter.value ? 1 : 0) + (sortBy.value !== 'newest' ? 1 : 0) + (groupBy.value !== 'none' ? 1 : 0),
+  (statusFilter.value !== 'all' ? 1 : 0) + (sortBy.value !== 'newest' ? 1 : 0) + (groupBy.value !== 'none' ? 1 : 0),
 )
 function setGroupBy(v) {
   groupBy.value = v
@@ -827,10 +883,93 @@ function routingText(r) {
 }
 const countFor = (f) => filteredByClass.value.filter((r) => matchStatus(r, f)).length
 const stats = computed(() => ({
-  linked: rows.value.filter((r) => r.guardians.length).length,
-  verified: rows.value.filter((r) => r.profileStatus === 'verified').length,
-  toCheck: rows.value.filter((r) => r.profileStatus === 'submitted' || r.hasPendingIdentity).length,
+  linked: filteredByClass.value.filter((r) => r.guardians.length).length,
+  verified: filteredByClass.value.filter((r) => r.profileStatus === 'verified').length,
 }))
+const menuItems = computed(() => [
+  ...(slipClassOptions.value.length ? [{ key: 'slip', label: 'Cetak slip kode', icon: 'file' }] : []),
+  // the full data (NIK / KK in full): admin only
+  ...(isAdmin.value ? [{ key: 'excel', label: exporting.value ? 'Menyiapkan…' : 'Export Excel', icon: 'table', disabled: exporting.value || !visibleRows.value.length }] : []),
+  ...(isAdmin.value ? [{ key: 'alfa', label: 'Kabar alfa', icon: 'info' }] : []),
+])
+function runMenu(m) {
+  menuOpen.value = false
+  if (m.key === 'slip') openSlips()
+  else if (m.key === 'excel') exportExcel()
+  else openAlfa()
+}
+
+/* ---- what one santri needs from this person: one thing at a time, in this order */
+const REMIND_REST_DAYS = 3 // reminded, just linked or just asked to correct (the bot told them): nothing to do but wait
+const toldAt = (r) => Math.max(timeOf(r.lastReminder?.at), timeOf(r.linkedAt), timeOf(r.reviewedAt))
+const NEED_LABEL = { decide: 'Putuskan', check: 'Periksa', link: 'Tautkan wali', remind: 'Ingatkan' }
+const BIG_LABEL = { check: 'Periksa data ananda', link: 'Tautkan wali', remind: 'Ingatkan wali lewat WA bot' }
+function need(r) {
+  if (!r) return null
+  const as = (key, waiting = false) => ({ key, label: NEED_LABEL[key], waiting })
+  if (canAct(r.classId) && (r.disputes?.length || r.nameCheck)) return as('decide')
+  if (canDecide(r.classId) && (r.profileStatus === 'submitted' || r.hasPendingIdentity)) return as('check')
+  if (!canAct(r.classId)) return null
+  if (!r.guardians.length) return as('link')
+  if (needsReminder(r)) return as('remind', now.value.getTime() - toldAt(r) < REMIND_REST_DAYS * 86400000)
+  return null
+}
+function act(r) {
+  const key = need(r)?.key
+  if (key === 'check') openDetail(r, 'data')
+  else if (key === 'link') pickFor.value = r
+  else if (key === 'remind') openRemind(r)
+  else openDetail(r)
+}
+function rowState(r) {
+  if (r.disputes?.length) return { label: 'Bukan anaknya', tone: 'warn' }
+  if (r.nameCheck) return { label: 'Cek nama', tone: 'warn' }
+  if (r.hasPendingIdentity) return { label: 'Ubah identitas', tone: 'warn' }
+  if (r.profileStatus === 'verified') return { ok: true }
+  if (r.profileStatus === 'empty' && !r.guardians.length) return { label: 'Belum tertaut', tone: 'idle' }
+  return STATUS[r.profileStatus] || STATUS.empty
+}
+const waliText = (r) => (r.guardians.length ? r.guardians.map((g) => `${relationLabel(g.relation)} ${displayPhone(g.phone)}`).join(', ') : 'Belum ada wali')
+function needSub(r, key) {
+  const at = levelName(r.classId)
+  if (key === 'decide') return `${at} · ${r.disputes?.length ? 'Wali menyatakan bukan anaknya' : `Formulir atas nama ${r.nameCheck}`}`
+  if (key === 'check') return `${at} · ${r.profileStatus === 'submitted' ? `Dikirim ${timeAgo(r.submittedAt, now.value)}` : 'Minta ubah identitas'}`
+  if (key === 'remind') return `${at} · ${(STATUS[r.profileStatus] || STATUS.empty).label}`
+  return at
+}
+const GROUP_LIMIT = 8
+const GROUPS = [
+  { key: 'check', title: 'Menunggu dicek' },
+  { key: 'requests', title: 'Pengajuan tautan' },
+  { key: 'decide', title: 'Cek tautan' },
+  { key: 'link', title: 'Belum tertaut' },
+  { key: 'remind', title: 'Perlu diingatkan', hint: 'Wali sudah tertaut, datanya belum selesai. WA bot TPQ yang mengirim pengingatnya.' },
+]
+const needs = computed(() => filteredByClass.value.map((r) => ({ r, n: need(r) })).filter((x) => x.n))
+const openRequests = computed(() => requests.value.filter((q) => canAct(q.classId) && (!classFilter.value || !q.classId || q.classId === classFilter.value)))
+const todoTotal = computed(() => needs.value.filter((x) => !x.n.waiting).length + openRequests.value.length)
+const waitingReminded = computed(() => (search.value.trim() ? 0 : needs.value.filter((x) => x.n.waiting).length))
+const todoGroups = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  const has = (name) => !q || String(name || '').toLowerCase().includes(q)
+  return GROUPS.map((g) => {
+    const items = g.key === 'requests'
+      ? openRequests.value.filter((x) => has(x.childName)).map((x) => ({
+          id: `q${x.id}`,
+          request: x,
+          name: x.childName,
+          sub: `${x.classId ? levelName(x.classId) : 'Jilid tidak diisi'} · ${relationLabel(x.relation)} ${x.waliName || ''} · ${timeAgo(x.createdAt, now.value)}`.replace(/\s+/g, ' '),
+          label: 'Periksa',
+        }))
+      : needs.value
+          .filter((x) => x.n.key === g.key && !x.n.waiting && has(x.r.name))
+          // the longest wait first; the others by jilid, then name
+          .sort((a, b) => (g.key === 'check' ? timeOf(a.r.submittedAt) - timeOf(b.r.submittedAt) : 0) || String(a.r.classId).localeCompare(String(b.r.classId)) || byName(a.r, b.r))
+          .map(({ r, n }) => ({ id: r.santriId, row: r, name: r.name, sub: needSub(r, g.key), label: n.label }))
+    const all = openGroups[g.key] || items.length <= GROUP_LIMIT + 2
+    return { ...g, items, shown: all ? items : items.slice(0, GROUP_LIMIT), more: all ? 0 : items.length - GROUP_LIMIT }
+  }).filter((g) => g.items.length)
+})
 const nameDiffers = computed(() => {
   const formName = valueAt(review.value?.profile?.data, 'santri.namaLengkap')
   return !!formName && formName !== review.value?.santri?.name
@@ -849,12 +988,33 @@ async function load({ quiet = false } = {}) {
     rows.value = p.data || []
     requests.value = q.data || []
     scope.value = sc.data || null
-    refreshWaliBadge({ force: true })
+    refreshWaliBadge()
   } catch (err) {
     loadError.value = err.response?.data?.error || 'Data belum bisa dimuat.'
   } finally {
     loading.value = false
   }
+}
+
+// after an action: that row alone is asked again, never the whole list
+async function refreshRow(santriId) {
+  if (!santriId) return
+  try {
+    const { data } = await api.get('/wali/admin/progress', { params: { santriId }, cache: false })
+    const fresh = (data || []).find((r) => r.santriId === santriId)
+    const at = rows.value.findIndex((r) => r.santriId === santriId)
+    if (fresh && at >= 0) rows.value.splice(at, 1, fresh)
+    else if (fresh) rows.value.push(fresh)
+    else if (at >= 0) rows.value.splice(at, 1)
+    refreshWaliBadge({ force: true, fresh: true })
+  } catch {
+    await load({ quiet: true })
+  }
+}
+// the row, and the open sheet of that santri
+async function afterAction(santriId) {
+  await refreshRow(santriId)
+  if (detail.value?.santriId === santriId) await openReview({ santriId }, { quiet: true })
 }
 
 /* ---- Excel: the rows on screen (jilid, status and search applied), with everything the wali filled in */
@@ -959,6 +1119,7 @@ async function sendReminder(r) {
     const row = rows.value.find((x) => x.santriId === r.santriId)
     if (row) row.lastReminder = data.lastReminder
     remind.value = null
+    if (detail.value?.santriId === r.santriId) openReview({ santriId: r.santriId }, { quiet: true })
     showSuccess(`Pengingat masuk antrean WA bot (${data.queued} wali)`)
   } catch (err) {
     remindError.value = err.response?.data?.error || 'Pengingat belum terkirim. Coba lagi.'
@@ -993,6 +1154,21 @@ async function makeCode(r, { replace = false } = {}) {
   } finally {
     busy.value = false
   }
+}
+/* ---- "Tautkan wali": the number is known, or a code goes to the parent */
+function pickNumber() {
+  linkFor.value = { santriId: pickFor.value.santriId, name: pickFor.value.name }
+  pickFor.value = null
+}
+async function pickCode() {
+  const r = pickFor.value
+  await makeCode(r)
+  if (codeSheet.value) pickFor.value = null
+}
+function pickSlip() {
+  const { classId } = pickFor.value
+  pickFor.value = null
+  openSlips(classId)
 }
 const messageFor = (c) => linkCodeMessage({ santriName: c.santriName, code: c.code, expiresAt: c.expiresAt, siteUrl })
 // wa.me without a number: the teacher picks the parent's chat (a private message, not the group)
@@ -1054,6 +1230,13 @@ async function printSlips() {
 }
 
 /* ---- requests */
+function openRequest(q) {
+  if (choice.value[q.id] === undefined) choice.value[q.id] = ''
+  reqFor.value = q
+}
+function closeRequest() {
+  if (!busy.value) reqFor.value = null
+}
 function candidatesFor(q) {
   const list = rows.value.filter((r) => !q.classId || r.classId === q.classId)
   const words = String(q.childName || '').toLowerCase().split(/\s+/).filter(Boolean)
@@ -1097,7 +1280,10 @@ async function decide(q, approve) {
   try {
     await api.post(`/wali/admin/link-requests/${q.id}/decide`, { approve, santriId: choice.value[q.id], reason, confirmName: approve })
     showSuccess(approve ? 'Wali sudah ditautkan, dikabari lewat WA' : 'Pengajuan ditolak, wali dikabari lewat WA')
-    await load({ quiet: true })
+    requests.value = requests.value.filter((x) => x.id !== q.id)
+    reqFor.value = null
+    if (approve) await refreshRow(choice.value[q.id])
+    else refreshWaliBadge({ force: true, fresh: true })
   } catch (err) {
     showError(err.response?.data?.error || 'Gagal memproses pengajuan')
   } finally {
@@ -1105,31 +1291,61 @@ async function decide(q, approve) {
   }
 }
 
-/* ---- manage guardians (empty profile rows) */
-function openGuardians(r) {
-  guardianSheet.value = {
-    santriId: r.santriId,
-    name: r.name,
-    classId: r.classId,
-    nomorInduk: r.nomorInduk || '',
-    profileStatus: r.profileStatus,
-    guardians: [...(r.guardians || [])],
-  }
+/* ---- one santri: the sheet opens at once with what the list knows, the rest follows */
+const detailRow = computed(() => (detail.value ? rows.value.find((r) => r.santriId === detail.value.santriId) || null : null))
+const detailStatus = computed(() => review.value?.profile.status || detailRow.value?.profileStatus || 'empty')
+const detailGuardians = computed(() => review.value?.guardians || detailRow.value?.guardians || [])
+const detailNeed = computed(() => need(detailRow.value))
+// the last line of the story: what is being waited for
+const nextStep = computed(() => {
+  const st = detailStatus.value
+  if (review.value?.profile.pendingIdentity) return 'Menunggu keputusan perubahan identitas'
+  if (st === 'verified') return ''
+  if (st === 'submitted') return 'Menunggu dicek guru jilidnya atau admin'
+  if (st === 'needs_fix') return 'Menunggu perbaikan dari wali'
+  if (!detailGuardians.value.length) return 'Menunggu wali ditautkan'
+  return st === 'draft' ? 'Menunggu wali menyelesaikan isian' : 'Menunggu wali mengisi data'
+})
+const sheetEl = ref(null)
+function showPart(part) {
+  detail.value.part = part
+  if (sheetEl.value) sheetEl.value.scrollTop = 0
 }
-
-/* ---- review */
-async function openReview(r) {
-  reviewError.value = ''
-  fixNote.value = ''
-  verifiedNoteInput.value = ''
-  verifiedNoteError.value = ''
-  syncName.value = false
+function openDetail(r, part = 'ringkas') {
+  review.value = null
+  detail.value = { santriId: r.santriId, part }
+  openReview(r)
+}
+// busy: an action is on its way, the sheet waits for it
+function closeDetail({ force = false } = {}) {
+  if (!force && (busy.value || verifiedNoteBusy.value)) return
+  detail.value = null
+  review.value = null
+}
+async function openReview(r, { quiet = false } = {}) {
+  reviewLoadError.value = ''
+  if (!quiet) {
+    reviewError.value = ''
+    fixNote.value = ''
+    verifiedNoteInput.value = ''
+    verifiedNoteError.value = ''
+    syncName.value = false
+    reopen.value = false
+    askFix.value = false
+  }
   try {
     const { data } = await api.get(`/wali/admin/santri/${r.santriId}`, { cache: false })
-    review.value = data
+    // a late answer for a sheet that is closed, or about another santri, is dropped
+    if (detail.value?.santriId === r.santriId) review.value = data
   } catch (err) {
-    showError(err.response?.data?.error || 'Data belum bisa dibuka')
+    if (detail.value?.santriId !== r.santriId) return
+    reviewLoadError.value = err.response?.data?.error || 'Data belum bisa dibuka'
+    if (review.value) showError(reviewLoadError.value)
   }
+}
+function openFix() {
+  askFix.value = true
+  setTimeout(() => document.getElementById('fix-note')?.focus(), 60)
 }
 async function sendVerifiedNote() {
   if (!review.value || !verifiedNoteInput.value.trim()) return
@@ -1140,7 +1356,7 @@ async function sendVerifiedNote() {
     review.value = data
     verifiedNoteInput.value = ''
     showSuccess('Pesan pembenahan dikirim ke WA wali, status tetap terverifikasi')
-    load({ quiet: true })
+    refreshRow(data.santri.id)
   } catch (err) {
     verifiedNoteError.value = err.response?.data?.error || 'Pesan pembenahan belum bisa dikirim'
   } finally {
@@ -1155,7 +1371,7 @@ async function clearVerifiedNote() {
     const { data } = await api.delete(`/wali/admin/santri/${review.value.santri.id}/verified-note`)
     review.value = data
     showSuccess('Catatan pembenahan ditandai selesai')
-    load({ quiet: true })
+    refreshRow(data.santri.id)
   } catch (err) {
     verifiedNoteError.value = err.response?.data?.error || 'Gagal menandai selesai'
   } finally {
@@ -1174,14 +1390,15 @@ async function decideReview(decision) {
   }))) return
   busy.value = true
   reviewError.value = ''
+  const id = review.value.santri.id
   try {
-    const { data } = await api.post(`/wali/admin/santri/${review.value.santri.id}/review`, { decision, note: fixNote.value, syncName: rename, confirmName: veryDifferent })
-    review.value = null
+    const { data } = await api.post(`/wali/admin/santri/${id}/review`, { decision, note: fixNote.value, syncName: rename, confirmName: veryDifferent })
+    closeDetail({ force: true })
     showSuccess(decision === 'verified'
       ? (data?.sync?.name ? `Data terverifikasi, wali dikabari lewat WA. Nama santri sekarang "${data.sync.name}".` : 'Data terverifikasi, wali dikabari lewat WA')
       : 'Permintaan perbaikan dikirim ke WA wali')
     if (data?.sync?.nameSkipped) showWarning(data.sync.nameSkipped)
-    load({ quiet: true })
+    refreshRow(id)
   } catch (err) {
     reviewError.value = err.response?.data?.error || 'Gagal menyimpan'
   } finally {
@@ -1198,12 +1415,13 @@ async function decideIdentity(approve) {
     cancelText: 'Periksa lagi',
   }))) return
   busy.value = true
+  const id = review.value.santri.id
   try {
-    const { data } = await api.post(`/wali/admin/santri/${review.value.santri.id}/identity`, { approve, syncName: !!newName })
-    review.value = null
+    const { data } = await api.post(`/wali/admin/santri/${id}/identity`, { approve, syncName: !!newName })
+    closeDetail({ force: true })
     showSuccess(approve ? 'Perubahan identitas disetujui, wali dikabari lewat WA' : 'Perubahan identitas ditolak, wali dikabari lewat WA')
     if (data?.sync?.nameSkipped) showWarning(data.sync.nameSkipped)
-    load({ quiet: true })
+    refreshRow(id)
   } catch (err) {
     showError(err.response?.data?.error || 'Gagal menyimpan')
   } finally {
@@ -1245,27 +1463,23 @@ async function openUnlink(mode, target, g = null) {
   }
 }
 async function afterUnlink() {
-  const { mode, guardian, santri } = unlinkFor.value || {}
-  if (guardianSheet.value) {
-    const next = guardianSheet.value.guardians.filter((x) => x.waliId !== guardian?.waliId)
-    guardianSheet.value = next.length ? { ...guardianSheet.value, guardians: next } : null
-  }
-  if (review.value && review.value.santri.id === santri?.santriId) {
-    if (mode === 'clear') review.value = null
-    else await openReview({ santriId: santri.santriId })
-    if (review.value?.profile?.status === 'empty') review.value = null
-  }
-  load({ quiet: true })
+  const { mode, santri, hasForm } = unlinkFor.value || {}
+  // a form may have moved to another santri: both rows change
+  if (hasForm || mode === 'clear') await load({ quiet: true })
+  await afterAction(santri?.santriId)
+  if (detail.value && detailStatus.value === 'empty') detail.value.part = 'ringkas'
 }
-async function run(fn, done, fail) {
-  if (busy.value) return
+async function run(fn, done, fail, santriId) {
+  if (busy.value) return false
   busy.value = true
   try {
     await fn()
     showSuccess(done)
-    await load({ quiet: true })
+    await afterAction(santriId)
+    return true
   } catch (err) {
     showError(err.response?.data?.error || fail)
+    return false
   } finally {
     busy.value = false
   }
@@ -1276,7 +1490,7 @@ async function restoreDispute(r, d) {
     message: `${relationLabel(d.relation)} ${displayPhone(d.phone)} menyatakan ${r.name} bukan anaknya. Tautkan lagi hanya bila sudah dipastikan ke walinya. Nomor ini dikabari lewat WA.`,
     confirmText: 'Tautkan lagi',
   })
-  if (ok) await run(() => api.post(`/wali/admin/disputes/${r.santriId}/${d.waliId}/decide`, { action: 'restore' }), 'Wali tertaut lagi, dikabari lewat WA', 'Belum bisa ditautkan lagi')
+  if (ok) await run(() => api.post(`/wali/admin/disputes/${r.santriId}/${d.waliId}/decide`, { action: 'restore' }), 'Wali tertaut lagi, dikabari lewat WA', 'Belum bisa ditautkan lagi', r.santriId)
 }
 async function restoreForm(r) {
   const ok = await ask({
@@ -1284,26 +1498,29 @@ async function restoreForm(r) {
     message: `Isian ${r.name} yang dikosongkan akan kembali dan perlu dicek lagi. Foto KK tidak ikut kembali.`,
     confirmText: 'Kembalikan',
   })
-  if (ok) await run(() => api.post(`/wali/admin/santri/${r.santriId}/profile/restore`), 'Formulir dikembalikan', 'Formulir belum bisa dikembalikan')
+  if (ok) await run(() => api.post(`/wali/admin/santri/${r.santriId}/profile/restore`), 'Formulir dikembalikan', 'Formulir belum bisa dikembalikan', r.santriId)
 }
 async function acceptName() {
   const id = review.value.santri.id
-  await run(() => api.post(`/wali/admin/santri/${id}/name-ok`), 'Ditandai sudah dicek', 'Belum tersimpan')
-  if (review.value?.santri.id === id) review.value = { ...review.value, nameCheck: '' }
+  await run(() => api.post(`/wali/admin/santri/${id}/name-ok`), 'Ditandai sudah dicek', 'Belum tersimpan', id)
 }
 
-// /dashboard/wali-santri?santri=ID (from Kelola Santri): open that santri right away
+// /dashboard/wali-santri?santri=ID (Kelola Santri, Beranda): that santri right away
+// ?jilid=1&tampil=unlinked (the statistics on Beranda): the list of that jilid, that status
 onMounted(async () => {
   clockTimer = setInterval(() => {
     now.value = new Date()
   }, 30000)
+  const q = route.query
   await load()
-  const id = typeof route.query.santri === 'string' ? route.query.santri : ''
-  const row = id && rows.value.find((r) => r.santriId === id)
-  if (row) {
-    search.value = row.name
-    if (row.profileStatus !== 'empty') openReview(row)
+  if (classOptions.value.some((c) => c.value === q.jilid)) classFilter.value = q.jilid
+  if (STATUS_FILTERS.some((f) => f.value === q.tampil)) {
+    tab.value = 'all'
+    statusFilter.value = q.tampil
+    sortBy.value = 'name'
   }
+  const row = typeof q.santri === 'string' && q.santri && rows.value.find((r) => r.santriId === q.santri)
+  if (row) openDetail(row, need(row)?.key === 'check' ? 'data' : 'ringkas')
 })
 onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer)
@@ -1317,14 +1534,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.wv-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .wv-head h1 {
@@ -1339,53 +1549,103 @@ onBeforeUnmount(() => {
   color: var(--lp-body, #475a50);
 }
 
-.wv-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-bottom: 14px;
-  border-radius: 16px;
-  background: #fff;
-  border: 1px solid rgba(11, 59, 42, 0.1);
-  overflow: hidden;
+.wv-menu {
+  position: relative;
+  flex: none;
 }
 
-.wv-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border: 0;
-  background: transparent;
-  text-align: left;
+.wv-menu-btn {
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(11, 59, 42, 0.18);
+  border-radius: 13px;
+  background: #fff;
   font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #0b3b2a;
   cursor: pointer;
 }
 
-.wv-stat:hover {
-  background: #f6faf8;
+.wv-menu-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
 }
 
-.wv-stat + .wv-stat {
-  border-left: 1px solid rgba(11, 59, 42, 0.08);
+.wv-menu-list {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 52px;
+  z-index: 61;
+  gap: 2px;
+  width: max-content;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(11, 59, 42, 0.12);
+  box-shadow: 0 18px 40px -18px rgba(3, 41, 29, 0.5);
 }
 
-.wv-summary strong {
-  font-size: 1.35rem;
-  color: var(--lp-ink, #0b3b2a);
+.wv-menu-list.is-open {
+  display: grid;
+}
+
+.wv-menu-list .wv-btn {
+  justify-content: flex-start;
+  min-height: 48px;
+  border: 0;
+}
+
+@media (min-width: 900px) {
+  .wv-menu-btn,
+  .wv-menu-back {
+    display: none;
+  }
+
+  .wv-menu-list,
+  .wv-menu-list.is-open {
+    position: static;
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .wv-menu-list .wv-btn {
+    min-height: 42px;
+    border: 1px solid rgba(11, 59, 42, 0.22);
+  }
+}
+
+.wv-sum {
+  margin: 0 0 12px;
+  color: #475a50;
   font-variant-numeric: tabular-nums;
 }
 
-.wv-summary span {
-  font-size: 0.78rem;
-  color: #5b6b62;
+.wv-sum strong {
+  color: #0b3b2a;
 }
 
-.wv-summary .is-attn {
-  background: #fffbeb;
-}
-
-.wv-summary .is-attn strong {
-  color: #7c3a0d;
+.wv-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: #0a5c40;
+  cursor: pointer;
 }
 
 .wv-tabs {
@@ -1457,6 +1717,7 @@ onBeforeUnmount(() => {
 .wv-search-ico {
   position: absolute;
   left: 12px;
+  display: grid;
   color: #5b6b62;
   pointer-events: none;
 }
@@ -1466,7 +1727,9 @@ onBeforeUnmount(() => {
 }
 
 .wv-filter-toggle {
+  position: relative;
   flex: none;
+  min-width: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1503,10 +1766,13 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-@media (min-width: 768px) {
-  .wv-filter-toggle {
-    display: none;
-  }
+.wv-class {
+  flex: none;
+  width: 128px;
+}
+
+.wv-class .wv-select {
+  min-height: 44px;
 }
 
 .wv-input {
@@ -1591,14 +1857,6 @@ textarea.wv-input {
   display: grid;
 }
 
-@media (min-width: 768px) {
-  .wv-controls-panel {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: end;
-  }
-}
-
 .wv-ctrl-field {
   display: flex;
   flex-direction: column;
@@ -1628,15 +1886,9 @@ textarea.wv-input {
   gap: 6px;
 }
 
-@media (min-width: 768px) {
-  .wv-active-tags {
-    display: none;
-  }
-}
-
 .wv-tag-clear {
-  min-height: 30px;
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid rgba(10, 92, 64, 0.25);
   background: #e9f5ef;
@@ -1668,6 +1920,180 @@ textarea.wv-input {
   border-top: 1px solid rgba(11, 59, 42, 0.07);
 }
 
+/* Perlu tindakan: the name opens the whole story, the button does the one thing it needs */
+.wv-row-open {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  align-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wv-row-open strong {
+  color: #0b3b2a;
+  overflow-wrap: anywhere;
+}
+
+.wv-row-act {
+  flex: none;
+  min-height: 44px;
+  min-width: 96px;
+}
+
+.wv-block-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e6eeea;
+}
+
+.wv-block-hint {
+  margin: -2px 0 8px;
+  font-size: 0.88rem;
+  color: #475a50;
+}
+
+.wv-waiting {
+  margin: 14px 2px 0;
+}
+
+.wv-more {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  border: 1px dashed rgba(10, 92, 64, 0.35);
+  border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  color: #0a5c40;
+  cursor: pointer;
+}
+
+.wv-done {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 16px;
+  text-align: center;
+  color: #31463c;
+}
+
+.wv-done p {
+  margin: 0;
+}
+
+.wv-done-ico {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #0a5c40;
+  color: #fcd34d;
+}
+
+/* Semua: one line each on the phone, a row of a table on a laptop */
+.wv-row.is-line {
+  padding: 0;
+}
+
+.wv-line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wv-line-name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.wv-line-name strong {
+  color: #0b3b2a;
+}
+
+.wv-line-wali,
+.wv-line-time,
+.wv-btn.wv-line-act {
+  display: none;
+}
+
+.wv-line-state {
+  flex: none;
+}
+
+.wv-line-go {
+  flex: none;
+  font-size: 1.2rem;
+  color: #0a5c40;
+}
+
+.wv-tick {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e3f1ea;
+  color: #0a5c40;
+}
+
+@media (min-width: 1000px) {
+  /* the button column stays even without a button, so every column lines up */
+  .wv-row.is-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 136px;
+  }
+
+  .wv-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1.2fr) 132px 14px;
+    min-height: 48px;
+  }
+
+  .wv-line-wali,
+  .wv-line-time {
+    display: block;
+    min-width: 0;
+  }
+
+  .wv-btn.wv-line-act {
+    display: inline-flex;
+    flex: none;
+    width: 124px;
+    min-height: 38px;
+    margin-right: 12px;
+  }
+
+  .wv-row.is-line:hover {
+    background: #f6faf8;
+  }
+}
+
 .wv-row-main {
   display: flex;
   flex-direction: column;
@@ -1679,12 +2105,9 @@ textarea.wv-input {
 }
 
 .wv-sub {
-  font-size: 0.82rem;
+  margin: 0;
+  font-size: 0.86rem;
   color: #5b6b62;
-}
-
-.wv-sub.is-muted {
-  color: #8a968f;
 }
 
 .wv-row-side {
@@ -1744,9 +2167,15 @@ textarea.wv-input {
   border: 1px solid rgba(11, 59, 42, 0.22);
 }
 
-.wv-btn-ghost.is-danger {
-  color: #b42318;
-  border-color: rgba(180, 35, 24, 0.35);
+.wv-btn-gold {
+  color: #fff;
+  background: #b45309;
+}
+
+.wv-btn-big {
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 1rem;
 }
 
 .wv-btn-wa {
@@ -1761,7 +2190,14 @@ textarea.wv-input {
 
 .wv-btn:focus-visible,
 .wv-chip:focus-visible,
-.wv-close:focus-visible {
+.wv-close:focus-visible,
+.wv-row-open:focus-visible,
+.wv-line:focus-visible,
+.wv-menu-btn:focus-visible,
+.wv-choice:focus-visible,
+.wv-more:focus-visible,
+.wv-tabs button:focus-visible,
+.wv-parts button:focus-visible {
   outline: 3px solid #b45309;
   outline-offset: 2px;
 }
@@ -1882,11 +2318,6 @@ textarea.wv-input {
   color: #92400e;
 }
 
-.wv-verified-note {
-  color: #7c3a0d;
-  font-weight: 600;
-}
-
 .wv-head-pills {
   display: flex;
   flex-wrap: wrap;
@@ -1894,6 +2325,7 @@ textarea.wv-input {
 }
 
 .wv-verified-card {
+  margin-top: 6px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2052,18 +2484,15 @@ textarea.wv-input {
 .wv-dispute {
   display: grid;
   gap: 8px;
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid #f3b9b2;
-  background: #fdecea;
-  color: #7a1710;
-  font-size: 0.86rem;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid #f3d58b;
+  background: #fffbeb;
+  color: #5b3a06;
+  font-size: 0.9rem;
   line-height: 1.45;
 }
 .wv-dispute p { margin: 0; }
-.wv-dispute .wv-actions { justify-content: flex-start; }
-.wv-namecheck { color: #8e1b12; font-weight: 600; }
 .wv-stack { display: grid; gap: 10px; }
 .wv-note.is-danger {
   background: #fdecea;
@@ -2148,6 +2577,172 @@ textarea.wv-input {
   gap: 12px;
   padding: 16px 18px 12px;
   border-bottom: 1px solid rgba(11, 59, 42, 0.08);
+}
+
+/* a long sheet: the name and × stay */
+.wv-sheet-head.is-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fbf9f3;
+}
+
+.wv-head-pills:not(:empty) {
+  margin-top: 6px;
+}
+
+.wv-parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 12px 18px 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(11, 59, 42, 0.06);
+}
+
+.wv-parts button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #3b4a42;
+  cursor: pointer;
+}
+
+.wv-parts button.active {
+  background: #fff;
+  color: #0b3b2a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.wv-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #e3f1ea;
+  color: #053d2c;
+}
+
+.wv-hero p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+}
+
+.wv-hero span {
+  font-size: 0.88rem;
+}
+
+.wv-hero .wv-hero-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #0a5c40;
+  color: #fcd34d;
+}
+
+.wv-part {
+  margin-top: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(11, 59, 42, 0.1);
+}
+
+.wv-part h4 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0b3b2a;
+}
+
+.wv-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wv-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px;
+  border: 1.5px solid rgba(11, 59, 42, 0.16);
+  border-radius: 16px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  color: #0b3b2a;
+  cursor: pointer;
+}
+
+.wv-choice strong,
+.wv-choice small {
+  display: block;
+}
+
+.wv-choice small {
+  font-size: 0.86rem;
+  color: #475a50;
+}
+
+.wv-choice-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #e3f1ea;
+  color: #0a5c40;
+}
+
+.wv-decide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wv-decide .wv-btn {
+  min-height: 50px;
+}
+
+.wv-decide .wv-btn:only-child {
+  grid-column: 1 / -1;
+}
+
+/* a long form: the decision stays at hand */
+.wv-decide.is-sticky {
+  position: sticky;
+  bottom: 0;
+  margin: 8px -18px -20px;
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+  background: #fbf9f3;
+  border-top: 1px solid rgba(11, 59, 42, 0.1);
+}
+
+.wv-fix .wv-label {
+  margin-top: 0;
+}
+
+.wv-kk-btn {
+  display: flex;
+  width: 100%;
+  margin-top: 8px;
 }
 
 .wv-sheet-head h3 {
@@ -2236,17 +2831,17 @@ textarea.wv-input {
 }
 
 .wv-link {
-  margin-left: 8px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
+  color: #475a50;
+  font-size: 0.88rem;
+  text-align: left;
   background: none;
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
-}
-
-.wv-link.is-danger {
-  color: #b42318;
 }
 
 .sr-only {
@@ -2259,18 +2854,6 @@ textarea.wv-input {
 }
 
 @media (max-width: 720px) {
-  .wv-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .wv-stat:nth-child(3) {
-    border-left: 0;
-  }
-
-  .wv-stat:nth-child(n + 3) {
-    border-top: 1px solid rgba(11, 59, 42, 0.08);
-  }
-
   .wv-tabs {
     width: 100%;
     box-sizing: border-box;
@@ -2279,10 +2862,9 @@ textarea.wv-input {
   .wv-tabs button {
     flex: 1 1 0;
     padding: 0 8px;
-    font-size: 0.84rem;
   }
 
-  .wv-row {
+  .wv-alfa-row {
     flex-direction: column;
     align-items: stretch;
   }
@@ -2291,17 +2873,8 @@ textarea.wv-input {
     justify-content: flex-start;
   }
 
-  .wv-actions {
-    margin-left: auto;
-  }
-
-  .wv-head-actions {
-    width: 100%;
-  }
-
-  .wv-head .wv-btn {
-    flex: 1 1 0;
-    min-width: 0;
+  .wv-head h1 {
+    font-size: 1.5rem;
   }
 }
 </style>

@@ -10,12 +10,13 @@ let lastAt = 0
 let pending = null
 
 export function useWaliBadge() {
-  async function refresh({ force = false } = {}) {
+  // fresh: after this person's own decision, not the server's shared read of up to a minute
+  async function refresh({ force = false, fresh = false } = {}) {
     const mutatedSince = getLastMutationAt() > lastAt
     if (!force && !mutatedSince && Date.now() - lastAt < 60 * 1000) return count.value
     if (pending) return pending
     pending = api
-      .get('/wali/admin/badge', { cache: false })
+      .get('/wali/admin/badge', { params: fresh ? { fresh: '1' } : {}, cache: false })
       .then(({ data }) => {
         count.value = Number(data?.count || 0)
         lastAt = Date.now()

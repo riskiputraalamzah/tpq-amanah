@@ -5,7 +5,7 @@
     ref="btn"
     type="button"
     class="hc"
-    :class="[`is-${tone}`, { 'is-holding': holding, 'is-done': done, 'is-busy': busy }]"
+    :class="[`is-${tone}`, { 'is-holding': holding, 'is-done': done, 'is-busy': busy, 'is-calling': attention && !holding && !done && !busy && !disabled }]"
     :disabled="disabled || busy"
     :aria-describedby="hintId"
     @pointerdown="start"
@@ -49,6 +49,7 @@ const props = defineProps({
   pulses: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
+  attention: { type: Boolean, default: false }, // a glow around the button: this is what to do first
   tone: { type: String, default: 'emerald' }, // emerald | gold
 })
 // progress (0..1, every frame) and release (let go early) drive a full-screen effect (PjHoldFx)
@@ -294,6 +295,33 @@ onBeforeUnmount(() => {
 .hc.is-done {
   animation: hc-pop 420ms ease-out;
 }
+/* the glow is a shadow of its own (transform and opacity only: no repaint of the page while it runs) */
+.hc.is-calling {
+  overflow: visible;
+}
+.hc.is-calling .hc-fill {
+  border-radius: inherit;
+}
+.hc.is-calling::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 3px solid rgba(252, 211, 77, 0.9);
+  pointer-events: none;
+  animation: hc-call 1.8s ease-out infinite;
+}
+@keyframes hc-call {
+  0% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  80%,
+  100% {
+    transform: scale(1.05, 1.28);
+    opacity: 0;
+  }
+}
 @keyframes hc-draw {
   to {
     stroke-dashoffset: 0;
@@ -328,6 +356,9 @@ onBeforeUnmount(() => {
     transition: none;
   }
   .hc.is-holding .hc-hand {
+    animation: none;
+  }
+  .hc.is-calling::after {
     animation: none;
   }
   .hc-check {
