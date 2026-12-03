@@ -3,7 +3,7 @@
 // What EVERY guru has for the jilid they teach, without any special access (backend: utils/guru_features.js)
 export const GURU_DEFAULT_RIGHTS = [
   'KBM, absensi diri, dan penilaian',
-  'Absen Santri, sampai 2 hari ke belakang',
+  'Absen Santri hari ini bila hadir, dan kemarin sampai pukul 12.00',
   'Data Santri jilidnya: naik jilid, ubah nama, usulkan santri baru',
   'Data Wali Santri jilidnya: kode dan slip, pengingat ke wali, pengajuan & lepas tautan',
   'Verifikasi data wali, NIK/KK, dan foto KK: hanya untuk jilid yang ditetapkan admin di Kelola Pengajar',
@@ -30,7 +30,7 @@ export const ACCESS_CARDS = [
   { id: 'munaqosyah', label: 'Munaqosyah', hint: 'Peserta, nomor peserta, dan nilai munaqosyah setelah tes', to: '/dashboard/munaqosyah', icon: 'star' },
   { id: 'gallery-manage', label: 'Kelola dokumentasi', hint: 'Unggah & atur foto/video kegiatan di landing page', to: '/dashboard/dokumentasi', icon: 'image' },
   { id: 'all-jilid', label: 'Semua jilid', hint: 'Lihat santri, data wali, dan izin semua jilid', to: '/dashboard/santri', icon: 'users' },
-  { id: 'absen-santri-backdate', label: 'Absen Santri tanpa batas hari', hint: 'Isi atau ubah absen hari-hari lalu', to: '/dashboard/absen-santri', icon: 'calendar' },
+  { id: 'absen-santri-backdate', label: 'Absen Santri tanpa batas hari', hint: 'Isi atau ubah absen hari-hari lalu (hari ini tetap harus hadir)', to: '/dashboard/absen-santri', icon: 'calendar' },
 ]
 
 // Old ids still stored on some accounts, read as what they became ("Export PDF" is part of "Rekap Absensi")

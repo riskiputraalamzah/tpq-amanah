@@ -10,7 +10,7 @@
     <div class="toolbar">
       <label class="field">
         <span>Bulan</span>
-        <input v-model="period" type="month" class="input" @change="load()" />
+        <input v-model="period" type="month" class="input input-month" @change="load()" />
       </label>
       <label class="field grow">
         <span>Cari guru</span>
@@ -441,6 +441,12 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   background: #fff;
   font-size: 0.95rem;
+}
+
+/* the longest name ("Desember 2026", "September 2026") with the browser's own picker icon */
+.input-month {
+  width: 100%;
+  min-width: 13.5rem;
 }
 
 .check {

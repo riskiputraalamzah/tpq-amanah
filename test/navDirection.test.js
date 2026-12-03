@@ -124,7 +124,7 @@ test("one bottom bar for everyone: the dashboard and the wali portal both draw i
   assert.match(wali, /<BubbleNav[\s\S]*?floating/, "wali: floats on wide screens");
   assert.ok(!/\.mc-nav[\w-]*\s*\{/.test(chrome), "the dashboard component holds no copy of the bar's styles");
   assert.ok(!/wali-nav/.test(wali), "and neither does the wali layout");
-  assert.ok(bar.includes("TEXT_FIELD"), "the bar steps aside while typing, for both");
+  assert.ok(bar.includes("opensKeyboard") && bar.includes("visualViewport"), "the bar steps aside while typing, for both");
   // the pill design: the active tab shows its name, the others are icons read aloud by their aria-label; nothing is measured
   assert.ok(bar.includes(".mc-nav-item.is-active .mc-nav-label"), "the active tab opens out its name");
   assert.ok(bar.includes(":aria-label=\"itemLabel(item)\""), "an icon-only tab is still named");

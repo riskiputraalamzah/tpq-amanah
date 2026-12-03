@@ -32,6 +32,7 @@
 // items: [{ key, label, icon (svg inner markup), to? | button: true, badge?, badgeLabel?, expanded? }]
 // activeIndex: the tab shown as the pill (-1: none, every tab is an icon); currentIndex: the tab of the page being shown (aria-current)
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { opensKeyboard, createKeyboardWatch } from '@/utils/keyboardBar'
 
 defineProps({
   items: { type: Array, required: true },
@@ -52,25 +53,36 @@ const setItemEl = (i, el) => {
   itemEls[i] = el ? el.$el || el : null
 }
 
-// while typing the on-screen keyboard takes the room: the bar steps aside
+// while typing the on-screen keyboard takes the room: the bar steps aside (utils/keyboardBar.js). Pickers (month, date,
+// select) keep it, and it comes back when the keyboard is closed with Back though the field keeps the focus.
 const typing = ref(false)
-const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]), textarea, select'
 const onFocusIn = (e) => {
-  if (e.target?.matches?.(TEXT_FIELD)) typing.value = true
+  typing.value = opensKeyboard(e.target)
 }
 const onFocusOut = () => {
   setTimeout(() => {
-    typing.value = !!document.activeElement?.matches?.(TEXT_FIELD)
+    typing.value = opensKeyboard(document.activeElement)
   }, 60)
+}
+const keyboard = createKeyboardWatch()
+const onViewport = () => {
+  const v = window.visualViewport
+  if (!v) return
+  const change = keyboard.update({ width: window.innerWidth, height: Math.round(v.height * v.scale) })
+  if (change === 'closed') typing.value = false
+  else if (change === 'open') typing.value = opensKeyboard(document.activeElement)
 }
 
 onMounted(() => {
   document.addEventListener('focusin', onFocusIn)
   document.addEventListener('focusout', onFocusOut)
+  onViewport()
+  window.visualViewport?.addEventListener('resize', onViewport)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('focusin', onFocusIn)
   document.removeEventListener('focusout', onFocusOut)
+  window.visualViewport?.removeEventListener('resize', onViewport)
 })
 
 defineExpose({ itemEl: (i) => itemEls[i] })
