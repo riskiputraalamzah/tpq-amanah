@@ -1,5 +1,5 @@
 // Do two names look like the same child? Used before a wali is linked and when a form's name is compared with the
-// santri's: "Fatich" and "Muhammad Sayyid Al Fatich" yes, "Alfarizki" and "Al Fatich" no. A hint, never a refusal:
+// santri's: "Fatich" and "Muhammad Harun Al Fatich" yes, "Alhamdani" and "Al Fatich" no. A hint, never a refusal:
 // a person always confirms. The same rule is in backend/src/utils/name_match.js (keep them alike).
 const COMMON = new Set(["muhammad", "mohammad", "muhamad", "mochammad", "mohamad", "mochamad", "mohamed", "ahmad", "achmad", "moch", "moh", "muh", "much", "siti", "nur", "nurul", "binti", "bin", "putri", "putra", "abdul", "al", "el", "ananda", "adek", "adik", "mas", "mbak"]);
 

@@ -6,6 +6,12 @@
       <router-link to="/wali" class="w-btn w-btn-ghost">Kembali ke beranda</router-link>
     </div>
 
+    <div v-else-if="inactive" class="w-card w-center">
+      <h1 class="w-title">Izin / sakit</h1>
+      <p class="w-note is-warn"><span>{{ page?.santri?.name || 'Ananda' }} tercatat tidak aktif di TPQ, jadi izin tidak perlu dikirim. Bila keliru, beri tahu ustadz/ustadzah.</span></p>
+      <router-link to="/wali" class="w-btn w-btn-ghost">Kembali ke beranda</router-link>
+    </div>
+
     <template v-else>
       <router-link to="/wali" class="w-back">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
@@ -150,6 +156,7 @@ import api from '@/services/api'
 import { cancelPlan, noticeLine, cancelResultText, NOTE_INPUT } from '@/utils/izinNotice'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import LineIcon from '@/components/LineIcon.vue'
+import { useChildInactive } from '@/utils/waliInactive'
 import WaliChildSwitch from './WaliChildSwitch.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
@@ -161,6 +168,7 @@ const route = useRoute()
 const { ask } = useDialog()
 const toast = useToast()
 const santriId = route.params.santriId
+const inactive = useChildInactive(santriId)
 
 const TYPES = [
   { value: 'izin', label: 'Izin' },

@@ -158,7 +158,7 @@
           </router-link>
 
           <!-- Unified action dock (not nested floating cards) -->
-          <nav class="tiles" :aria-label="`Menu ${s.name}`">
+          <nav class="tiles" :class="{ 'is-three': s.inactive }" :aria-label="`Menu ${s.name}`">
             <router-link :to="`/wali/santri/${s.santriId}/prestasi`" class="tile" :aria-label="s.kpsUnsigned ? `Kartu prestasi, ${s.kpsUnsigned} belum diparaf` : 'Kartu prestasi'">
               <span class="tile-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z" /><path d="M4 19.5A2 2 0 0 0 6 21.5h13" /><path d="m9 10 2 2 4-4" /></svg>
@@ -839,6 +839,10 @@ onMounted(() => refreshAnnouncements({ force: true }))
 }
 
 /* Unified action dock (flat, quiet, touch-friendly): 4 tiles in a row, 2 x 2 on a very narrow phone */
+.tiles.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -963,9 +967,14 @@ onMounted(() => refreshAnnouncements({ force: true }))
   text-decoration: none;
 }
 
+.data-row .w-pill {
+  padding-inline: 8px;
+  font-size: 0.74rem;
+}
+
 .data-row-label {
   flex: 1;
-  min-width: 0;
+  min-width: max-content;
   font-size: 0.86rem;
   font-weight: 700;
   color: var(--w-body);

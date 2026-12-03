@@ -18,7 +18,7 @@
       <p class="w-note nm-note"><span>Setelah ditekan, kabar ananda ini <strong>langsung berhenti</strong> dikirim ke nomor Bapak/Ibu, dan guru jilidnya diberi tahu.</span></p>
       <div class="w-field">
         <label for="nm-note">Nama anak Bapak/Ibu yang sebenarnya (opsional)</label>
-        <input id="nm-note" v-model="note" class="w-input" maxlength="120" autocomplete="off" placeholder="Contoh: Al Fatich, Jilid 2" />
+        <input id="nm-note" v-model="note" class="w-input" maxlength="120" autocomplete="off" placeholder="Contoh: Ahmad, Jilid 2" />
       </div>
       <p v-if="error" class="w-note is-danger" role="alert">{{ error }}</p>
       <button type="submit" class="w-btn w-btn-primary" :disabled="busy">{{ busy ? 'Mengirim…' : `Ya, ${child.name} bukan anak saya` }}</button>

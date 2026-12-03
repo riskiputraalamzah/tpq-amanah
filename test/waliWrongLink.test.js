@@ -11,14 +11,14 @@ const raw = (p) => fs.readFileSync(path.join(here, "..", p), "utf8");
 const read = (p) => squash(raw(p));
 
 test("name match: the same rule as the backend", async () => {
-  assert.equal(sameName("Alfarizki", "Muhammad Sayyid Al Fatich"), false);
-  assert.equal(sameName("Fatich", "Muhammad Sayyid Al Fatich"), true);
+  assert.equal(sameName("Alhamdani", "Muhammad Harun Al Fatich"), false);
+  assert.equal(sameName("Fatich", "Muhammad Harun Al Fatich"), true);
   assert.equal(sameName("Alfatich", "Muhammad Al Fatich"), true);
   // the backend is a separate repo: compared only where it sits next to this one
   if (!fs.existsSync(path.join(here, "../../backend/src/utils/name_match.js"))) return;
   const { createRequire } = await import("node:module");
   const back = createRequire(import.meta.url)("../../backend/src/utils/name_match.js");
-  for (const [a, b] of [["Alfarizki", "Al Fatich"], ["Kenzei", "Kenzie Arka"], ["Siti Aminah", "Budi"], ["Rizqi", "Rizki Putra"], ["", "Budi"]]) assert.equal(sameName(a, b), back.sameName(a, b), `${a} / ${b}`);
+  for (const [a, b] of [["Alhamdani", "Al Fatich"], ["Kenzei", "Kenzie Arka"], ["Siti Aminah", "Budi"], ["Rizqi", "Rizki Putra"], ["", "Budi"]]) assert.equal(sameName(a, b), back.sameName(a, b), `${a} / ${b}`);
 });
 
 test("linking: names compared before a request is approved; renaming the santri is off until asked for", () => {

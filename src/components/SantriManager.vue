@@ -777,15 +777,6 @@
                 <span>Aktifkan lagi</span>
               </button>
               <button
-                v-if="canEditRow(row) && isActiveRow(row)"
-                type="button"
-                class="s-btn"
-                :aria-label="`Nonaktifkan ${row.name}`"
-                @click="deactivateFor = row"
-              >
-                <span>Nonaktifkan</span>
-              </button>
-              <button
                 v-if="canEditRow(row)"
                 type="button"
                 class="s-btn"
@@ -807,6 +798,15 @@
                   <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                 </svg>
                 <span>{{ adminMode ? "Ubah" : "Ubah nama" }}</span>
+              </button>
+              <button
+                v-if="canEditRow(row) && isActiveRow(row)"
+                type="button"
+                class="s-btn"
+                :aria-label="`Nonaktifkan ${row.name}`"
+                @click="deactivateFor = row"
+              >
+                <span>Nonaktifkan</span>
               </button>
               <button
                 v-if="adminMode"

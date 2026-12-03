@@ -2,14 +2,14 @@
   <!-- Letting a wali go, or emptying a form the wrong family filled in (backend services/wali_link_guard.js).
        mode unlink: from a linked wali · dispute: the wali said "bukan anak saya" · clear: the form only -->
   <Teleport to="body">
-    <div class="uw-overlay" @click.self="emit('close')" @keydown.esc="emit('close')">
+    <div class="uw-overlay" @click.self="close" @keydown.esc="close">
       <form class="uw" role="dialog" aria-modal="true" aria-labelledby="uw-title" @submit.prevent="submit">
         <header class="uw-head">
           <div>
             <h2 id="uw-title">{{ title }}</h2>
             <p>{{ santri.name }}<template v-if="guardian"> · {{ relationLabel(guardian.relation) }} {{ displayPhone(guardian.phone) }}</template></p>
           </div>
-          <button type="button" class="uw-x" aria-label="Tutup" @click="emit('close')">✕</button>
+          <button type="button" class="uw-x" aria-label="Tutup" :disabled="busy" @click="close">✕</button>
         </header>
 
         <fieldset v-if="mode === 'unlink'" class="uw-set">
@@ -68,6 +68,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'done'])
 const toast = useToast()
+// not while the request runs
+const close = () => {
+  if (!busy.value) emit('close')
+}
 
 const REASONS = [
   { value: 'wrong', label: 'Salah orang', hint: 'Nomor ini bukan wali ananda' },

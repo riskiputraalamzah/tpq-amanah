@@ -31,7 +31,8 @@ const stop = subscribe(WALI_KEYS.me, (ev) => {
 })
 onBeforeUnmount(stop)
 
-const kids = computed(() => meData.value?.santri || [])
+// no izin for a child set nonaktif
+const kids = computed(() => (meData.value?.santri || []).filter((s) => props.section !== 'izin' || !s.inactive || s.santriId === props.activeId))
 const routeFor = (id) => `/wali/santri/${id}/${props.section}`
 const initials = (name) => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
 const shortName = (name) => {

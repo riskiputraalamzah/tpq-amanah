@@ -2160,7 +2160,7 @@ onBeforeUnmount(() => {
 }
 
 .as-inline-link {
-  margin-left: 6px;
+  display: block;
   color: var(--emerald);
   font-weight: 700;
 }

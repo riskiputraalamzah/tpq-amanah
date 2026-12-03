@@ -17,6 +17,42 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-nonaktif',
+    date: '2026-12-03',
+    title: 'Guru bisa menonaktifkan santri yang tidak mengaji lagi',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'nonaktif-santri', guru: 'nonaktif-santri' },
+    points: {
+      admin: ['Guru menonaktifkan santri jilidnya dengan alasan; admin dikabari WA. Hapus permanen tetap hanya admin', 'Riwayat absen, nilai, dan tabungan tetap tersimpan; kabar otomatis ke wali berhenti'],
+      guru: ['Data Santri: tekan "Nonaktifkan", pilih alasannya. Langsung berlaku, admin dikabari', 'Keliru? Tekan "Aktifkan lagi" dalam 7 hari'],
+    },
+  },
+  {
+    id: '2026-12-tautan-aman',
+    date: '2026-12-03',
+    title: 'Salah tautan wali lebih mudah dicegah dan dibetulkan',
+    titles: { wali: 'Tertaut ke anak yang salah? Beri tahu dari portal' },
+    quiet: ['wali'],
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'tautkan-wali', guru: 'tautkan-wali', wali: 'bukan-anak' },
+    points: {
+      admin: ['Menyetujui tautan kini memperlihatkan nama yang ditulis wali dan nama santri; bila berbeda ada peringatan', 'Melepas tautan karena salah orang bisa sekaligus mengosongkan atau memindahkan formulirnya', 'Penanda "Cek tautan" untuk formulir yang diisi atas nama anak lain'],
+      guru: ['Nama wali dan santri yang berbeda kini diberi peringatan sebelum ditautkan', 'Tinjau > "Salah orang": kosongkan formulir yang diisi keluarga lain, bisa dikembalikan 30 hari', 'Wali yang menekan "Bukan anak Bapak/Ibu?" muncul di "Cek tautan"'],
+      wali: ['"Bukan anak Bapak/Ibu?" di kartu ananda menghentikan kabar yang salah alamat'],
+    },
+  },
+  {
+    id: '2026-12-pj-ingatkan',
+    date: '2026-12-03',
+    title: 'Ingatkan guru lewat WA bila sesi belum punya PJ Absen',
+    roles: ['admin', 'guru'],
+    topics: { admin: 'absen-admin', guru: 'absen-santri' },
+    points: {
+      admin: ['Kartu di Beranda: "Ingatkan guru lewat WA", nama penerima diperlihatkan sebelum dikirim', 'Pengingat otomatis satu kali, 15 menit setelah sesi dimulai'],
+      guru: ['Guru yang tercatat izin / sakit hanya bisa melihat absen; ternyata datang? Ubah dulu di Absensi Saya', 'PJ yang ternyata tidak hadir bertanda "PJ perlu diganti"; guru yang hadir mengambil alih', 'Koordinator: "Jadi PJ" dan "Ingatkan guru lewat WA" ada di Beranda'],
+    },
+  },
+  {
     id: '2026-12-panduan-baru',
     date: '2026-12-02',
     title: 'Panduan lebih rapi: cari, pilih topik, langsung ke fiturnya',
@@ -355,8 +391,35 @@ const TAUTKAN = {
   tips: [
     'Pemilik nomor bisa melihat data ananda, jadi pastikan nomornya benar. Paling banyak 2 nomor wali per santri.',
     'Salah nomor? Tekan "Lepas". Bila dilepas sebelum WA terkirim, pesannya ikut batal.',
+    'Nama yang ditulis wali berbeda dengan nama santri? Muncul peringatan "Namanya berbeda!". Tanyakan dulu ke wali sebelum menautkan.',
+    'Salah orang: pilih "Salah orang" saat melepas, lalu kosongkan atau pindahkan formulirnya. Isian bisa dikembalikan 30 hari; foto KK tidak.',
+    'Ganti nomor: pilih "Ganti nomor", data ananda tetap tersimpan.',
+    'Filter "Cek tautan" berisi formulir atas nama anak lain dan wali yang menyatakan bukan anaknya.',
   ],
-  shots: [shot('guru-tautkan', '① nomor ② hubungan ③ periksa & tautkan')],
+  shots: [shot('guru-lepas-tautan', '① alasan ② isi formulir ③ lepas tautan'), shot('guru-tautkan', '① nomor ② hubungan ③ periksa & tautkan')],
+}
+
+const NONAKTIF = {
+  id: 'nonaktif-santri',
+  title: 'Menonaktifkan santri yang tidak mengaji lagi',
+  summary: 'Untuk santri yang berhenti, pindah, cuti, atau datanya ganda. Guru untuk jilid yang diampu, admin untuk semua. Tidak ada yang dihapus.',
+  flow: [
+    by('Guru', 'Nonaktifkan dan pilih alasan'),
+    by('Admin', 'Dikabari WA'),
+    by('Wali', 'Kabar otomatis berhenti, portal hanya bisa dilihat'),
+  ],
+  steps: [
+    'Buka Data Santri, tekan "Nonaktifkan" pada nama santri.',
+    'Baca yang perlu diketahui (sisa tabungan, kegiatan, izin), lalu pilih alasannya.',
+    'Centang "Kabari wali" hanya bila wali perlu diberi tahu lewat WA. Dikirim 2 menit kemudian.',
+    'Mengaktifkan lagi: pilih status "Nonaktif" di daftar, lalu tekan "Aktifkan lagi".',
+  ],
+  tips: [
+    'Guru bisa mengaktifkan lagi dalam 7 hari. Setelah itu, atau bila admin yang menonaktifkan, minta admin.',
+    'Diaktifkan lagi sebelum 2 menit: WA ke wali ikut batal. Bila sudah terkirim, wali dikabari aktif lagi.',
+    'Absen, nilai, rapor, dan tabungan tetap tersimpan. Hapus permanen hanya admin, untuk salah input.',
+  ],
+  shots: [shot('guru-nonaktif', '① alasan ② kabari wali (opsional) ③ nonaktifkan')],
 }
 
 const ISIAN_AMAN = {
@@ -476,7 +539,7 @@ const WALI = {
     { title: 'Mengaji & nilai', icon: 'book', topics: ['kps-wali', 'kabar-wa', 'rapor-wali'] },
     { title: 'Kehadiran', icon: 'calendar', topics: ['izin-wali', 'absen-keliru'] },
     { title: 'Kegiatan & munaqosyah', icon: 'star', topics: ['kegiatan-wali', 'munaqosyah-wali', 'susulan-wali'] },
-    { title: 'Akun & data', icon: 'users', topics: ['masuk', 'beranda-wali', 'data-ananda', 'ttd-wali', 'lainnya-wali'] },
+    { title: 'Akun & data', icon: 'users', topics: ['masuk', 'beranda-wali', 'data-ananda', 'bukan-anak', 'ttd-wali', 'lainnya-wali'] },
   ],
   // "Buka fitur ini". child: a page of the child (straight there when the parent has one child, else Beranda)
   links: {
@@ -490,6 +553,7 @@ const WALI = {
     'susulan-wali': { child: 'kegiatan' },
     'beranda-wali': { to: '/wali' },
     'data-ananda': { to: '/wali/akun' },
+    'bukan-anak': { to: '/wali' },
     'ttd-wali': { to: '/wali/tanda-tangan' },
     'lainnya-wali': { to: '/wali/pengumuman' },
   },
@@ -595,6 +659,18 @@ const WALI = {
       steps: ['Akun > pilih nama ananda untuk melihat / mengubah data.', 'Akun > Tambah anak lain: ketik kode dari slip kertas, atau minta kodenya ke ustadz/ustadzah.'],
     },
     {
+      id: 'bukan-anak',
+      title: 'Nomor tertaut ke anak yang salah?',
+      summary: 'Bila di Beranda muncul anak yang bukan anak Bapak/Ibu, beri tahu agar kabarnya tidak salah alamat.',
+      steps: [
+        'Di kartu anak itu, ketuk "Bukan anak Bapak/Ibu?".',
+        'Boleh menulis nama anak Bapak/Ibu yang sebenarnya, lalu tekan "Ya, ... bukan anak saya".',
+        'Kabar anak itu langsung berhenti. Ustadz/ustadzah mengecek dan menautkan ke ananda yang benar.',
+      ],
+      tips: ['Salah tekan? Ketuk "Batalkan" di Beranda.', 'Ananda bertanda "Tidak aktif": data hanya bisa dilihat dan kabar otomatis berhenti. Bila keliru, beri tahu ustadz/ustadzah.'],
+      shots: [shot('wali-bukan-anak', 'Memberi tahu bahwa ini bukan anak Bapak/Ibu')],
+    },
+    {
       id: 'kegiatan-wali',
       title: 'Kegiatan: arti angka oranye',
       summary: 'Angka di "Kegiatan & tabungan" menunjukkan hal yang menunggu Ayah/Bunda.',
@@ -659,7 +735,7 @@ const GURU = {
   groups: [
     { title: 'Absen & izin', icon: 'calendar', topics: ['absensi-guru', 'absen-santri', 'izin-guru'] },
     { title: 'Mengajar & nilai', icon: 'book', topics: ['kbm', 'kps-guru', 'drill', 'rapor-guru'] },
-    { title: 'Santri & wali', icon: 'users', topics: ['data-santri-guru', 'wali-guru', 'tautkan-wali'] },
+    { title: 'Santri & wali', icon: 'users', topics: ['data-santri-guru', 'nonaktif-santri', 'wali-guru', 'tautkan-wali'] },
     { title: 'Munaqosyah', icon: 'star', topics: ['munaqosyah-guru', 'susulan'] },
     { title: 'Akun & LPJ', icon: 'file', topics: ['ttd', 'lpj-guru', 'isian-aman'] },
   ],
@@ -672,6 +748,7 @@ const GURU = {
     drill: { to: '/dashboard/kbm' },
     'rapor-guru': { to: '/dashboard/rapor' },
     'data-santri-guru': { to: '/dashboard/santri' },
+    'nonaktif-santri': { to: '/dashboard/santri' },
     'wali-guru': { to: '/dashboard/wali-santri' },
     'tautkan-wali': { to: '/dashboard/wali-santri' },
     ttd: { to: '/dashboard/profile' },
@@ -691,7 +768,7 @@ const GURU = {
     {
       title: 'Santri & Wali',
       items: [
-        { label: 'Data Santri', to: '/dashboard/santri', desc: 'Santri jilid Antum: naik jilid, usulan santri baru, ubah nama panggilan.' },
+        { label: 'Data Santri', to: '/dashboard/santri', desc: 'Santri jilid Antum: naik jilid, nonaktifkan, usulan santri baru, ubah nama panggilan.' },
         { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Periksa data ananda dari wali, kode tautan, tautkan nomor wali.' },
         { label: 'Hubungi Wali', to: '/dashboard/hubungi-wali', desc: 'Chat / telepon wali santri dari HP Antum.' },
         { label: 'Tabungan', to: '/dashboard/savings', desc: 'Buku tabungan yang Antum kelola.' },
@@ -726,7 +803,7 @@ const GURU = {
         'Salah ketuk: tekan "Urungkan" di bawah layar. Setelah itu pun bisa: "Kembalikan" di bawah nama santri, atau buka "perubahan di sesi ini" di atas daftar.',
         'Santri jilid lain yang ikut sesi ini: tampilkan jilid lain atau pakai "Titip santri".',
       ],
-      tips: ['Langsung mengisi KBM tanpa membuka Absen Santri? Form KBM menanyakan PJ dulu (topik "KBM & jurnal").', 'Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").', 'Jari terlepas sebelum penuh tidak menyimpan apa pun; tahan lagi.'],
+      tips: ['Langsung mengisi KBM tanpa membuka Absen Santri? Form KBM menanyakan PJ dulu (topik "KBM & jurnal").', 'Bisa diubah sampai 24.00, besok paginya sampai 12.00 dengan konfirmasi.', 'Izin dari wali terkunci; pakai "Ubah status" bila perlu.', 'Sesi belum dibuka tetapi santri izin / sakit? Catat lewat Izin Santri (topik "Mencatat izin / sakit santri").', 'Jari terlepas sebelum penuh tidak menyimpan apa pun; tahan lagi.', 'Antum tercatat izin / sakit? Absen santri hanya bisa dilihat. Ternyata datang: ubah dulu di Absensi Saya.', '"PJ perlu diganti" berarti PJ tercatat tidak hadir: salah satu guru yang hadir menekan "Ambil alih PJ".', 'Koordinator bisa mengingatkan guru lewat WA dari kartu di Beranda.'],
       shots: [
         shot('guru-pj-buka', '① tahan sampai penuh'),
         shot('guru-pj-cap', 'Antum menjadi PJ Absen sesi ini'),
@@ -806,6 +883,7 @@ const GURU = {
       summary: 'Kelola santri jilid Antum.',
       steps: ['Data Santri: ubah nama panggilan, naikkan jilid santri (bisa dibatalkan 24 jam).', 'Usulkan santri baru; admin yang menyetujui.'],
     },
+    NONAKTIF,
     {
       id: 'wali-guru',
       title: 'Data wali & menghubungi wali',
@@ -838,7 +916,7 @@ const ADMIN = {
   groups: [
     { title: 'Sehari-hari', icon: 'calendar', topics: ['beranda-admin', 'absen-admin', 'izin-guru'] },
     { title: 'Nilai & rapor', icon: 'book', topics: ['kps-admin', 'drill', 'rapor-admin'] },
-    { title: 'Santri & wali', icon: 'users', topics: ['pendaftaran-admin', 'tautkan-wali'] },
+    { title: 'Santri & wali', icon: 'users', topics: ['pendaftaran-admin', 'nonaktif-santri', 'tautkan-wali'] },
     { title: 'Munaqosyah', icon: 'star', topics: ['munaqosyah-admin', 'susulan'] },
     { title: 'Guru & LPJ', icon: 'file', topics: ['pengajar-admin', 'lpj-admin'] },
     { title: 'WhatsApp & akun', icon: 'bolt', topics: ['wa-admin', 'ttd', 'isian-aman'] },
@@ -851,6 +929,7 @@ const ADMIN = {
     drill: { to: '/dashboard/absen-santri' },
     'rapor-admin': { to: '/dashboard/rapor' },
     'pendaftaran-admin': { to: '/dashboard/pendaftaran' },
+    'nonaktif-santri': { to: '/dashboard/santri' },
     'tautkan-wali': { to: '/dashboard/wali-santri' },
     'munaqosyah-admin': { to: '/dashboard/munaqosyah' },
     susulan: { to: '/dashboard/munaqosyah' },
@@ -964,12 +1043,13 @@ const ADMIN = {
       summary: 'Dari pendaftar online sampai menjadi santri dengan nomor induk.',
       steps: ['Pendaftaran: hubungi, beri jadwal, lalu "Terima" (nomor induk, wali tertaut otomatis).', '"Daftarkan langsung" untuk pendaftar yang datang ke TPQ.'],
     },
+    NONAKTIF,
     TAUTKAN,
     {
       id: 'absen-admin',
       title: 'Absen Santri, izin, dan libur sesi',
       summary: 'Admin melihat semua sesi dan bisa mengubah hari-hari lalu.',
-      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Sesi yang belum punya PJ Absen 15 menit setelah mulai tampil di "Perlu ditindaklanjuti" (juga di Beranda guru koordinator): ingatkan guru yang hadir untuk membukanya.', 'Guru yang langsung mengisi KBM memilih: menjadi PJ sesi, atau hanya isi jilidnya. KBM tetap tersimpan walau sesi belum punya PJ.', 'Status yang sudah tercatat diganti lewat "Ubah". "Perubahan di sesi ini" menunjukkan siapa mengubah apa, dengan tombol "Kembalikan".', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
+      steps: ['Absen Santri: pilih tanggal & sesi; "Liburkan sesi" untuk hujan/kegiatan.', 'Sesi yang belum punya PJ Absen 15 menit setelah mulai tampil di "Perlu ditindaklanjuti" (juga di Beranda guru koordinator): tekan "Ingatkan guru lewat WA" (nama penerima diperlihatkan dulu, bisa diulang setelah 10 menit). Pengingat otomatis dikirim satu kali.', 'PJ yang kemudian tercatat izin / sakit bertanda "PJ perlu diganti"; guru yang hadir mengambil alih.', 'Guru yang langsung mengisi KBM memilih: menjadi PJ sesi, atau hanya isi jilidnya. KBM tetap tersimpan walau sesi belum punya PJ.', 'Status yang sudah tercatat diganti lewat "Ubah". "Perubahan di sesi ini" menunjukkan siapa mengubah apa, dengan tombol "Kembalikan".', 'Izin Santri: semua izin dari wali dan guru. Semua guru bisa mencatatkan (topik "Mencatat izin / sakit santri").', 'Kabar alfa ke wali otomatis setelah sesi, bisa dinyalakan/dimatikan.'],
     },
     IZIN_GURU,
     LPJ_ADMIN,
