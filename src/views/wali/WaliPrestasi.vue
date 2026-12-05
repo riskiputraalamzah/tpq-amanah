@@ -38,7 +38,7 @@
         </template>
         <p v-else class="kp-hero-empty">Posisi halaman muncul setelah ustadz/ustadzah mencatat tes pertama ananda.</p>
         <div class="kp-stats">
-          <div><strong>{{ data.stats.count }}×</strong><span>dites {{ monthShort }}<template v-if="data.stats.drills"> · {{ data.stats.drills }}× drill</template></span></div>
+          <div><strong>{{ data.stats.count }}×</strong><span>dites {{ monthShort }}<template v-if="data.stats.drills"> · {{ data.stats.drills }}× drill</template><template v-if="data.stats.activities"> · {{ data.stats.activities }}× kegiatan</template></span></div>
           <div><strong>{{ data.stats.average !== null ? `${data.stats.averageText} ${data.stats.grade}` : '–' }}</strong><span>rata-rata nilai</span></div>
           <div><strong>{{ data.stats.ulang }}×</strong><span>mengulang</span></div>
         </div>
@@ -47,7 +47,7 @@
       <!-- paraf -->
       <div v-if="data.unsignedCount && !inactive" class="kp-sign-bar">
         <div>
-          <strong>{{ data.unsignedCount }} tes belum diparaf</strong>
+          <strong>{{ data.unsignedCount }} catatan belum diparaf</strong>
           <span>Paraf = tanda Ayah/Bunda sudah membaca.</span>
         </div>
         <button type="button" class="kp-sign-all" :disabled="signing" @click="signAll">{{ signing ? 'Memaraf…' : 'Paraf semua' }}</button>
@@ -55,7 +55,7 @@
       <p v-if="signMsg" class="w-note" :class="{ 'is-danger': signError }" role="status">{{ signMsg }}</p>
 
       <div class="w-section-head kp-list-head">
-        <h2 class="w-section-title">Riwayat tes</h2>
+        <h2 class="w-section-title">Riwayat mengaji &amp; kegiatan</h2>
         <router-link :to="`/wali/santri/${santriId}/prestasi/cetak?month=${data.month}`" class="kp-print">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="4" y="9" width="16" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
           Cetak / PDF
@@ -67,10 +67,10 @@
       </div>
 
       <div v-if="!data.tests.length" class="w-card w-center kp-empty">
-        <p class="w-help">Belum ada catatan tes di {{ monthLabel(data.month) }}. Catatan muncul setelah ananda dites mengaji oleh ustadz/ustadzah.</p>
+        <p class="w-help">Belum ada catatan di {{ monthLabel(data.month) }}. Catatan muncul setelah ananda mengikuti mengaji atau kegiatan bersama ustadz/ustadzah.</p>
       </div>
 
-      <article v-for="t in entries" :key="t.id" class="w-card kp-item">
+      <article v-for="t in entries" :key="t.id" class="w-card kp-item" :class="{ 'is-materi': t.kind === 'materi' }">
         <div class="kp-item-top">
           <div class="kp-item-text">
             <span class="kp-date">{{ dayLabel(t.date) }} · {{ SESI[t.slot] }}</span>
@@ -79,8 +79,10 @@
           <span v-if="entryScore(t)" class="kp-grade" :class="`is-${t.grade || t.drill?.grade}`">{{ entryScore(t) }}</span>
         </div>
         <div class="kp-item-mid">
-          <span v-if="t.kind === 'drill'" class="kp-result is-drill">Drill</span>
+          <span v-if="t.kind === 'materi'" class="kp-result" :class="`is-cat-${t.category || 'materi'}`">{{ materiBadgeLabel(t) }}</span>
+          <span v-else-if="t.kind === 'drill'" class="kp-result is-drill">Drill</span>
           <span v-else class="kp-result" :class="`is-${t.result}`">{{ t.result === 'lanjut' ? 'Lanjut' : 'Ulang' }}</span>
+          <span v-if="t.kind === 'materi' && t.result === 'ulang'" class="kp-result is-ulang">Perlu latihan</span>
           <span v-if="t.drill" class="kp-result is-drill">Drill</span>
           <span class="kp-next">{{ capital(t.next) }}</span>
         </div>
@@ -118,7 +120,7 @@ import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
 import { useChildInactive } from '@/utils/waliInactive'
 import { useAuthStore } from '@/stores/auth'
-import { PAGES, SESI, dayLabel, monthLabel, mainKind, mergeDrills, entryNotes, entryScore, entrySigned } from '@/utils/kps'
+import { PAGES, SESI, dayLabel, monthLabel, mainKind, mergeDrills, entryNotes, entryScore, entrySigned, materiBadgeLabel } from '@/utils/kps'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -160,7 +162,7 @@ async function sign(ids) {
   try {
     const { data: r } = await api.post(`/wali/santri/${santriId}/prestasi/paraf`, ids ? { ids } : {})
     signError.value = false
-    signMsg.value = r.signed ? `${r.signed} tes sudah diparaf. Jazakumullah khairan.` : 'Semua tes sudah diparaf.'
+    signMsg.value = r.signed ? `${r.signed} catatan sudah diparaf. Jazakumullah khairan.` : 'Semua catatan sudah diparaf.'
     await res.refresh()
   } catch (err) {
     signError.value = true
@@ -283,6 +285,10 @@ const signOne = (t) => sign([t.id, ...(t.drill ? [t.drill.id] : [])])
 .kp-result.is-lanjut { background: #0a5c40; color: #fff; }
 .kp-result.is-ulang { background: #fde4e1; color: #a3261b; }
 .kp-result.is-drill { background: #fef3c7; color: #7c3a0d; }
+.kp-result.is-cat-tadarrus { background: #e0f2fe; color: #075985; }
+.kp-result.is-cat-hafalan { background: #ede9fe; color: #5b21b6; }
+.kp-result.is-cat-praktek { background: #dff1e7; color: #0a5c40; }
+.kp-result.is-cat-materi { background: #fef3c7; color: #7c3a0d; }
 .kp-next { font-size: 0.86rem; color: var(--w-body); }
 .kp-notes { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--w-body); white-space: pre-line; }
 .kp-paraf {

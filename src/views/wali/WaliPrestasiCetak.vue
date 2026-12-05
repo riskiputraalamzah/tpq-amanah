@@ -27,7 +27,7 @@
         <div><dt>No. Induk</dt><dd>{{ data.santri.nomorInduk || '-' }}</dd></div>
         <div><dt>Bulan</dt><dd>{{ monthLabel(data.month) }}</dd></div>
         <div><dt>Wali</dt><dd>{{ waliName || '-' }}</dd></div>
-        <div><dt>Jumlah tes</dt><dd>{{ data.stats.count }}× ({{ data.stats.lanjut }} lanjut, {{ data.stats.ulang }} ulang)<template v-if="data.stats.drills"> · drill {{ data.stats.drills }}×</template></dd></div>
+        <div><dt>Ringkasan</dt><dd>{{ data.stats.count }}× tes ({{ data.stats.lanjut }} lanjut, {{ data.stats.ulang }} ulang)<template v-if="data.stats.drills"> · drill {{ data.stats.drills }}×</template><template v-if="data.stats.activities"> · kegiatan {{ data.stats.activities }}×</template></dd></div>
       </dl>
 
       <table class="kc-table">
@@ -35,8 +35,8 @@
           <tr>
             <th class="c-no">No</th>
             <th class="c-date">Tanggal</th>
-            <th class="c-jilid">Jilid / Surat</th>
-            <th class="c-page">Halaman / Ayat</th>
+            <th class="c-jilid">Jilid / Surat / Materi</th>
+            <th class="c-page">Halaman / Ayat / Jenis</th>
             <th class="c-score">Nilai</th>
             <th>Keterangan</th>
             <th class="c-guru">Paraf ustadz/ah</th>
@@ -47,8 +47,8 @@
           <tr v-for="(t, i) in rows" :key="t.id">
             <td class="c-no">{{ i + 1 }}</td>
             <td class="c-date">{{ dayLabel(t.date) }}</td>
-            <td class="c-jilid">{{ isPaged(t) ? t.jilid : (t.kind === 'hafalan' ? 'Hafalan ' : '') + t.surahName }}</td>
-            <td class="c-page">{{ isPaged(t) ? pages(t) : ayat(t) }}</td>
+            <td class="c-jilid">{{ materiCol(t) }}</td>
+            <td class="c-page">{{ pageCol(t) }}</td>
             <td class="c-score">{{ entryScore(t) }}</td>
             <td>{{ resultText(t) }}<template v-if="entryNotes(t)"> · {{ entryNotes(t) }}</template></td>
             <td class="c-guru">
@@ -89,7 +89,7 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import SignatureImage from '@/components/signature/SignatureImage.vue'
 import { useWaliResource } from '@/composables/useWaliResource'
 import { WALI_KEYS, waliFetch } from '@/utils/waliData'
-import { dayLabel, monthLabel, mergeDrills, entryNotes, entryScore, entrySigned } from '@/utils/kps'
+import { dayLabel, monthLabel, mergeDrills, entryNotes, entryScore, entrySigned, materiBadgeLabel } from '@/utils/kps'
 
 const route = useRoute()
 const santriId = route.params.santriId
@@ -98,8 +98,20 @@ const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` 
 // a jilid page (the child's own test, or a drill of a range of pages)
 const isPaged = (t) => t.kind === 'jilid' || (t.kind === 'drill' && t.base === 'jilid')
 const pages = (t) => (t.pageTo && t.pageTo !== t.page ? `${t.page}-${t.pageTo}` : `${t.page}`)
-const resultText = (t) => (t.kind === 'drill' ? `Drill · ${t.result === 'ulang' ? 'perlu diulang' : 'lancar'}` : `${t.result === 'lanjut' ? 'Lanjut' : 'Ulang'}${t.drill ? ' · drill bersama' : ''}`)
 const ayat = (t) => (t.ayatTo && t.ayatTo !== t.ayatFrom ? `${t.ayatFrom}-${t.ayatTo}` : `${t.ayatFrom}`)
+const materiCol = (t) => {
+  if (t.kind === 'materi') return t.place || t.topic || 'Kegiatan KBM'
+  if (isPaged(t)) return `Jilid ${t.jilid}`
+  return `${t.kind === 'hafalan' ? 'Hafalan ' : ''}${t.surahName || ''}`
+}
+const pageCol = (t) => {
+  if (t.kind === 'materi') return t.surah ? ayat(t) : materiBadgeLabel(t)
+  return isPaged(t) ? pages(t) : ayat(t)
+}
+const resultText = (t) => {
+  if (t.kind === 'materi') return t.next ? t.next[0].toUpperCase() + t.next.slice(1) : 'Mengikuti kegiatan'
+  return t.kind === 'drill' ? `Drill · ${t.result === 'ulang' ? 'perlu diulang' : 'lancar'}` : `${t.result === 'lanjut' ? 'Lanjut' : 'Ulang'}${t.drill ? ' · drill bersama' : ''}`
+}
 
 const res = useWaliResource(() => WALI_KEYS.prestasi(santriId, month), () => waliFetch.prestasi(santriId, month))
 const data = computed(() => res.data.value)

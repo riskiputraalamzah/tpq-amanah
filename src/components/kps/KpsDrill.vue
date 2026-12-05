@@ -124,13 +124,14 @@ const props = defineProps({
   students: { type: Array, required: true }, // those who came: [{ id, name, classId }]
   kps: { type: Object, required: true }, // useKpsDay(), loaded for this day and sesi
   level: { type: String, required: true }, // the jilid of this class ("7": Marhalah, the Qur'an)
+  forceBase: { type: String, default: '' }, // optional override: 'jilid' | 'quran' (unlocks Al-Qur'an drill for Jilid 1-6!)
 })
 const emit = defineEmits(['saved'])
 const toast = useToast()
 const PAGE_FIELDS = [{ key: 'page', label: 'Dari halaman' }, { key: 'pageTo', label: 'Sampai halaman' }]
 
 const levelId = computed(() => normalizeLevel(props.level))
-const base = computed(() => (levelId.value === '7' ? 'quran' : 'jilid'))
+const base = computed(() => (props.forceBase === 'quran' || props.forceBase === 'jilid' ? props.forceBase : levelId.value === '7' ? 'quran' : 'jilid'))
 const jilid = ref('1')
 const page = ref(1)
 const pageTo = ref(1)
@@ -222,6 +223,7 @@ function addMissing(hasSaved) {
   }
 }
 watch(() => !!props.kps.day.value, (ok) => ok && !baseline.value && start(), { immediate: true })
+watch(base, () => { if (props.kps.day.value) start() })
 // someone marked present later joins without disturbing what is being filled in
 watch(
   () => props.students.map((s) => s.id).join(','),

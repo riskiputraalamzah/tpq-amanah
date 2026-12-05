@@ -1,5 +1,5 @@
 // Kartu Prestasi Santri on the screen: the same rules as backend/src/utils/kps.js (criteria, next place, texts),
-// so the page can show "Hal. 16" the moment a teacher taps, before the server answers.
+// so the page can show "Hal. 16" or "Tadarrus Al-Qur'an" the moment a teacher taps, before the server answers.
 import { SURAHS, surahName, ayatCount } from './surahs.js'
 
 export const PAGES = 36
@@ -7,11 +7,50 @@ export const KINDS = [
   { key: 'jilid', label: 'Jilid' },
   { key: 'quran', label: "Al-Qur'an" },
   { key: 'hafalan', label: 'Hafalan' },
+  { key: 'materi', label: 'Materi' },
 ]
-export const KIND_LABEL = { jilid: 'Jilid', quran: "Al-Qur'an", hafalan: 'Hafalan' }
+export const KIND_LABEL = { jilid: 'Jilid', quran: "Al-Qur'an", hafalan: 'Hafalan', materi: 'Materi / Kegiatan' }
+export const MATERI_CATEGORIES = [
+  { key: 'tadarrus', label: 'Tadarrus' },
+  { key: 'hafalan', label: 'Hafalan' },
+  { key: 'praktek', label: 'Praktek' },
+  { key: 'materi', label: 'Kegiatan' },
+]
+export const MATERI_CATEGORY_LABEL = {
+  tadarrus: 'Tadarrus',
+  hafalan: 'Hafalan',
+  praktek: 'Praktek',
+  materi: 'Kegiatan',
+}
+export const MATERI_TOPIC_PRESETS = [
+  { topic: "Tadarrus Al-Qur'an", category: 'tadarrus' },
+  { topic: 'Hafalan Surat Pendek', category: 'hafalan' },
+  { topic: 'Doa Harian & Hadits', category: 'hafalan' },
+  { topic: 'Fasholatan & Wudhu', category: 'praktek' },
+  { topic: 'Tajwid Aplikatif', category: 'materi' },
+  { topic: "Menulis Arab / Imla'", category: 'praktek' },
+  { topic: 'Murojaah & Evaluasi', category: 'hafalan' },
+]
+
 // the notes a teacher taps instead of typing (joined with ", ")
 export const NOTE_CHIPS = ['Lancar', 'Kurang lancar', 'Mad kurang panjang', 'Dengung kurang', 'Makhroj belum tepat', 'Tajwid perlu diulang', 'Belum hafal']
+export const MATERI_NOTE_CHIPS = ['Lancar', 'Aktif & tertib', 'Sudah hafal', 'Perlu latihan di rumah', 'Perlu murojaah', 'Kurang fokus']
 export const QUICK_SCORES = [7, 7.5, 8, 8.5, 9, 9.5]
+
+export function inferMateriCategory(topic = '', category = '') {
+  const raw = String(category || '').trim().toLowerCase()
+  if (MATERI_CATEGORY_LABEL[raw]) return raw
+  const text = String(topic || '').toLowerCase()
+  if (/tadarr?us|al-?\s*qur'?an|khatam|tilawah/.test(text)) return 'tadarrus'
+  if (/hafal|muroja|muraja|surat pendek|doa|hadit[sh]|asmaul/.test(text)) return 'hafalan'
+  if (/praktek|praktik|wudhu|wudu|sholat|shalat|fasholatan|adzan|iqomah/.test(text)) return 'praktek'
+  return 'materi'
+}
+
+export function materiBadgeLabel(t = {}) {
+  const cat = inferMateriCategory(t.topic, t.category)
+  return MATERI_CATEGORY_LABEL[cat] || 'Kegiatan'
+}
 
 const round1 = (n) => Math.round(n * 10) / 10
 export const parseScore = (v) => {
@@ -36,6 +75,15 @@ export const mainKind = (classId) => (normalizeLevel(classId) === '7' ? 'quran' 
 const rangeText = (p = {}) => (p.ayatTo && Number(p.ayatTo) !== Number(p.ayatFrom) ? `${p.ayatFrom}-${p.ayatTo}` : `${p.ayatFrom}`)
 export function placeText(kind, p = {}) {
   if (!p) return ''
+  if (kind === 'materi') {
+    const baseTopic = String(p.topic || 'Kegiatan KBM').trim()
+    if (p.surah) {
+      const name = p.surahName || surahName(p.surah)
+      const qText = `QS ${name} ayat ${rangeText(p)}`
+      return baseTopic.toLowerCase().includes(String(name || '').toLowerCase()) ? baseTopic : `${baseTopic} · ${qText}`
+    }
+    return baseTopic
+  }
   // "drill": the whole jilid read the same pages together
   if (kind === 'drill') {
     if (p.base === 'quran') return `Drill QS ${p.surahName || surahName(p.surah)} ayat ${rangeText(p)}`
@@ -48,6 +96,7 @@ export function placeText(kind, p = {}) {
 // the short chip in a row: "Hal. 15" / "Al-Mulk 11"
 export function placeChip(kind, p) {
   if (!p) return ''
+  if (kind === 'materi') return p.topic || 'Materi'
   if (kind === 'jilid') return `Hal. ${p.page}`
   return `${p.surahName || surahName(p.surah)} ${rangeText(p)}`
 }
@@ -73,6 +122,19 @@ export function nextPosition(test) {
   return next ? { surah: next, surahName: surahName(next), ayatFrom: 1, ayatTo: null } : { surah, surahName: surahName(surah), ayatFrom: to, ayatTo: to, done: true }
 }
 export function nextText(test) {
+  if (test.kind === 'materi') {
+    if (test.source === 'journal' && test.result !== 'ulang') return 'mengikuti kegiatan kelas'
+    const cat = inferMateriCategory(test.topic, test.category)
+    if (test.result === 'ulang') {
+      if (cat === 'hafalan') return 'perlu murojaah'
+      if (cat === 'tadarrus') return 'perlu diulang'
+      return 'perlu latihan'
+    }
+    if (cat === 'tadarrus') return 'lancar'
+    if (cat === 'hafalan') return 'hafal / baik'
+    if (cat === 'praktek') return 'baik / tuntas'
+    return 'mengikuti dengan baik'
+  }
   if (test.kind === 'drill') return test.result === 'ulang' ? 'perlu diulang' : 'lancar'
   const next = nextPosition(test)
   if (next.done) return test.kind === 'jilid' ? `selesai Jilid ${test.jilid}` : test.kind === 'hafalan' ? "hafalan Juz 'Amma selesai" : 'khatam'
@@ -129,4 +191,6 @@ export function entryScore(t) {
 }
 export const entrySigned = (t) => !!t.signed && (!t.drill || !!t.drill.signed)
 
-export const repeatsResult = (t) => t.kind === 'drill' && String(t.notes || '').trim().toLowerCase() === (t.result === 'ulang' ? 'perlu diulang' : 'lancar')
+export const repeatsResult = (t) =>
+  (t.kind === 'drill' || t.kind === 'materi') &&
+  String(t.notes || '').trim().toLowerCase() === (t.result === 'ulang' ? 'perlu diulang' : 'lancar')

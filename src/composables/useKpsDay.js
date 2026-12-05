@@ -68,9 +68,9 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
   }
 
   // One tap on Lanjut / Ulang. Returns 'need-place' when the child has no page yet (the caller opens the sheet).
-  function quick(santri, result) {
+  function quick(santri, result, forcedKind = '') {
     if (!day.value?.canEdit) return 'closed'
-    const kind = mainKind(santri.classId)
+    const kind = forcedKind || mainKind(santri.classId)
     const current = testOf(santri.id, kind)
     const { date, slot } = day.value
     if (current && current.result === result) {
@@ -163,6 +163,15 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
     }
     return data
   }
+  // "Materi / Kegiatan kelas": non-jilid batch save for all present children in one go.
+  async function saveMateri(body) {
+    const { data } = await api.post('/kps/materi', { ...body, ...extra })
+    if (day.value?.date === body.date && day.value?.slot === body.slot) {
+      for (const t of data.saved) setLocal(t.santriId, 'materi', t)
+      for (const id of data.removed) setLocal(id, 'materi', null)
+    }
+    return data
+  }
   async function removeDetail(body) {
     const { data } = await api.delete('/kps/tests', { data: body })
     if (day.value?.date === body.date && day.value?.slot === body.slot) setLocal(body.santriId, body.kind, null, data.position || undefined)
@@ -177,5 +186,5 @@ export function useKpsDay({ onRefused = () => {}, extra = {} } = {}) {
   const testedCount = computed(() => Object.values(day.value?.tests || {}).filter((m) => Object.keys(m).length).length)
   const stop = () => clearTimeout(retryTimer)
 
-  return { day, loading, error, state, pendingCount, load, quick, flush, retryNow, saveDrill, saveDetail, removeDetail, setPosition, testOf, positionOf, placeFor, testedCount, stop }
+  return { day, loading, error, state, pendingCount, load, quick, flush, retryNow, saveDrill, saveMateri, saveDetail, removeDetail, setPosition, testOf, positionOf, placeFor, testedCount, stop }
 }

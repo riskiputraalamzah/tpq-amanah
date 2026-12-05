@@ -397,25 +397,101 @@
             </button>
           </div>
 
-          <!-- Tes mengaji in the KBM: saved at the tap, apart from "Simpan KBM" -->
-          <div v-if="kpsCan" class="kbm-tes-mode" role="group" aria-label="Cara tes mengaji">
+          <!-- Fokus KBM Hari Ini (memudahkan hari non-jilid: Tadarrus, Hafalan/Praktek, atau Cukup Jurnal) -->
+          <div v-if="kpsCan" class="kbm-focus-wrap">
+            <span class="kbm-focus-label">Fokus kegiatan KBM hari ini</span>
+            <div class="kbm-focus-grid" role="group" aria-label="Fokus kegiatan KBM hari ini">
+              <button
+                v-if="String(selectedLevelId) !== '7'"
+                type="button"
+                class="kbm-focus-btn"
+                :aria-pressed="kbmFocus === 'jilid'"
+                @click="setKbmFocus('jilid')"
+              >
+                <strong>Mengaji Jilid</strong>
+                <small>Tes hal. / drill</small>
+              </button>
+              <button
+                type="button"
+                class="kbm-focus-btn"
+                :aria-pressed="kbmFocus === 'quran'"
+                @click="setKbmFocus('quran')"
+              >
+                <strong>Tadarrus / Al-Qur'an</strong>
+                <small>Surat atau bersama</small>
+              </button>
+              <button
+                type="button"
+                class="kbm-focus-btn"
+                :aria-pressed="kbmFocus === 'materi'"
+                @click="setKbmFocus('materi')"
+              >
+                <strong>Hafalan &amp; Materi</strong>
+                <small>Doa, wudhu, praktek</small>
+              </button>
+              <button
+                type="button"
+                class="kbm-focus-btn"
+                :aria-pressed="kbmFocus === 'jurnal'"
+                @click="setKbmFocus('jurnal')"
+              >
+                <strong>Tanpa Tes</strong>
+                <small>Cukup absen &amp; jurnal</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-mode for Mengaji Jilid -->
+          <div v-if="kpsCan && kbmFocus === 'jilid'" class="kbm-tes-mode" role="group" aria-label="Cara tes jilid">
             <button type="button" :aria-pressed="tesMode === 'satu'" @click="tesMode = 'satu'">Tes satu-satu</button>
             <button type="button" :aria-pressed="tesMode === 'drill'" @click="tesMode = 'drill'">Drill bersama</button>
           </div>
-          <p v-if="kpsNote && !(kpsCan && tesMode === 'drill')" class="kbm-tes-note" :class="{ 'is-warn': !kpsCan }" role="status">
+
+          <!-- Sub-mode for Tadarrus / Al-Qur'an -->
+          <div v-if="kpsCan && kbmFocus === 'quran'" class="kbm-tes-mode" :class="{ 'is-three': String(selectedLevelId) === '7' }" role="group" aria-label="Cara tadarrus Al-Qur'an">
+            <button type="button" :aria-pressed="tesMode === 'satu'" @click="tesMode = 'satu'">Tes satu-satu</button>
+            <button type="button" :aria-pressed="tesMode === 'materi'" @click="tesMode = 'materi'">Tadarrus bersama</button>
+            <button v-if="String(selectedLevelId) === '7'" type="button" :aria-pressed="tesMode === 'drill'" @click="tesMode = 'drill'">Drill ayat</button>
+          </div>
+
+          <!-- Notice when Tanpa Tes / Cukup Jurnal -->
+          <div v-if="kpsCan && kbmFocus === 'jurnal'" class="kbm-jurnal-only" role="status">
+            <p>
+              <strong>Mode Tanpa Tes:</strong> Cukup lengkapi Absen Santri dan isi <em>Jurnal Pembelajaran</em> di bawah.
+              Tombol tes Jilid disembunyikan agar pengisian lebih ringkas.
+            </p>
+            <label class="kbm-jurnal-sync">
+              <input v-model="recordJournalToKps" type="checkbox" />
+              <span>Catat materi jurnal ke <strong>Kartu Prestasi</strong> santri hadir agar tetap tampil &amp; bisa diparaf wali</span>
+            </label>
+          </div>
+
+          <p v-if="kpsNote && kbmFocus !== 'jurnal' && kbmFocus !== 'materi' && !(kpsCan && (tesMode === 'drill' || tesMode === 'materi'))" class="kbm-tes-note" :class="{ 'is-warn': !kpsCan }" role="status">
             {{ kpsNote }}
-            <strong v-if="kpsCan">{{ testedCount }} dari {{ hadirRoster.length }} dites.</strong>
+            <strong v-if="kpsCan">{{ testedCount }} dari {{ hadirRoster.length }} dicatat.</strong>
           </p>
 
           <KpsDrill
-            v-if="kpsCan"
+            v-if="kpsCan && (kbmFocus === 'jilid' || (kbmFocus === 'quran' && String(selectedLevelId) === '7'))"
             v-show="tesMode === 'drill'"
-            :key="`${targetDate}|${selectedSlotId}|${selectedLevelId}`"
+            :key="`${targetDate}|${selectedSlotId}|${selectedLevelId}|${kbmFocus}`"
             class="kbm-drill"
             :students="hadirRoster.map(kpsSantri)"
             :kps="kps"
             :level="String(selectedLevelId)"
+            :force-base="kbmFocus === 'quran' ? 'quran' : 'jilid'"
             @saved="(ids) => ids.forEach(markTested)"
+          />
+
+          <KpsMateri
+            v-if="kpsCan && (kbmFocus === 'materi' || (kbmFocus === 'quran' && tesMode === 'materi'))"
+            :key="`materi|${targetDate}|${selectedSlotId}|${selectedLevelId}|${kbmFocus}`"
+            class="kbm-drill"
+            :students="hadirRoster.map(kpsSantri)"
+            :kps="kps"
+            :default-topic="kbmFocus === 'quran' ? `Tadarrus Al-Qur'an` : (journalForm.material || '')"
+            :default-category="kbmFocus === 'quran' ? 'tadarrus' : ''"
+            @saved="onMateriSaved"
           />
 
           <!-- Santri Search -->
@@ -507,7 +583,14 @@
                 </button>
               </div>
 
-              <KpsRow v-if="kpsCan && tesMode === 'satu' && santri.status === 'hadir'" :santri="kpsSantri(santri)" :kps="kps" @open="openKps" @tested="markTested" />
+              <KpsRow
+                v-if="kpsCan && (kbmFocus === 'jilid' || kbmFocus === 'quran') && tesMode === 'satu' && santri.status === 'hadir'"
+                :santri="kpsSantri(santri)"
+                :kps="kps"
+                :active-kind="kbmFocus === 'quran' ? 'quran' : 'jilid'"
+                @open="openKps"
+                @tested="markTested"
+              />
             </div>
           </div>
 
@@ -842,7 +925,7 @@
       </div>
     </Teleport>
 
-    <KpsTestSheet :open="kpsSheet.open" :santri="kpsSheet.santri" :hadir="true" :kps="kps" :my-name="authStore.user?.displayName || ''" @close="kpsSheet.open = false" @saved="({ santriId }) => markTested(santriId)" />
+    <KpsTestSheet :open="kpsSheet.open" :santri="kpsSheet.santri" :start-kind="kpsSheet.kind" :hadir="true" :kps="kps" :my-name="authStore.user?.displayName || ''" @close="kpsSheet.open = false" @saved="({ santriId }) => markTested(santriId)" />
     <PjHoldFx />
   </div>
 </template>
@@ -861,6 +944,7 @@ import { normalizeLevel } from '@/utils/kbmCalendar';
 import KpsRow from '@/components/kps/KpsRow.vue';
 import KpsTestSheet from '@/components/kps/KpsTestSheet.vue';
 import KpsDrill from '@/components/kps/KpsDrill.vue';
+import KpsMateri from '@/components/kps/KpsMateri.vue';
 import PjOpenCard from '@/components/absen/PjOpenCard.vue';
 import PjHoldFx from '@/components/absen/PjHoldFx.vue';
 import { useKpsDay } from '@/composables/useKpsDay';
@@ -1419,8 +1503,31 @@ async function setSantriStatus(santriId, status) {
 
 /* ---------------------------------------------------------------- tes mengaji in the KBM (composables/useKpsDay.js) */
 const kps = useKpsDay({ onRefused: (msg) => showError(msg), extra: { markHadir: true } });
-const kpsSheet = ref({ open: false, santri: null });
-const tesMode = ref('satu'); // 'satu' per child, 'drill' the jilid together
+const kpsSheet = ref({ open: false, santri: null, kind: '' });
+const kbmFocus = ref('jilid'); // 'jilid' | 'quran' | 'materi' | 'jurnal'
+const tesMode = ref('satu'); // 'satu' per child, 'drill' together, 'materi' tadarrus bersama
+const recordJournalToKps = ref(true);
+
+function setKbmFocus(next) {
+  kbmFocus.value = next;
+  if (next === 'jilid') tesMode.value = 'satu';
+  else if (next === 'quran') tesMode.value = String(selectedLevelId.value) === '7' ? 'satu' : 'materi';
+  else if (next === 'materi') tesMode.value = 'materi';
+}
+
+watch(selectedLevelId, (lvl) => {
+  if (!lvl) return;
+  const isMarhalah = normalizeLevel(lvl) === '7';
+  kbmFocus.value = isMarhalah ? 'quran' : 'jilid';
+  tesMode.value = 'satu';
+});
+
+function onMateriSaved({ ids = [], topic = '' } = {}) {
+  ids.forEach(markTested);
+  if (topic && !journalForm.value.material.trim()) {
+    journalForm.value.material = topic;
+  }
+}
 const kpsSantri = (s) => ({ id: s.santriId, name: s.name, classId: String(s.titip?.classId || selectedLevelId.value) });
 const kpsReady = computed(() => !!kps.day.value && kps.day.value.date === targetDate.value && kps.day.value.slot === selectedSlotId.value);
 const kpsCan = computed(() => !!selectedLevelId.value && kpsReady.value && !!kps.day.value.canEdit);
@@ -1437,7 +1544,7 @@ watch([roster, targetDate, selectedSlotId], () => {
     kps.load({ date: targetDate.value, slot: selectedSlotId.value, ids: roster.value.map((s) => s.santriId) });
   }
 });
-const openKps = (santri) => (kpsSheet.value = { open: true, santri });
+const openKps = (santri, kind = '') => (kpsSheet.value = { open: true, santri, kind: kind || '' });
 // the child now has a record in Absen Santri: clearing them later must clear it too
 function markTested(santriId) {
   const s = roster.value.find((x) => x.santriId === santriId);
@@ -1693,7 +1800,8 @@ async function submitKbm() {
         notes: journalForm.value.notes.trim()
       },
       studentAttendances: recordedAttendances,
-      ...(clearedSantriIds.length ? { clearedSantriIds } : {})
+      ...(clearedSantriIds.length ? { clearedSantriIds } : {}),
+      ...(kbmFocus.value === 'jurnal' && recordJournalToKps.value ? { recordJournalToKps: true } : {}),
     };
 
     await api.post('/teaching_sessions', payload);
@@ -3853,5 +3961,106 @@ onMounted(async () => {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Fokus KBM hari ini selector */
+.kbm-focus-wrap {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.kbm-focus-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #355044;
+}
+
+.kbm-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .kbm-focus-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kbm-focus-btn {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  min-height: 54px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(11, 59, 42, 0.16);
+  background: #fff;
+  color: #1e3b2f;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+
+.kbm-focus-btn strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.kbm-focus-btn small {
+  font-size: 0.74rem;
+  color: #5b6b62;
+  line-height: 1.25;
+}
+
+.kbm-focus-btn[aria-pressed='true'] {
+  border-color: #0a5c40;
+  background: #0a5c40;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(10, 92, 64, 0.22);
+}
+
+.kbm-focus-btn[aria-pressed='true'] small {
+  color: #d3e7dc;
+}
+
+.kbm-tes-mode.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kbm-jurnal-only {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(10, 92, 64, 0.22);
+  background: #eef6f1;
+  color: #0b3b2a;
+  font-size: 0.85rem;
+  line-height: 1.48;
+}
+
+.kbm-jurnal-only p {
+  margin: 0;
+}
+
+.kbm-jurnal-sync {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(10, 92, 64, 0.2);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.kbm-jurnal-sync input {
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  flex: none;
+  accent-color: #0a5c40;
 }
 </style>

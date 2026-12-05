@@ -35,6 +35,34 @@
             </div>
           </div>
         </div>
+        <div v-else-if="kind === 'materi'" class="kt-surah">
+          <div class="kt-chips">
+            <button
+              v-for="p in MATERI_TOPIC_PRESETS"
+              :key="p.topic"
+              type="button"
+              :aria-pressed="topic.trim().toLowerCase() === p.topic.toLowerCase()"
+              @click="topic = p.topic; category = p.category"
+            >
+              {{ p.topic }}
+            </button>
+          </div>
+          <label class="kt-field">
+            <span>Judul materi / kegiatan</span>
+            <input v-model="topic" type="text" class="kt-input" maxlength="140" placeholder="cth: Tadarrus Al-Qur'an, Praktek Wudhu..." />
+          </label>
+          <div class="kt-cat-row" role="group" aria-label="Kategori materi">
+            <button
+              v-for="c in MATERI_CATEGORIES"
+              :key="c.key"
+              type="button"
+              :aria-pressed="category === c.key"
+              @click="category = c.key"
+            >
+              {{ c.label }}
+            </button>
+          </div>
+        </div>
         <div v-else class="kt-surah">
           <label class="kt-field">
             <span>Surat</span>
@@ -70,15 +98,15 @@
             <p v-if="scoreError" class="kt-err" role="alert">{{ scoreError }}</p>
           </div>
 
-          <!-- lanjut / ulang -->
+          <!-- lanjut / ulang (or Baik / Perlu latihan for materi) -->
           <div class="kt-block">
-            <span class="kt-label">Pertemuan berikutnya</span>
+            <span class="kt-label">{{ kind === 'materi' ? 'Capaian ananda' : 'Pertemuan berikutnya' }}</span>
             <div class="kt-grid2">
               <button type="button" class="kt-result is-lanjut" :aria-pressed="result === 'lanjut'" @click="chooseResult('lanjut')">
-                <strong>Lanjut</strong><small>{{ nextLabel('lanjut') }}</small>
+                <strong>{{ kind === 'materi' ? 'Baik / Lancar' : 'Lanjut' }}</strong><small>{{ nextLabel('lanjut') }}</small>
               </button>
               <button type="button" class="kt-result is-ulang" :aria-pressed="result === 'ulang'" @click="chooseResult('ulang')">
-                <strong>Ulang</strong><small>{{ nextLabel('ulang') }}</small>
+                <strong>{{ kind === 'materi' ? 'Perlu latihan' : 'Ulang' }}</strong><small>{{ nextLabel('ulang') }}</small>
               </button>
             </div>
           </div>
@@ -87,7 +115,7 @@
           <div class="kt-block">
             <span class="kt-label">Catatan <em>(tampil ke wali, boleh dikosongkan)</em></span>
             <div class="kt-chips">
-              <button v-for="c in NOTE_CHIPS" :key="c" type="button" :aria-pressed="hasChip(c)" @click="toggleChip(c)">{{ c }}</button>
+              <button v-for="c in activeNoteChips" :key="c" type="button" :aria-pressed="hasChip(c)" @click="toggleChip(c)">{{ c }}</button>
             </div>
             <textarea v-model="notes" class="kt-input kt-notes" rows="2" maxlength="300" placeholder="Tulis catatan lain (opsional)"></textarea>
           </div>
@@ -105,7 +133,7 @@
             <button type="button" class="kt-primary" :disabled="busy || !placeValid || !!scoreError" @click="saveTest">{{ busy ? 'Menyimpan…' : 'Simpan' }}</button>
           </template>
         </footer>
-        <button v-if="!onlyPlace && !existing" type="button" class="kt-link" @click="onlyPlace = true">Belum dites, hanya atur posisi ananda</button>
+        <button v-if="!onlyPlace && !existing && kind !== 'materi'" type="button" class="kt-link" @click="onlyPlace = true">Belum dites, hanya atur posisi ananda</button>
         <button v-else-if="onlyPlace && hadir" type="button" class="kt-link" @click="onlyPlace = false">Isi tes hari ini</button>
       </section>
     </div>
@@ -116,7 +144,24 @@
 import { ref, computed, watch } from 'vue'
 import { useDialog } from '@/composables/useDialog'
 import { SURAHS, ayatCount, surahName } from '@/utils/surahs'
-import { PAGES, KINDS, NOTE_CHIPS, QUICK_SCORES, GRADE_RANGE, parseScore, gradeOf, scoreText, mainKind, nextText, shortDay, placeText } from '@/utils/kps'
+import {
+  PAGES,
+  KINDS,
+  MATERI_CATEGORIES,
+  MATERI_TOPIC_PRESETS,
+  NOTE_CHIPS,
+  MATERI_NOTE_CHIPS,
+  QUICK_SCORES,
+  GRADE_RANGE,
+  parseScore,
+  gradeOf,
+  scoreText,
+  mainKind,
+  nextText,
+  shortDay,
+  placeText,
+  inferMateriCategory,
+} from '@/utils/kps'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -135,6 +180,8 @@ const page = ref(1)
 const surah = ref(1)
 const ayatFrom = ref(1)
 const ayatTo = ref(1)
+const topic = ref('')
+const category = ref('materi')
 const scoreInput = ref('')
 const result = ref('lanjut')
 const notes = ref('')
@@ -155,12 +202,19 @@ const scoreError = computed(() => {
   return Number.isNaN(v) || v < 0 || v > 10 ? 'Nilai 0 sampai 10, contoh 8,5.' : ''
 })
 const grade = computed(() => (scoreError.value ? null : gradeOf(scoreValue.value)))
-const placeValid = computed(() =>
-  kind.value === 'jilid'
+const activeNoteChips = computed(() => (kind.value === 'materi' ? MATERI_NOTE_CHIPS : NOTE_CHIPS))
+const placeValid = computed(() => {
+  if (kind.value === 'materi') return topic.value.trim().length >= 2
+  return kind.value === 'jilid'
     ? /^[1-6]$/.test(jilid.value) && Number.isInteger(page.value) && page.value >= 1 && page.value <= PAGES
-    : surah.value >= 1 && Number.isInteger(ayatFrom.value) && ayatFrom.value >= 1 && ayatFrom.value <= maxAyat.value && Number.isInteger(ayatTo.value) && ayatTo.value >= ayatFrom.value && ayatTo.value <= maxAyat.value,
-)
-const place = computed(() => (kind.value === 'jilid' ? { jilid: jilid.value, page: page.value } : { surah: surah.value, surahName: surahName(surah.value), ayatFrom: ayatFrom.value, ayatTo: ayatTo.value }))
+    : surah.value >= 1 && Number.isInteger(ayatFrom.value) && ayatFrom.value >= 1 && ayatFrom.value <= maxAyat.value && Number.isInteger(ayatTo.value) && ayatTo.value >= ayatFrom.value && ayatTo.value <= maxAyat.value
+})
+const place = computed(() => {
+  if (kind.value === 'materi') return { topic: topic.value.trim(), category: inferMateriCategory(topic.value, category.value) }
+  return kind.value === 'jilid'
+    ? { jilid: jilid.value, page: page.value }
+    : { surah: surah.value, surahName: surahName(surah.value), ayatFrom: ayatFrom.value, ayatTo: ayatTo.value }
+})
 const nextLabel = (r) => (placeValid.value ? nextText({ kind: kind.value, ...place.value, result: r }) : '')
 
 const lastText = computed(() => {
@@ -179,7 +233,11 @@ const placeHint = computed(() => {
 function fill() {
   const t = existing.value
   const p = t || props.kps.placeFor(props.santri, kind.value) || null
-  if (kind.value === 'jilid') {
+  if (kind.value === 'materi') {
+    onlyPlace.value = false
+    topic.value = t?.topic || ''
+    category.value = inferMateriCategory(topic.value, t?.category || 'materi')
+  } else if (kind.value === 'jilid') {
     const level = /^[1-6]$/.test(String(props.santri.classId)) ? String(props.santri.classId) : '1'
     jilid.value = p?.jilid ? String(p.jilid) : level
     page.value = p?.page ? Number(p.page) : 1
@@ -359,11 +417,32 @@ function close() {
 }
 .kt-seg {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
   background: #efe9dc;
+}
+.kt-cat-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.kt-cat-row button {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1.5px solid #e4ded1;
+  background: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #33413a;
+  cursor: pointer;
+}
+.kt-cat-row button[aria-pressed='true'] {
+  border-color: #0a5c40;
+  background: #0a5c40;
+  color: #fff;
 }
 .kt-seg button {
   min-height: 40px;

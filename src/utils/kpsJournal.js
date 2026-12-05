@@ -22,8 +22,12 @@ export function journalFromTests(tests = []) {
   const hafalan = new Map()
   const drillJilid = new Map()
   const drillQuran = new Map()
+  const materis = new Set()
   for (const t of tests) {
-    if (t.kind === 'drill' && t.base === 'quran') {
+    if (t.kind === 'materi') {
+      const topic = String(t.topic || '').trim()
+      if (topic) materis.add(t.surah && t.surahName ? `${topic} (${t.surahName} ayat ${t.ayatFrom === (t.ayatTo || t.ayatFrom) ? t.ayatFrom : `${t.ayatFrom}–${t.ayatTo}`})` : topic)
+    } else if (t.kind === 'drill' && t.base === 'quran') {
       drillQuran.set(`${t.surah}:${t.ayatFrom}:${t.ayatTo}`, `${t.surahName} ayat ${t.ayatFrom === (t.ayatTo || t.ayatFrom) ? t.ayatFrom : `${t.ayatFrom}–${t.ayatTo}`}`)
     } else if (t.kind === 'drill') {
       if (!drillJilid.has(String(t.jilid))) drillJilid.set(String(t.jilid), [])
@@ -47,6 +51,7 @@ export function journalFromTests(tests = []) {
   if (surahs.length) parts.push(`Tadarus Al-Qur'an Surat ${surahs.join(', ')}`)
   const memorised = [...hafalan].sort((a, b) => b[0] - a[0]).map(([, name]) => name)
   if (memorised.length) parts.push(`Hafalan Surat ${memorised.join(', ')}`)
+  if (materis.size) parts.push([...materis].join('; '))
   return parts.join('; ')
 }
 
