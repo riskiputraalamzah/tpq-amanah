@@ -1,5 +1,6 @@
 // The WhatsApp bot's state as the admin reads it (Pusat WhatsApp). The bot reports its WhatsApp state the moment it
-// changes, and checks in every minute; no word for 10 minutes means the bot itself is down.
+// changes, and checks in at least every 30 minutes (Firestore Doorbell safety timer); no word for 40 minutes means
+// the bot itself is down.
 
 // whatsapp-web.js states plus "ready"
 export const WA_STATES = {
@@ -14,7 +15,7 @@ export const WA_STATES = {
   RECONNECTING: { tone: 'warn', label: 'Menyambung ulang...', text: 'WhatsApp terputus, bot sedang menyambung ulang otomatis' },
 }
 
-export const SILENT_AFTER_MIN = 10
+export const SILENT_AFTER_MIN = 40
 
 export const toDate = (value) => {
   if (!value) return null

@@ -19,9 +19,10 @@ test("bot status: online, needs a QR scan, reconnecting, dropped, silent, never 
   assert.equal(botStatusOf({ lastSyncAt: ago(2), waState: "QR_RECEIVED" }, NOW).label, "Perlu scan QR");
   assert.equal(botStatusOf({ lastSyncAt: ago(2), waState: "RECONNECTING" }, NOW).tone, "warn");
   assert.deepEqual([botStatusOf({ lastSyncAt: ago(2), waState: "UNPAIRED" }, NOW).label, botStatusOf({ lastSyncAt: ago(2), waState: null }, NOW).tone], ["WA terputus", "danger"]);
-  const silent = botStatusOf({ lastSyncAt: ago(11), waState: "ready" }, NOW);
-  assert.deepEqual([silent.label, silent.tone], ["Bot tidak aktif", "danger"], "no word for 10 minutes: the bot itself is down, whatever it said last");
-  assert.match(silent.text, /11 menit lalu/);
+  assert.equal(botStatusOf({ lastSyncAt: ago(30), waState: "ready" }, NOW).label, "Online", "within 40-minute Doorbell safety window: still online");
+  const silent = botStatusOf({ lastSyncAt: ago(41), waState: "ready" }, NOW);
+  assert.deepEqual([silent.label, silent.tone], ["Bot tidak aktif", "danger"], "no word for 40 minutes: the bot itself is down, whatever it said last");
+  assert.match(silent.text, /41 menit lalu/);
   assert.equal(botStatusOf({}, NOW).label, "Belum terhubung");
   assert.equal(botStatusOf(null, NOW).label, "Memeriksa…");
   assert.equal(botStatusOf({ lastSyncAt: { _seconds: (NOW - 20000) / 1000 }, waState: "ready" }, NOW).seen, "baru saja", "a Firestore timestamp works too");
