@@ -43,7 +43,7 @@ test("leaving with something unsent: warned on the way out of the page, and in t
 
 test("a second tap does not undo the first; the sheet refreshes when the tab comes back and by itself", () => {
   assert.ok(has(view, "if (before === status) { editing.value = ''"), "the status it already has changes nothing");
-  assert.ok(has(view, "else if (!pending.size && sheet.value) load({ silent: true })"));
+  assert.ok(has(view, "else if (!pending.size && sheet.value && Date.now() - lastLoadedAt >= 30 * 1000) load({ silent: true })"));
   assert.ok(has(view, "setInterval(() =>"));
   assert.ok(has(view, "if (silent && (pending.size || sending > 0)) return"), "a refresh never replaces taps on their way");
 });

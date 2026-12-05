@@ -185,7 +185,10 @@ async function loadQueue() {
 function setTab(t) {
   tab.value = t
   router.replace({ query: t === 'antrean' ? { tab: 'antrean' } : {} })
-  if (t === 'antrean') loadQueue()
+  if (t === 'antrean' && !queue.value) {
+    if (live.state.queue) queue.value = live.state.queue
+    else loadQueue()
+  }
 }
 async function control(q, action) {
   if (action === 'cancel') {
@@ -270,6 +273,36 @@ async function loadDay() {
     loading.value = false
   }
 }
+function liveHasCompleteToday() {
+  return (
+    live.state.ready &&
+    live.state.today?.day === today &&
+    live.state.feed.length >= (live.state.today.total || 0)
+  )
+}
+function hydrateFromLive() {
+  if (live.state.queue && !queueBusy.value) queue.value = live.state.queue
+  if (selectedDay.value === today && live.state.ready && live.state.today?.day === today) {
+    if (liveHasCompleteToday()) {
+      data.value = {
+        day: live.state.today.day,
+        summary: {
+          total: live.state.today.total,
+          sent: live.state.today.sent,
+          failed: live.state.today.failed,
+          byCategory: { ...(live.state.today.byCategory || {}) },
+        },
+        rows: [...live.state.feed],
+      }
+      loading.value = false
+      loadError.value = ''
+      return true
+    }
+    // More rows today than live's 300-row cap: load full day once
+    if (!data.value || data.value.day !== today) loadDay()
+  }
+  return false
+}
 function selectDay(day) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today) return
   selectedDay.value = day
@@ -277,12 +310,13 @@ function selectDay(day) {
   onlyFailed.value = false
   open.value = null
   limit.value = PAGE
+  if (day === today && hydrateFromLive()) return
   loadDay()
 }
 function refresh() {
   loadDays()
-  loadDay()
-  loadQueue()
+  if (selectedDay.value !== today || !liveHasCompleteToday()) loadDay()
+  if (!live.state.queue) loadQueue()
   live.refresh()
 }
 
@@ -292,6 +326,10 @@ const live = useWaLive()
 const liveText = computed(() => (live.state.updatedAt ? `Diperbarui ${new Date(live.state.updatedAt.getTime() + 7 * 3600 * 1000).toISOString().slice(11, 19)} WIB` : 'Menyambung…'))
 watch(() => live.state.tick, () => {
   if (live.state.queue && !queueBusy.value) queue.value = live.state.queue
+  if (selectedDay.value === today && !data.value && live.state.ready) {
+    hydrateFromLive()
+    return
+  }
   const rows = live.state.lastRows.filter((r) => (r.day || today) === today)
   if (!rows.length) return
   const todayEntry = days.value.find((d) => d.day === today)
@@ -310,8 +348,20 @@ watch(() => live.state.tick, () => {
   })
   data.value = { ...data.value, summary, rows: [...added, ...data.value.rows].sort((a, b) => String(b.at).localeCompare(String(a.at))) }
 })
+watch(() => live.state.error, (msg) => {
+  if (msg && selectedDay.value === today && !data.value) {
+    loadError.value = msg
+    loading.value = false
+  }
+})
 
-onMounted(() => refresh())
+onMounted(() => {
+  loadDays()
+  if (!hydrateFromLive()) {
+    // Wait for useWaLive's initial /wa-log/live response instead of firing duplicate /wa-log & /wa-log/queue calls
+    loading.value = true
+  }
+})
 </script>
 
 <style scoped>

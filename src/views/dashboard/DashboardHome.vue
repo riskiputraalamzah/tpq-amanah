@@ -184,21 +184,9 @@ const prepareExport = async () => {
 }
 
 const fetchStats = async () => {
-  // the admin's numbers come from AdminDashboard (one request)
-  if (isAdmin.value) return
-  loading.value = true
-  try {
-    const isStaff = isGuru.value || isAdmin.value
-    await Promise.all([
-      isAdmin.value && fetchUserStats(),
-      // the cards these fed are now GuruDashboard; only the PDF export (akses khusus) needs data here
-      isStaff && hasPermission('admin-attendance-view') && prepareExport()
-    ])
-  } catch (error) {
-    console.log('Stats fetch error (API may not be running):', error)
-  } finally {
-    loading.value = false
-  }
+  // Admin numbers come from AdminDashboard; Guru numbers come from GuruDashboard;
+  // PDF export data is fetched on demand when the export button is clicked.
+  loading.value = false
 }
 
 // Prepared export data (Computed for performance/consistency)
@@ -225,15 +213,18 @@ const exportStats = computed(() => {
   })
 })
 
-// Export PDF - directly download
+// Export PDF - fetch data on demand then download
 const handleExportPDF = async () => {
-  if (exportStats.value.length === 0) {
-    showError('Data belum siap atau kosong. Silakan refresh.')
-    return
-  }
-
   exporting.value = true
   try {
+    if (exportStats.value.length === 0) {
+      await prepareExport()
+    }
+    if (exportStats.value.length === 0) {
+      showError('Data belum siap atau kosong. Silakan coba lagi.')
+      return
+    }
+
     const { jsPDF, autoTable } = await loadPdfLibs()
     const today = new Date()
     const monthName = monthNames[today.getMonth()]

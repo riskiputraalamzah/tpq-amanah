@@ -33,7 +33,7 @@ const TABS = [
 ]
 
 const route = useRoute()
-const live = useWaLive()
+const live = useWaLive({ passive: true })
 const isActive = (t) => route.path === t.to
 const queueCount = computed(() => live.state.queue?.summary?.total || 0)
 

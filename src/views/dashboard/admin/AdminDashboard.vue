@@ -318,8 +318,8 @@ async function load(fresh = false, { silent = false } = {}) {
 }
 
 function onVisible() {
-  if (document.visibilityState === 'visible' && Date.now() - (loadedAt.value || 0) > 5000) {
-    load(true, { silent: true })
+  if (document.visibilityState === 'visible' && Date.now() - (loadedAt.value || 0) >= 60 * 1000) {
+    load(false, { silent: true })
   }
 }
 

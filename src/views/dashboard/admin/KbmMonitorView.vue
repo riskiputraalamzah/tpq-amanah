@@ -346,8 +346,8 @@ const load = async (fresh = false, { silent = false } = {}) => {
 }
 
 const onVisible = () => {
-  if (document.visibilityState === 'visible' && Date.now() - lastLoadedAt > 5000) {
-    load(true, { silent: true })
+  if (document.visibilityState === 'visible' && Date.now() - lastLoadedAt >= 60 * 1000) {
+    load(false, { silent: true })
   }
 }
 

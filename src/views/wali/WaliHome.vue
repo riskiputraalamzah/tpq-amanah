@@ -415,7 +415,7 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => refreshAnnouncements({ force: true }))
+onMounted(() => refreshAnnouncements())
 </script>
 
 <style scoped>

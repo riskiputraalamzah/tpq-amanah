@@ -150,12 +150,14 @@ function rememberOrder() {
   sessionStorage.setItem(`tpq.rapor.order.${periodId}`, JSON.stringify(ids))
 }
 
+let lastLoadedAt = 0
 async function load() {
   if (!data.value) loading.value = true
   error.value = ''
   try {
     const { data: d } = await api.get(`/rapor/periods/${periodId}/board`, { cache: false })
     data.value = d
+    lastLoadedAt = Date.now()
     rememberOrder()
   } catch (err) {
     error.value = err?.response?.data?.error || 'Rapor belum bisa dimuat.'
@@ -223,7 +225,7 @@ async function applyPromotions() {
 
 // back on the tab: the teachers may have filled more meanwhile
 const onVisible = () => {
-  if (document.visibilityState === 'visible' && data.value) load()
+  if (document.visibilityState === 'visible' && data.value && Date.now() - lastLoadedAt >= 30 * 1000) load()
 }
 onMounted(() => {
   load()

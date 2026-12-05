@@ -14,6 +14,7 @@ test("api.js: tracks mutationVersion, clears inFlightRequests, and forces fresh=
   assert.ok(has(apiSrc, "if (method === 'get' && needsFreshServerRead(config.url)) { config.params = { ...(config.params || {}), fresh: '1' }; config.cache = false; }") || has(apiSrc, "needsFreshServerRead(config.url)"));
   assert.ok(has(apiSrc, "mutationVersion === startVersion"), "in-flight pre-mutation GET must not poison cache after mutation");
   assert.ok(has(apiSrc, "inFlightRequests.delete(key)"), "in-flight GET dedup entries cleared on mutation");
+  assert.ok(has(apiSrc, "SERVER_FRESH_WINDOW_MS = 15 * 1000"), "fresh window narrowed to 15s");
   assert.ok(has(apiSrc, "isNoClientCacheUrl(config.url)"), "dynamic operational KBM/LPJ/dashboard endpoints skip stale client cache");
 });
 
@@ -26,7 +27,7 @@ test("dashboards & KBM Monitor silently refresh on tab return (visibilitychange)
     const src = read(file);
     assert.ok(has(src, "document.addEventListener('visibilitychange', onVisible)"), `${file} listens to visibilitychange`);
     assert.ok(has(src, "document.removeEventListener('visibilitychange', onVisible)"), `${file} cleans up visibilitychange`);
-    assert.ok(has(src, "load(true, { silent: true })"), `${file} fetches fresh data silently on tab return`);
+    assert.ok(has(src, "load(false, { silent: true })"), `${file} silently refreshes on tab return without forcing fresh=1`);
   }
 });
 

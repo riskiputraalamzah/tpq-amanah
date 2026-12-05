@@ -82,22 +82,14 @@ const PAGE_CHUNKS = [
 const idle = (fn) => (typeof window !== 'undefined' && 'requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 300))
 
 let warmedChunks = false
-// After Beranda showed: first each child's progress and izin (what a parent opens most; small answers, asked together),
-// then the code of the next pages one after another, so the phone's connection is not flooded. Nothing is shown; it
-// only makes the next tap instant.
-export function warmUpWali(santri = []) {
+// After Beranda showed: preload only the route JS chunks while the phone is idle (avoid firing extra background API
+// calls on every portal visit; data for Izin/Progress is fetched on demand with localStorage cache via useWaliResource).
+export function warmUpWali() {
+  if (warmedChunks) return
   idle(async () => {
-    const kids = santri.filter((s) => s?.santriId).slice(0, 4)
-    await Promise.all(
-      kids.flatMap((s) => [
-        prefetch(WALI_KEYS.izin(s.santriId), () => waliFetch.izin(s.santriId)),
-        prefetch(WALI_KEYS.progress(s.santriId), () => waliFetch.progress(s.santriId)),
-      ]),
-    )
-    if (!warmedChunks) {
-      warmedChunks = true
-      for (const load of PAGE_CHUNKS) await load().catch(() => {})
-    }
+    if (warmedChunks) return
+    warmedChunks = true
+    for (const load of PAGE_CHUNKS) await load().catch(() => {})
   })
 }
 

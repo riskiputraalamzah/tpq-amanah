@@ -13,7 +13,7 @@ const MUTATION_SAFE_URLS = [
 ]
 
 // Endpoints that also maintain a short-lived server-side summary cache (60s) and accept `?fresh=1`.
-// After any mutation in this browser session, we force `?fresh=1` for 90s so even multi-instance backends
+// After any mutation in this browser session, we force `?fresh=1` for 15s so even multi-instance backends
 // immediately reflect the just-saved KBM, attendance, izin, santri, etc. without needing a manual refresh.
 const SERVER_CACHED_URLS = [
   '/guru-dashboard',
@@ -22,7 +22,7 @@ const SERVER_CACHED_URLS = [
   '/gallery/public',
   '/wali/admin/progress',
 ]
-const SERVER_FRESH_WINDOW_MS = 90 * 1000
+const SERVER_FRESH_WINDOW_MS = 15 * 1000
 const MUTATION_STORAGE_KEY = 'tpq_last_mutation_at'
 
 let mutationVersion = 0
@@ -171,28 +171,35 @@ api.interceptors.request.use((config) => {
     config.cache = false
   }
 
-  // Skip caching if explicitly disabled via config
-  if (method === 'get' && config.cache !== false && config.headers?.['Cache-Control'] !== 'no-cache') {
-    const cacheKey = `${config.url || ''}:${JSON.stringify(config.params || {})}`
+  // Keep in-flight GET deduplication active even when cache: false (skip binary blob/arraybuffer responses).
+  if (method === 'get' && config.responseType !== 'blob' && config.responseType !== 'arraybuffer') {
+    const allowCache = config.cache !== false && config.headers?.['Cache-Control'] !== 'no-cache'
+    const waKey =
+      config.headers?.['X-Wa-Since'] !== undefined || config.headers?.['X-Wa-Queue'] !== undefined
+        ? `:${config.headers?.['X-Wa-Since'] || ''}:${config.headers?.['X-Wa-Queue'] || ''}`
+        : ''
+    const cacheKey = `${config.url || ''}:${JSON.stringify(config.params || {})}${waKey}`
 
     config.adapter = async (cfg) => {
       const now = Date.now()
       const startVersion = mutationVersion
 
-      // 1. Check cache hit
-      const cached = cache.get(cacheKey)
-      if (cached && now < cached.expiresAt) {
-        return {
-          data: JSON.parse(JSON.stringify(cached.data)),
-          status: 200,
-          statusText: 'OK',
-          headers: { ...cached.headers, 'x-client-cache': 'HIT' },
-          config: cfg,
-          request: {},
+      // 1. Check cache hit (only when client caching is enabled for this request)
+      if (allowCache) {
+        const cached = cache.get(cacheKey)
+        if (cached && now < cached.expiresAt) {
+          return {
+            data: JSON.parse(JSON.stringify(cached.data)),
+            status: 200,
+            statusText: 'OK',
+            headers: { ...cached.headers, 'x-client-cache': 'HIT' },
+            config: cfg,
+            request: {},
+          }
         }
       }
 
-      // 2. In-flight request deduplication
+      // 2. In-flight request deduplication (runs for both cached and cache: false GETs)
       if (inFlightRequests.has(cacheKey)) {
         const response = await inFlightRequests.get(cacheKey)
         return {
@@ -208,8 +215,8 @@ api.interceptors.request.use((config) => {
       // 3. Perform network request via default adapter
       const fetchPromise = defaultAdapter(cfg)
         .then((response) => {
-          // Only cache if no mutation happened while this GET was in flight
-          if (response.status >= 200 && response.status < 300 && mutationVersion === startVersion) {
+          // Only cache if allowed and no mutation happened while this GET was in flight
+          if (allowCache && response.status >= 200 && response.status < 300 && mutationVersion === startVersion) {
             const ttl = getCacheTtl(cfg.url || '')
             cache.set(cacheKey, {
               data: response.data,

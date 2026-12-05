@@ -16,6 +16,7 @@ import { FAST_MS, SLOW_MS, IDLE_AFTER_MS, nextPollDelay } from '@/utils/livePace
 export { FAST_MS, SLOW_MS }
 const OVERLAP_MS = 10000 // a batch still being written when we looked is caught next time (duplicates are dropped)
 const FEED_MAX = 300
+const PASSIVE_MS = 60 * 1000 // passive status bar (e.g. WaHubNav on Broadcast/Pengingat tabs) polls >=60s
 
 const wibDay = (d = new Date()) => new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 const emptyToday = () => ({ day: wibDay(), total: 0, sent: 0, failed: 0, byCategory: {} })
@@ -33,6 +34,7 @@ const state = reactive({
 })
 
 let users = 0
+let activeUsers = 0
 let timer = null
 let stopTimer = null
 let since = null
@@ -115,11 +117,16 @@ function schedule() {
   clearTimeout(timer)
   if (!users || document.visibilityState !== 'visible') return
   const focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true
-  timer = setTimeout(poll, nextPollDelay({ now: Date.now(), lastChange, lastActivity, focused }))
+  const baseDelay = nextPollDelay({ now: Date.now(), lastChange, lastActivity, focused })
+  timer = setTimeout(poll, activeUsers > 0 ? baseDelay : Math.max(baseDelay, PASSIVE_MS))
 }
 
 const onVisible = () => {
-  if (document.visibilityState === 'visible' && users) poll()
+  if (document.visibilityState === 'visible' && users) {
+    const minGap = activeUsers > 0 ? 5000 : PASSIVE_MS
+    if (Date.now() - lastPollAt >= minGap) poll()
+    else schedule()
+  }
 }
 
 // someone is using the page again: back to the normal pace, and fresh data now if the last look is old
@@ -128,7 +135,8 @@ const onActivity = () => {
   const wasIdle = Date.now() - lastActivity > IDLE_AFTER_MS
   lastActivity = Date.now()
   if (!users || busy) return
-  if (wasIdle || Date.now() - lastPollAt > SLOW_MS) poll()
+  const minGap = activeUsers > 0 ? SLOW_MS : PASSIVE_MS
+  if (wasIdle || Date.now() - lastPollAt > minGap) poll()
 }
 
 function start() {
@@ -161,9 +169,11 @@ export function setWaQueue(queue) {
   state.tick += 1
 }
 
-export function useWaLive() {
+export function useWaLive({ passive = false } = {}) {
   onMounted(() => {
+    const wasPassiveOnly = users > 0 && activeUsers === 0
     users += 1
+    if (!passive) activeUsers += 1
     if (users === 1) {
       // moving between the WhatsApp pages keeps the poller (the next page mounts before this timer fires)
       if (stopTimer) {
@@ -171,16 +181,24 @@ export function useWaLive() {
         stopTimer = null
         schedule()
       } else start()
+    } else if (!passive && wasPassiveOnly) {
+      // stepped from a passive tab (Broadcast/Pengingat) to a live tab: resume normal pace
+      lastChange = Date.now()
+      schedule()
     }
   })
   onBeforeUnmount(() => {
     users = Math.max(0, users - 1)
+    if (!passive) activeUsers = Math.max(0, activeUsers - 1)
     if (!users) {
       clearTimeout(timer)
       stopTimer = setTimeout(() => {
         stopTimer = null
         if (!users) stop()
       }, 3000)
+    } else if (!passive && activeUsers === 0) {
+      // only passive status bar remains: slow down immediately
+      schedule()
     }
   })
   return { state, refresh: refreshWaLive, setQueue: setWaQueue }

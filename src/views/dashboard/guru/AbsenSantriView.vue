@@ -1008,6 +1008,7 @@ const isLocked = (id) => records.value[id]?.locked === true && !unlocked.value[i
 // Loading. A late answer to an old question is dropped (loadSeq), and a refresh in the background never replaces
 // what the person is in the middle of saving.
 let loadSeq = 0
+let lastLoadedAt = 0
 async function load({ silent = false } = {}) {
   const mine = ++loadSeq
   const d = date.value
@@ -1021,6 +1022,7 @@ async function load({ silent = false } = {}) {
     if (mine !== loadSeq) return
     if (silent && (pending.size || sending > 0)) return // taps are on their way: they show the newest state
     sheet.value = data
+    lastLoadedAt = Date.now()
     records.value = withPending(data.records, d, sl)
     changes.value = withPendingChanges(data.changes, d, sl)
     loadOther(d, sl, mine)
@@ -1497,7 +1499,7 @@ const onHide = () => {
     kps.flush()
   }
   // back on the tab: the sheet may have changed meanwhile (a parent's izin, another teacher)
-  else if (!pending.size && sheet.value) load({ silent: true })
+  else if (!pending.size && sheet.value && Date.now() - lastLoadedAt >= 30 * 1000) load({ silent: true })
 }
 const onOnline = () => {
   if (pending.size) retryNow()
