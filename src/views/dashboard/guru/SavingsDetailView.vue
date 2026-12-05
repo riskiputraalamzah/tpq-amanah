@@ -22,17 +22,51 @@
               book.status === "active" ? "Aktif" : "Ditutup"
             }}</span>
             <span
-              v-if="book.isPublished"
-              class="badge-shared"
-              title="Buku ini dapat diakses publik tanpa login"
-              >🌐 Publik</span
+              class="vis-badge-detail"
+              :class="visibilityMeta.badgeClass"
+              :title="visibilityMeta.shortDesc"
             >
-            <span
-              v-else
-              class="badge-private"
-              title="Hanya Anda dan Admin yang dapat mengakses buku ini"
-              >🔒 Pribadi</span
-            >
+              <svg
+                v-if="bookVisibility === 'public'"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              <svg
+                v-else-if="bookVisibility === 'internal'"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              </svg>
+              <svg
+                v-else
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              {{ visibilityMeta.label }}
+            </span>
+            <span class="type-badge-detail">{{ bookTypeCopy.shortLabel }}</span>
           </div>
           <p v-if="book.description">{{ book.description }}</p>
           <p class="book-meta">
@@ -42,10 +76,11 @@
         </div>
         <div v-if="book" class="header-actions">
           <button
+            v-if="bookVisibility === 'public' || canManageBook"
             class="share-trigger-btn"
             type="button"
             @click="openShareModal"
-            title="Bagikan Tautan Publik Buku Tabungan"
+            title="Bagikan Tautan Publik"
           >
             <svg
               width="17"
@@ -128,35 +163,6 @@
                 Bagikan Tautan Publik
               </button>
               <button
-                v-if="!authStore.isAdmin"
-                class="bad-item"
-                :class="{ active: book.isPublished }"
-                @click="
-                  toggleBookPublish();
-                  showBookMenu = false;
-                "
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <circle cx="18" cy="5" r="3" />
-                  <circle cx="6" cy="12" r="3" />
-                  <circle cx="18" cy="19" r="3" />
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                </svg>
-                {{
-                  book.isPublished
-                    ? "Jadikan Pribadi"
-                    : "Jadikan Publik (Dapat Diakses Umum)"
-                }}
-              </button>
-              <button
                 class="bad-item"
                 @click="
                   openBookEdit();
@@ -178,7 +184,7 @@
                     d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
                   />
                 </svg>
-                Edit Buku
+                Edit Buku &amp; Akses
               </button>
               <button
                 v-if="book.status === 'active'"
@@ -307,6 +313,24 @@
     </template>
 
     <template v-else>
+      <!-- Access Mode Banner -->
+      <div v-if="isReadOnlyBook" class="access-banner access-banner-readonly">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span><strong>Mode Lihat Saja:</strong> Buku ini dikelola oleh {{ book?.createdByName }}. Anda dapat melihat riwayat, ringkasan, dan mengunduh PDF tanpa mengubah data.</span>
+      </div>
+      <div v-else-if="isSharedCollabBook" class="access-banner access-banner-collab">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        <span><strong>Buku Bersama TPQ:</strong> Anda dapat mencatat pemasukan &amp; pengeluaran. Nama Anda otomatis tercatat, dan Anda dapat mengedit atau menghapus transaksi yang Anda catat sendiri.</span>
+      </div>
+
       <!-- Summary Cards -->
       <div class="summary-grid">
         <div class="sum-card glass-card">
@@ -326,8 +350,8 @@
             </svg>
           </div>
           <div class="sum-info">
-            <span class="sum-val">{{ summary.length }}</span>
-            <span class="sum-label">Anggota</span>
+            <span class="sum-val tabular-num">{{ summary.length }}</span>
+            <span class="sum-label">{{ bookTypeCopy.memberWord }}</span>
           </div>
         </div>
 
@@ -408,7 +432,7 @@
         style="z-index: 99; position: sticky; top: var(--appbar-h, 0px)"
       >
         <button
-          v-if="book?.status === 'active'"
+          v-if="canRecordBook && book?.status === 'active'"
           type="button"
           class="mobile-tab-btn"
           :class="{ active: mobileView === 'form' }"
@@ -470,7 +494,7 @@
             <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
-          <span>Anggota</span>
+          <span>{{ bookTypeCopy.summaryTabShort }}</span>
           <span class="mobile-tab-count">{{ summary.length }}</span>
         </button>
       </div>
@@ -479,12 +503,12 @@
       <div
         class="detail-main-layout"
         :class="{
-          'form-collapsed': isFormCollapsed || book?.status !== 'active',
+          'form-collapsed': isFormCollapsed || !canRecordBook || book?.status !== 'active',
         }"
       >
-        <!-- Side Column: Form Catat Transaksi (only if active) -->
+        <!-- Side Column: Form Catat Transaksi (only if active and user can record) -->
         <aside
-          v-if="book?.status === 'active'"
+          v-if="canRecordBook && book?.status === 'active'"
           class="layout-side-col"
           :class="{ 'mobile-visible': mobileView === 'form' }"
           style="position: sticky; top: calc(var(--appbar-h, 0px) + 12px)"
@@ -595,80 +619,111 @@
             </div>
 
             <div class="add-form side-form">
-              <!-- Santri Select Mode -->
+              <!-- Pemasukan: Adaptive for General (Kas Umum) vs Santri -->
               <div
                 v-if="newTx.type === 'income'"
                 class="form-group"
                 style="position: relative"
               >
-                <div class="form-label-row">
-                  <label class="mb-0 form-label">Nama Anggota *</label>
-                  <div class="santri-input-modes">
-                    <button
-                      class="mode-btn"
-                      :class="{ active: inputMode === 'select' }"
-                      @click="
-                        inputMode = 'select';
-                        resetSantriInput();
-                      "
-                      type="button"
-                    >
-                      Riwayat
-                    </button>
-                    <button
-                      class="mode-btn"
-                      :class="{ active: inputMode === 'search' }"
-                      @click="
-                        inputMode = 'search';
-                        resetSantriInput();
-                      "
-                      type="button"
-                    >
-                      Input Baru
-                    </button>
-                  </div>
-                </div>
-
-                <select
-                  v-if="inputMode === 'select'"
-                  v-model="selectedExistingSantri"
-                  class="mt-2 form-input"
-                  @change="onSelectExisting"
-                >
-                  <option value="">-- Pilih Anggota --</option>
-                  <option
-                    v-for="s in summary"
-                    :key="s.santriId"
-                    :value="s.santriId"
-                  >
-                    {{ s.santriName }}
-                  </option>
-                </select>
-
-                <div v-else class="mt-2" style="position: relative">
+                <!-- General / Kas Umum mode: direct custom input + quick-pick chips -->
+                <template v-if="isGeneralBook">
+                  <label class="form-label">{{ bookTypeCopy.incomeFieldLabel }}</label>
                   <input
                     v-model="newTx.santriName"
                     type="text"
                     class="form-input"
-                    placeholder="Ketik nama anggota..."
-                    @input="searchSantri"
-                    @focus="showSuggestions = true"
+                    :placeholder="bookTypeCopy.incomePlaceholder"
+                    @input="newTx.santriId = ''"
                     autocomplete="off"
                   />
-                  <div
-                    v-if="showSuggestions && suggestions.length"
-                    class="suggestions-dropdown"
-                  >
-                    <div
-                      v-for="s in suggestions"
-                      :key="s.id"
-                      class="suggestion-item"
-                      @mousedown.prevent="selectSantri(s)"
-                    >
-                      {{ s.name }}
+                  <div v-if="summary.length > 0" class="quick-sources-wrap">
+                    <span class="quick-sources-label">Pilih cepat dari riwayat:</span>
+                    <div class="quick-sources-chips">
+                      <button
+                        v-for="s in summary.slice(0, 8)"
+                        :key="s.santriId"
+                        type="button"
+                        class="quick-source-chip"
+                        :class="{ active: newTx.santriName === s.santriName }"
+                        @click="pickQuickSource(s)"
+                      >
+                        {{ s.santriName }}
+                      </button>
                     </div>
                   </div>
-                </div>
+                </template>
+
+                <!-- Santri mode: Riwayat dropdown or Search/Manual input -->
+                <template v-else>
+                  <div class="form-label-row">
+                    <label class="mb-0 form-label">{{ bookTypeCopy.incomeFieldLabel }}</label>
+                    <div class="santri-input-modes">
+                      <button
+                        class="mode-btn"
+                        :class="{ active: inputMode === 'select' }"
+                        @click="
+                          inputMode = 'select';
+                          resetSantriInput();
+                        "
+                        type="button"
+                      >
+                        Riwayat
+                      </button>
+                      <button
+                        class="mode-btn"
+                        :class="{ active: inputMode === 'search' }"
+                        @click="
+                          inputMode = 'search';
+                          resetSantriInput();
+                        "
+                        type="button"
+                      >
+                        Cari / Ketik
+                      </button>
+                    </div>
+                  </div>
+
+                  <select
+                    v-if="inputMode === 'select'"
+                    v-model="selectedExistingSantri"
+                    class="mt-2 form-input"
+                    @change="onSelectExisting"
+                  >
+                    <option value="">-- Pilih Santri --</option>
+                    <option
+                      v-for="s in summary"
+                      :key="s.santriId"
+                      :value="s.santriId"
+                    >
+                      {{ s.santriName }}
+                    </option>
+                  </select>
+
+                  <div v-else class="mt-2" style="position: relative">
+                    <input
+                      v-model="newTx.santriName"
+                      type="text"
+                      class="form-input"
+                      :placeholder="bookTypeCopy.incomePlaceholder"
+                      @input="searchSantri"
+                      @focus="showSuggestions = true"
+                      autocomplete="off"
+                    />
+                    <div
+                      v-if="showSuggestions && suggestions.length"
+                      class="suggestions-dropdown"
+                    >
+                      <div
+                        v-for="s in suggestions"
+                        :key="s.id"
+                        class="suggestion-item"
+                        @mousedown.prevent="selectSantri(s)"
+                      >
+                        {{ s.name }}
+                      </div>
+                    </div>
+                  </div>
+                </template>
               </div>
 
               <div v-else class="form-group">
@@ -677,7 +732,7 @@
                   v-model="newTx.description"
                   type="text"
                   class="form-input"
-                  placeholder="cth: Bisyarah guru, sampah, perlengkapan"
+                  :placeholder="bookTypeCopy.expensePlaceholder"
                 />
               </div>
 
@@ -723,7 +778,7 @@
                   :placeholder="
                     newTx.type === 'expense'
                       ? 'cth: Dibayar tunai oleh bendahara'
-                      : 'cth: Uang jajan hari ini'
+                      : bookTypeCopy.incomeNotesPlaceholder
                   "
                 />
               </div>
@@ -853,14 +908,14 @@
                     <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
                     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                   </svg>
-                  <span>Ringkasan Anggota</span>
+                  <span>{{ bookTypeCopy.summaryTabLabel }}</span>
                   <span class="tab-count-badge">{{ summary.length }}</span>
                 </button>
               </div>
 
               <!-- Quick uncollapse button on desktop if form is collapsed -->
               <div
-                v-if="isFormCollapsed && book?.status === 'active'"
+                v-if="isFormCollapsed && canRecordBook && book?.status === 'active'"
                 class="ws-tabs-right desktop-only"
               >
                 <button class="uncollapse-btn" @click="isFormCollapsed = false">
@@ -982,25 +1037,28 @@
                     <span class="tx-notes">{{
                       getTransactionSubtitle(tx)
                     }}</span>
-                    <span class="tx-meta"
-                      >{{ formatDateTime(tx.date) }} &middot; dicatat oleh
-                      {{ tx.recordedByName }}</span
-                    >
+                    <span class="tx-meta">
+                      {{ formatDateTime(tx.date) }} &middot; dicatat oleh
+                      {{ tx.recordedByName || "-" }}
+                      <span
+                        v-if="tx.recordedBy && tx.recordedBy === authStore.user?.id"
+                        class="tx-you-tag"
+                      >Anda</span>
+                    </span>
                   </div>
 
                   <div class="tx-right">
                     <span
-                      class="tx-amount"
+                      class="tx-amount tabular-num"
                       :class="{ expense: isExpenseTransaction(tx) }"
                     >
                       {{ formatTransactionAmount(tx) }}
                     </span>
-                    <div class="tx-actions">
+                    <div v-if="canModifyTx(tx)" class="tx-actions">
                       <button
                         class="icon-btn edit"
                         @click="openEditTx(tx)"
                         title="Edit"
-                        v-if="book?.status === 'active'"
                       >
                         <svg
                           width="13"
@@ -1041,11 +1099,11 @@
               </div>
             </div>
 
-            <!-- Tab Panel 2: Ringkasan per Anggota -->
+            <!-- Tab Panel 2: Ringkasan per Santri / Sumber -->
             <div v-else-if="activeDataTab === 'members'" class="tab-panel">
               <div class="members-controls-row">
                 <div class="members-summary-badge">
-                  Total Anggota: <strong>{{ summary.length }} orang</strong>
+                  Total {{ bookTypeCopy.memberWord }}: <strong>{{ summary.length }}</strong>
                 </div>
 
                 <div class="tx-search-wrap">
@@ -1065,7 +1123,7 @@
                     v-model="searchMember"
                     type="text"
                     class="search-input"
-                    placeholder="Cari nama anggota..."
+                    :placeholder="bookTypeCopy.summarySearchPlaceholder"
                   />
                   <button
                     v-if="searchMember"
@@ -1096,8 +1154,8 @@
                 <p>
                   {{
                     searchMember
-                      ? "Anggota tidak ditemukan"
-                      : "Belum ada data anggota"
+                      ? "Tidak ditemukan data yang cocok"
+                      : bookTypeCopy.summaryEmptyText
                   }}
                 </p>
               </div>
@@ -1106,10 +1164,10 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>Nama Anggota</th>
+                      <th>{{ bookTypeCopy.memberWord }}</th>
                       <th>Transaksi</th>
-                      <th>Total Tabungan</th>
-                      <th>Terakhir Setor</th>
+                      <th>{{ bookTypeCopy.summaryTotalLabel }}</th>
+                      <th>{{ bookTypeCopy.summaryLastLabel }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1158,6 +1216,14 @@
           <label class="form-label">Keterangan Pengeluaran</label>
           <input
             v-model="editForm.description"
+            type="text"
+            class="form-input"
+          />
+        </div>
+        <div v-else class="form-group">
+          <label class="form-label">{{ bookTypeCopy.incomeEditLabel }}</label>
+          <input
+            v-model="editForm.santriName"
             type="text"
             class="form-input"
           />
@@ -1243,9 +1309,9 @@
       class="modal-overlay"
       @click.self="showBookEditModal = false"
     >
-      <div class="modal glass-card">
+      <div class="modal glass-card modal-edit-book">
         <div class="modal-header">
-          <h3>Edit Buku</h3>
+          <h3>Edit Buku &amp; Pengaturan Akses</h3>
           <button class="close-btn" @click="showBookEditModal = false">
             &times;
           </button>
@@ -1266,6 +1332,44 @@
             class="form-input"
             rows="2"
           ></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Jenis Pencatatan</label>
+          <div class="detail-choice-grid">
+            <button
+              v-for="opt in BOOK_TYPE_OPTIONS"
+              :key="opt.value"
+              type="button"
+              class="detail-choice-card"
+              :class="{ selected: bookEditForm.bookType === opt.value }"
+              @click="bookEditForm.bookType = opt.value"
+            >
+              <div class="dcc-top">
+                <span class="dcc-title">{{ opt.label }}</span>
+                <span class="dcc-radio" :class="{ checked: bookEditForm.bookType === opt.value }"></span>
+              </div>
+              <span class="dcc-desc">{{ opt.desc }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Akses Buku</label>
+          <div class="detail-choice-list">
+            <button
+              v-for="opt in editVisibilityOptions"
+              :key="opt.value"
+              type="button"
+              class="detail-choice-card"
+              :class="{ selected: bookEditForm.visibility === opt.value }"
+              @click="bookEditForm.visibility = opt.value"
+            >
+              <div class="dcc-top">
+                <span class="dcc-title">{{ opt.label }}</span>
+                <span class="dcc-radio" :class="{ checked: bookEditForm.visibility === opt.value }"></span>
+              </div>
+              <span class="dcc-desc">{{ isAdminCreatedBook(book) ? (opt.adminDesc || opt.desc) : opt.desc }}</span>
+            </button>
+          </div>
         </div>
         <div class="modal-actions">
           <button class="btn-cancel" @click="showBookEditModal = false">
@@ -1478,21 +1582,21 @@
         </div>
 
         <div class="share-modal-body">
-          <div v-if="!book.isPublished" class="share-warning-box">
-            <div class="share-warning-icon">🔒</div>
+          <div v-if="bookVisibility !== 'public'" class="share-warning-box">
             <div class="share-warning-text">
-              <strong>Buku Masih Berstatus Pribadi</strong>
+              <strong>Buku Saat Ini Berstatus {{ visibilityMeta.label }}</strong>
               <p>
-                Buku ini saat ini privat sehingga publik/wali santri belum bisa
-                membuka tautan. Jadikan publik agar dapat dibagikan.
+                Tautan publik hanya bisa dibuka oleh wali santri atau tamu jika
+                akses buku diubah ke <strong>Publik</strong>.
               </p>
               <button
+                v-if="canManageBook"
                 type="button"
                 class="btn-enable-publish"
                 :disabled="saving"
                 @click="enablePublishAndShare"
               >
-                {{ saving ? "Mengaktifkan..." : "🌐 Jadikan Publik Sekarang" }}
+                {{ saving ? "Mengaktifkan..." : "Ubah ke Publik Sekarang" }}
               </button>
             </div>
           </div>
@@ -1583,6 +1687,15 @@ import { loadPdfLibs } from "@/utils/pdf";
 import { prefetchWhenIdle } from "@/utils/prefetch";
 import { useToast } from "@/composables/useToast";
 import { useAuthStore } from "@/stores/auth";
+import {
+  BOOK_TYPE_OPTIONS,
+  isAdminCreatedBook,
+  getBookVisibility,
+  getBookType,
+  getVisibilityMeta,
+  getVisibilityOptionsForBook,
+  getBookTypeCopy,
+} from "@/utils/savingsMeta";
 
 const route = useRoute();
 const router = useRouter();
@@ -1607,6 +1720,7 @@ const editForm = ref({
   date: "",
   notes: "",
   description: "",
+  santriName: "",
   type: "income",
 });
 
@@ -1615,7 +1729,12 @@ const showBookMenu = ref(false);
 const showBookEditModal = ref(false);
 const showBookCloseModal = ref(false);
 const showBookDeleteModal = ref(false);
-const bookEditForm = ref({ title: "", description: "" });
+const bookEditForm = ref({
+  title: "",
+  description: "",
+  visibility: "private",
+  bookType: "santri",
+});
 const showPrintModal = ref(false);
 const printGeneratedAt = ref(new Date());
 const generatingPdf = ref(false);
@@ -1656,8 +1775,13 @@ const copyPublicUrl = async () => {
 const enablePublishAndShare = async () => {
   saving.value = true;
   try {
-    await api.put(`/savings/books/${bookId}`, { isPublished: true });
-    if (book.value) book.value.isPublished = true;
+    await api.put(`/savings/books/${bookId}`, {
+      visibility: "public",
+      isPublished: true,
+    });
+    if (book.value) {
+      book.value = { ...book.value, visibility: "public", isPublished: true };
+    }
     success(
       "Status buku berhasil diubah ke Publik! Siapa saja kini dapat melihatnya tanpa login.",
     );
@@ -1669,10 +1793,47 @@ const enablePublishAndShare = async () => {
   }
 };
 
+const bookVisibility = computed(() => getBookVisibility(book.value));
+const visibilityMeta = computed(() => getVisibilityMeta(book.value));
+const bookTypeCopy = computed(() => getBookTypeCopy(book.value));
+const isGeneralBook = computed(() => getBookType(book.value) === "general");
+
 const canManageBook = computed(() => {
   if (!book.value) return false;
+  if (book.value.permissions?.canManageBook !== undefined) {
+    return Boolean(book.value.permissions.canManageBook);
+  }
   return authStore.isAdmin || book.value.createdBy === authStore.user?.id;
 });
+
+const canRecordBook = computed(() => {
+  if (!book.value) return false;
+  if (book.value.permissions?.canRecordTransaction !== undefined) {
+    return Boolean(book.value.permissions.canRecordTransaction);
+  }
+  return canManageBook.value || isAdminCreatedBook(book.value);
+});
+
+const isReadOnlyBook = computed(() => Boolean(book.value && !canRecordBook.value));
+const isSharedCollabBook = computed(() =>
+  Boolean(book.value && canRecordBook.value && !canManageBook.value && isAdminCreatedBook(book.value)),
+);
+
+const editVisibilityOptions = computed(() =>
+  getVisibilityOptionsForBook({ isAdminBook: isAdminCreatedBook(book.value) }),
+);
+
+const canModifyTx = (tx) => {
+  if (!book.value || book.value.status !== "active") return false;
+  if (tx?.canModify !== undefined) return Boolean(tx.canModify);
+  if (canManageBook.value) return true;
+  return isAdminCreatedBook(book.value) && Boolean(tx?.recordedBy) && tx.recordedBy === authStore.user?.id;
+};
+
+const pickQuickSource = (s) => {
+  newTx.value.santriId = s.santriId;
+  newTx.value.santriName = s.santriName;
+};
 
 const getNowStr = () => {
   const d = new Date();
@@ -2158,13 +2319,21 @@ const selectSantri = (s) => {
 const addTransaction = async () => {
   const isExpense = newTx.value.type === "expense";
   if (!isExpense && !newTx.value.santriName.trim()) {
-    showError("Nama anggota wajib diisi");
+    showError(
+      isGeneralBook.value
+        ? "Sumber pemasukan atau nama wajib diisi"
+        : "Nama santri wajib diisi",
+    );
     return;
   }
   if (!isExpense && !newTx.value.santriId) {
-    // Allow manual name entry - generate temp id from name
-    newTx.value.santriId =
-      "manual_" + newTx.value.santriName.toLowerCase().replace(/\s+/g, "_");
+    // Allow manual / custom name entry - generate deterministic id from name
+    const slug = newTx.value.santriName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    newTx.value.santriId = "manual_" + (slug || "umum");
   }
   if (isExpense && !newTx.value.description.trim()) {
     showError("Keterangan pengeluaran wajib diisi");
@@ -2238,6 +2407,7 @@ const openEditTx = (tx) => {
           .slice(0, 16),
     notes: tx.notes || "",
     description: tx.description || tx.santriName || "",
+    santriName: tx.santriName || "",
     type: isExpenseTransaction(tx) ? "expense" : "income",
   };
 };
@@ -2248,9 +2418,17 @@ const saveEditTx = async () => {
     showError("Keterangan pengeluaran wajib diisi");
     return;
   }
+  if (!isExpense && !editForm.value.santriName.trim()) {
+    showError(
+      isGeneralBook.value
+        ? "Sumber pemasukan atau nama wajib diisi"
+        : "Nama santri wajib diisi",
+    );
+    return;
+  }
   if (
     !editForm.value.amount ||
-    parseInt(String(editForm.value.amount), 10) <= 0
+    parseInt(String(editForm.value.amount).replace(/[^0-9]/g, ""), 10) <= 0
   ) {
     showError(
       isExpense
@@ -2272,6 +2450,7 @@ const saveEditTx = async () => {
       date: finalDate,
       notes: editForm.value.notes,
       description: isExpense ? editForm.value.description.trim() : "",
+      ...(isExpense ? {} : { santriName: editForm.value.santriName.trim() }),
     });
     success("Transaksi berhasil diperbarui");
     editingTx.value = null;
@@ -2302,44 +2481,43 @@ const deleteTx = async () => {
 };
 
 // Book management functions
-const toggleBookPublish = async () => {
-  const newState = !book.value.isPublished;
-  try {
-    await api.put(`/savings/books/${bookId}`, { isPublished: newState });
-    book.value = { ...book.value, isPublished: newState };
-    success(
-      newState
-        ? "Buku kini publik — siapa saja bisa melihatnya lewat tautan"
-        : "Buku dijadikan pribadi",
-    );
-  } catch (e) {
-    showError(e.response?.data?.error || "Gagal mengubah status publish");
-  }
-};
-
 const openBookEdit = () => {
   bookEditForm.value = {
     title: book.value.title,
     description: book.value.description || "",
+    visibility: getBookVisibility(book.value),
+    bookType: getBookType(book.value),
   };
   showBookEditModal.value = true;
 };
 
 const saveBookEdit = async () => {
-  if (!bookEditForm.value.title.trim()) {
-    showError("Judul buku wajib diisi");
+  if (!bookEditForm.value.title.trim() || bookEditForm.value.title.trim().length < 3) {
+    showError("Judul buku wajib diisi minimal 3 karakter");
     return;
   }
   saving.value = true;
   try {
-    await api.put(`/savings/books/${bookId}`, bookEditForm.value);
+    const payload = {
+      title: bookEditForm.value.title.trim(),
+      description: bookEditForm.value.description.trim(),
+      visibility: bookEditForm.value.visibility,
+      isPublished: bookEditForm.value.visibility === "public",
+      bookType: bookEditForm.value.bookType,
+    };
+    const { data } = await api.put(`/savings/books/${bookId}`, payload);
+    const nextVis = data?.visibility || payload.visibility;
+    const nextType = data?.bookType || payload.bookType;
     book.value = {
       ...book.value,
-      title: bookEditForm.value.title,
-      description: bookEditForm.value.description,
+      title: payload.title,
+      description: payload.description,
+      visibility: nextVis,
+      isPublished: nextVis === "public",
+      bookType: nextType,
     };
     showBookEditModal.value = false;
-    success("Buku berhasil diperbarui");
+    success("Pengaturan buku berhasil diperbarui");
   } catch (e) {
     showError(e.response?.data?.error || "Gagal memperbarui buku");
   } finally {
@@ -4513,5 +4691,212 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.tabular-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3-tier visibility & type badges in header */
+.vis-badge-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.vis-badge-detail.vis-public {
+  background: rgba(21, 101, 192, 0.12);
+  color: #1565c0;
+}
+
+.vis-badge-detail.vis-internal {
+  background: rgba(180, 83, 9, 0.12);
+  color: #92400e;
+}
+
+.vis-badge-detail.vis-private {
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+}
+
+.type-badge-detail {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  color: var(--gray-600);
+}
+
+/* Access mode notice banners */
+.access-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: var(--radius-lg);
+  font-size: 0.83rem;
+  line-height: 1.5;
+  margin-bottom: var(--space-lg);
+}
+
+.access-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.access-banner-collab {
+  background: rgba(10, 92, 64, 0.07);
+  border: 1px solid rgba(10, 92, 64, 0.22);
+  color: var(--primary-dark);
+}
+
+.access-banner-readonly {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+/* Quick source chips for general books */
+.quick-sources-wrap {
+  margin-top: 8px;
+}
+
+.quick-sources-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--gray-500);
+  margin-bottom: 6px;
+}
+
+.quick-sources-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-source-chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--gray-200);
+  background: var(--gray-50);
+  color: var(--gray-700);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.quick-source-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.quick-source-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* "Anda" tag next to recorder name */
+.tx-you-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: rgba(10, 92, 64, 0.12);
+  color: var(--primary-dark);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+/* Edit book modal choice cards */
+.modal-edit-book {
+  max-width: 520px;
+}
+
+.detail-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .detail-choice-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.detail-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-choice-card {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--gray-200);
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.18s, background 0.18s;
+}
+
+.detail-choice-card.selected {
+  border-color: var(--primary);
+  background: rgba(10, 92, 64, 0.05);
+}
+
+.dcc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dcc-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.dcc-desc {
+  font-size: 0.74rem;
+  color: var(--gray-600);
+  line-height: 1.4;
+}
+
+.dcc-radio {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid var(--gray-300);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.dcc-radio.checked {
+  border-color: var(--primary);
+}
+
+.dcc-radio.checked::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--primary);
 }
 </style>

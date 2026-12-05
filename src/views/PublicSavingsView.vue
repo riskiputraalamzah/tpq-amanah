@@ -74,18 +74,18 @@
             <span>Cetak PDF</span>
           </button>
 
-          <!-- If authenticated: Shortcut to Dashboard -->
+          <!-- If authenticated as staff (admin/guru): Shortcut to Dashboard -->
           <router-link
-            v-if="authStore.isAuthenticated"
+            v-if="isStaffUser"
             :to="`/dashboard/savings/${bookId}`"
             class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white transition-all text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap"
-            title="Kelola buku ini di Dashboard"
+            title="Buka buku ini di Dashboard"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
             </svg>
-            <span class="hidden sm:inline">Mode Kelola</span>
+            <span class="hidden sm:inline">Buka di Dashboard</span>
           </router-link>
 
           <!-- If guest: Link to Login / Home -->
@@ -120,13 +120,18 @@
           🔒
         </div>
         <span class="inline-block px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
-          Akses Terbatas
+          {{ bookAccessError.visibility === 'internal' ? 'Khusus Internal Guru' : 'Akses Terbatas' }}
         </span>
         <h1 class="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mb-3 tracking-tight">
-          Buku Tabungan Bersifat Pribadi
+          {{ bookAccessError.visibility === 'internal' ? 'Buku Khusus Internal TPQ' : 'Buku Catatan Bersifat Pribadi' }}
         </h1>
         <p class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm leading-relaxed mb-6">
-          Buku catatan keuangan ini diatur ke mode <strong>Pribadi</strong> oleh pengelolanya dan belum dibuka untuk akses publik atau wali santri.
+          <template v-if="bookAccessError.visibility === 'internal'">
+            Buku catatan ini diatur ke mode <strong>Internal Guru</strong> dan hanya dapat diakses melalui dashboard oleh guru &amp; pengurus TPQ Amanah.
+          </template>
+          <template v-else>
+            Buku catatan keuangan ini diatur ke mode <strong>Pribadi</strong> oleh pengelolanya dan belum dibuka untuk akses publik.
+          </template>
         </p>
         <div v-if="bookAccessError.ownerName" class="p-3 mb-6 bg-slate-50 dark:bg-[#0c1411] rounded-xl border border-slate-200/80 dark:border-emerald-900/40 text-xs text-slate-700 dark:text-slate-300">
           <span class="text-slate-500 dark:text-slate-400">Pengelola Buku:</span>
@@ -345,12 +350,12 @@
             </div>
           </div>
 
-          <!-- 4. Anggota & Transaksi (Combined or Individual) -->
+          <!-- 4. Anggota / Sumber & Transaksi -->
           <div class="col-span-2 sm:col-span-2 md:col-span-4 lg:col-span-1 bg-white dark:bg-[#13231d] rounded-2xl p-4 border border-slate-200/80 dark:border-emerald-900/40 shadow-sm flex lg:flex-col justify-around lg:justify-between">
             <div>
-              <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Total Anggota</div>
+              <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">{{ bookTypeCopy.publicMemberHeader }}</div>
               <div class="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100">
-                {{ summary.length }} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Santri</span>
+                {{ summary.length }} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">{{ bookTypeCopy.memberWord }}</span>
               </div>
             </div>
             <div class="border-l lg:border-l-0 lg:border-t border-slate-100 dark:border-emerald-900/30 pl-4 lg:pl-0 lg:pt-2">
@@ -405,8 +410,8 @@
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
             <span class="truncate">
-              <span class="inline sm:hidden">Santri</span>
-              <span class="hidden sm:inline">Rekap Santri</span>
+              <span class="inline sm:hidden">{{ bookTypeCopy.summaryTabShort }}</span>
+              <span class="hidden sm:inline">{{ bookTypeCopy.summaryTabLabel }}</span>
             </span>
             <span
               class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold shrink-0 border"
@@ -443,7 +448,7 @@
           <div v-if="selectedSantriFilter" class="p-3 sm:p-3.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl flex items-center justify-between gap-3 text-xs sm:text-sm">
             <div class="flex items-center gap-2 text-emerald-900 dark:text-emerald-200 font-medium min-w-0">
               <span class="text-base shrink-0">👤</span>
-              <span class="truncate">Khusus santri: <strong class="font-bold underline">{{ selectedSantriFilter }}</strong></span>
+              <span class="truncate">Filter {{ bookTypeCopy.memberWord.toLowerCase() }}: <strong class="font-bold underline">{{ selectedSantriFilter }}</strong></span>
             </div>
             <button
               type="button"
@@ -466,7 +471,7 @@
                 v-model="searchQuery"
                 type="text"
                 class="w-full pl-10 pr-8 py-2 bg-slate-50 dark:bg-[#0c1411] border border-slate-200 dark:border-emerald-900/50 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#0c1411] focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                placeholder="Cari nama santri, keterangan, atau catatan..."
+                :placeholder="bookTypeCopy.publicSearchPlaceholder"
               />
               <button
                 v-if="searchQuery"
@@ -547,12 +552,16 @@
                   <p v-if="tx.notes" class="text-xs text-slate-500 dark:text-slate-400 italic mt-0.5 line-clamp-2">
                     "{{ tx.notes }}"
                   </p>
-                  <div class="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                     <span>{{ formatDate(tx.date || tx.createdAt) }}</span>
                     <span>&bull;</span>
                     <span class="capitalize font-medium" :class="isIncome(tx) ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
                       {{ isIncome(tx) ? 'Pemasukan' : 'Pengeluaran' }}
                     </span>
+                    <template v-if="tx.recordedByName">
+                      <span>&bull;</span>
+                      <span>oleh {{ tx.recordedByName }}</span>
+                    </template>
                   </div>
                 </div>
               </div>
@@ -577,8 +586,8 @@
                   <tr>
                     <th class="py-3 px-4 w-28">Tanggal</th>
                     <th class="py-3 px-4 w-24">Jenis</th>
-                    <th class="py-3 px-4">Santri / Keterangan</th>
-                    <th class="py-3 px-4">Catatan</th>
+                    <th class="py-3 px-4">{{ bookTypeCopy.tableMemberHeader }}</th>
+                    <th class="py-3 px-4">Catatan &amp; Pencatat</th>
                     <th class="py-3 px-4 text-right w-36">Nominal</th>
                   </tr>
                 </thead>
@@ -603,7 +612,10 @@
                       {{ tx.santriName || tx.description || '-' }}
                     </td>
                     <td class="py-3 px-4 text-xs text-slate-500 dark:text-slate-400">
-                      {{ tx.notes || '-' }}
+                      <div>{{ tx.notes || '-' }}</div>
+                      <div v-if="tx.recordedByName" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                        Dicatat oleh {{ tx.recordedByName }}
+                      </div>
                     </td>
                     <td class="py-3 px-4 text-right font-bold whitespace-nowrap" :class="isIncome(tx) ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
                       {{ isIncome(tx) ? '+' : '-' }}Rp {{ formatCurrency(tx.amount) }}
@@ -656,7 +668,7 @@
                 v-model="memberSearchQuery"
                 type="text"
                 class="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0c1411] border border-slate-200 dark:border-emerald-900/50 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#0c1411] focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                placeholder="Cari nama santri..."
+                :placeholder="bookTypeCopy.summarySearchPlaceholder"
               />
             </div>
 
@@ -678,9 +690,9 @@
             <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-slate-50 dark:bg-[#0c1411] flex items-center justify-center text-slate-400 text-2xl">
               👥
             </div>
-            <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-1">Tidak Ada Data Santri</h3>
+            <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-1">Tidak Ada Data {{ bookTypeCopy.memberWord }}</h3>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              {{ memberSearchQuery ? 'Nama santri tidak ditemukan dengan kata kunci tersebut.' : 'Belum ada anggota santri yang mencatat setoran tabungan di buku ini.' }}
+              {{ memberSearchQuery ? 'Data tidak ditemukan dengan kata kunci tersebut.' : bookTypeCopy.summaryEmptyText }}
             </p>
           </div>
 
@@ -707,7 +719,7 @@
 
               <div class="pt-3 border-t border-slate-100 dark:border-emerald-900/30 flex items-end justify-between">
                 <div>
-                  <span class="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block font-semibold">Total Tabungan</span>
+                  <span class="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block font-semibold">{{ bookTypeCopy.summaryTotalLabel }}</span>
                   <span class="text-sm sm:text-base font-extrabold text-emerald-700 dark:text-emerald-400">
                     Rp {{ formatCurrency(santri.balance) }}
                   </span>
@@ -779,7 +791,7 @@
                 </div>
               </div>
               <a
-                href="https://wa.me/6281234567890?text=Assalamu%27alaikum%20Admin%20TPQ%20Amanah%2C%20saya%20ingin%20bertanya%20mengenai%20tabungan."
+                :href="helpWaUrl"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap"
@@ -964,10 +976,16 @@ import api, { clearApiCache } from '@/services/api';
 import logoUrl from '@/assets/logo-sm.png';
 import { loadPdfLibs } from '@/utils/pdf';
 import { prefetchWhenIdle } from '@/utils/prefetch';
+import { getBookTypeCopy, buildPublicHelpWaUrl } from '@/utils/savingsMeta';
 
 const route = useRoute();
 const authStore = useAuthStore();
 const bookId = computed(() => route.params.bookId);
+const isStaffUser = computed(() =>
+  Boolean(authStore.isAuthenticated && (authStore.isAdmin || authStore.user?.role === 'guru')),
+);
+const bookTypeCopy = computed(() => getBookTypeCopy(book.value));
+const helpWaUrl = computed(() => buildPublicHelpWaUrl(book.value?.title || ''));
 
 // State
 const loading = ref(true);
@@ -1081,7 +1099,8 @@ const fetchBookData = async (isManualRefresh = false) => {
     if (status === 403 || errData.code === 'SAVINGS_BOOK_PRIVATE') {
       bookAccessError.value = {
         code: 'SAVINGS_BOOK_PRIVATE',
-        title: errData.title || 'Buku Tabungan Bersifat Pribadi',
+        visibility: errData.visibility || 'private',
+        title: errData.visibility === 'internal' ? 'Buku Khusus Internal TPQ' : 'Buku Catatan Bersifat Pribadi',
         message: errData.error || 'Buku ini tidak tersedia untuk publik.',
         ownerName: errData.ownerName || null,
       };
@@ -1328,7 +1347,7 @@ const generatePdf = async () => {
 
     autoTable(doc, {
       startY: doc.lastAutoTable.finalY + 6,
-      head: [['No', 'Tanggal', 'Jenis', 'Santri / Keterangan', 'Catatan', 'Nominal']],
+      head: [['No', 'Tanggal', 'Jenis', bookTypeCopy.value.tableMemberHeader, 'Catatan', 'Nominal']],
       body: tableBody,
       theme: 'striped',
       headStyles: {
